@@ -3471,7 +3471,7 @@ const PLACES = {
     opts: [
       { sect: ["Ven z města · Stezky", "Out of town · Trails"] },                 // r27-41: dlaždice s náhledem a krátkým popisem
       { go: "vyprava", ic: "🗺️", obr: "vypravy/rataje-01", n: ["Výprava", "Expedition"], d: ["Sám nebo s družinou do lesů, dolů a na hrad. Boje, truhly, kořist — vrať se, než vyprší čas.", "Solo or with a party into woods, mines, camps and castles."] },
-      { go: "kampan", soon: (m) => !(m.kampan || (typeof kpJeAdmin === "function" && kpJeAdmin())), soonT: (m) => m.kampan_od ? ["Otevře se " + m.kampan_od, "Opens " + m.kampan_od] : null, ic: "📜", obr: "pribehy/pribeh-klaster", n: ["Dobrodružství", "Adventure"],   // 1.0-3-19: odemyká se po kapitolách
+      { go: "kampan", soon: (m) => !m.kampan, soonT: (m) => m.kampan_od ? ["Otevře se " + m.kampan_od, "Opens " + m.kampan_od] : null, ic: "📜", obr: "pribehy/pribeh-klaster", n: ["Dobrodružství", "Adventure"],   // 1.0-3-19: odemyká se po kapitolách
         d: ["Falešné stříbro — příběh po kapitolách: rozhovory, hádanky, minihry a volby s následky. Sám, nebo se skupinou.", "False Silver — a story in chapters: talks, riddles, mini-games and choices with consequences."] },
       { panel: "trails", ic: "🗡️", obr: "situace/sit-setkani", oddel: true, n: ["Na stezkách", "On the trails"], d: ["Po stopách cizí výpravy: přepadnout, obchodovat, nebo minout. Od 4. úrovně.", "Follow another expedition: ambush, trade or pass by."] },
       { sect: ["Řemeslníci u brány", "Craftsmen at the gate"] },             // 1.0-3-18 (Pavel): dřevorubec a rolník
