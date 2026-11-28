@@ -4690,3 +4690,4 @@ button:disabled:not(.prsi-karta):not(.kp-gros):not(.zk-zub):not(.mh-volba), .vp-
 .item.gr-radek > .gr-kolik input[type=range]{flex:1 1 7rem;width:auto;min-width:0}
 .item.gr-radek > .gr-kolik input[type=number]{width:5.2em;flex:0 0 auto}
 .item.gr-radek > .gr-kolik small{display:none}
+.vl-form textarea{background:#120d09;color:inherit;border:1px solid rgba(201,162,74,.35);border-radius:6px;padding:.45rem .55rem;font:inherit;width:100%;min-width:14rem;resize:vertical}

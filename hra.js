@@ -139,7 +139,7 @@ const h = (html) => { const d = document.createElement("template"); d.innerHTML 
  *  a další dotaz na server ho pošle („kus“), takže se prodá / uloží / vezme přesně ten. */
 const kusAttr = (i) => i && i.kus != null ? ` data-kus="${esc(String(i.kus))}"${i.count ? ` data-q="${Number(i.count)}"` : ""}` : "";
 /** Počet pro řádek bez posuvníku: u konkrétního kusu jen jeho počet (jinak by šel celý stoh). */
-const kolikRadek = (b) => { const it = b.closest(".item"), r = it && it.querySelector("[data-kolik]"); return r ? +r.value : (it && it.dataset.q ? +it.dataset.q : null); };
+const kolikRadek = (b) => { const it = b.closest(".item"), r = it && it.querySelector("[data-kolik]"); return r ? +r.value : (it && it.dataset.q ? +it.dataset.q : 1); };   // 1.0-3-47: řádek bez posuvníku = 1 kus (dřív „vše“)
 const kusTag = (i) => i && i.kus != null ? (Number(i.enh) ? ` <span class="kus-st">+${Number(i.enh)}</span>`
     : (!i.color || i.color === "Přírodní") && !(i.wear < 100) ? ` <span class="kus-st obyc">${esc(L(["obyčejná", "plain"]))}</span>` : "")
   + (i.color && i.color !== "Přírodní" ? barvaStitek(i.color, i.hex || "") : "")
@@ -4143,9 +4143,15 @@ function showPanelResult(r, key = "") {
   box.querySelectorAll("[data-zvire]").forEach((b) => b.addEventListener("click", () => {   // r27-4: klik na malované zvíře = volba v nabídce
     const sel = box.querySelector(`select[data-sel="${b.dataset.sel}"]`);
     if (sel) { sel.value = b.dataset.zvire; sel.dispatchEvent(new Event("change", { bubbles: true })); }
-  }));  if (!MINI.inAct) {   // r27-6: vloupání — kreslený zámek
+  }));
+  // 1.0-3-47 (Pavel: „vymaž ty blbosti z Discordu, ať se to nemíchá“): při páčení se staré okno s čísly kolíků neukazuje — jen malovaný zámek
+  const pacim = (p.controls || []).some((c) => /^ks:burgle:p:/.test(c.id || ""));
+  if (pacim) box.innerHTML = `<div class="dtext"><p class="muted">${esc(L(["Páčíš zámek cizí truhly… (zámek je otevřený v okně)", "Picking the lock…"]))}</p>
+    <p class="row"><button class="btn primary" id="zk-znovu">${esc(L(["Ukázat zámek", "Show the lock"]))}</button></p></div>`;
+  if (pacim) { const zn = box.querySelector("#zk-znovu"); if (zn) zn.onclick = () => call("mini", {}, true).then((x) => miniSync(x.mini, p, key)).catch(() => {}); }
+  if (!MINI.inAct) {   // r27-6: vloupání — kreslený zámek
     if (r.mini && miniKind(r.mini)) miniSync(r.mini, p, key);
-    else if ((p.controls || []).some((c) => /^ks:burgle:p:/.test(c.id || ""))) call("mini", {}, true).then((x) => miniSync(x.mini, p, key)).catch(() => {});
+    else if (pacim) call("mini", {}, true).then((x) => miniSync(x.mini, p, key)).catch(() => {});
   }
 }
 
@@ -6320,7 +6326,7 @@ VIEWS.aukce = async (view) => {
       const stav = a.mine ? L(["tvá aukce", "your auction"]) : a.lead ? L(["vedeš", "you lead"]) : a.bidder ? L(["nejvyšší: ", "top: "]) + a.bidder : L(["bez nabídky", "no bids"]);
       const kroky = a.bidder ? a.steps.map((st) => [st, a.bid + st]) : [[0, a.start], ...a.steps.slice(0, 3).map((st) => [st, a.start + st])];
       return `<details class="aukce-karta${a.lead ? " vedu" : ""}" data-id="${esc(a.id)}"${AUK.open.has(a.id) ? " open" : ""}>
-        <summary>${icon(a.item)}<span class="a-nm"><b>${esc(a.item)}</b>${a.vyrobeno ? `<em class="a-vyr">${esc(L(["vyrobeno v ", "made at "]) + a.vyrobeno)}</em>` : ""}<small>${esc(L(["prodává ", "seller "]) + (a.seller || ""))}</small></span>
+        <summary>${icon(a.item)}<span class="a-nm"><b>${esc(a.item + (a.qty > 1 ? " ×" + a.qty : ""))}</b>${a.vyrobeno ? `<em class="a-vyr">${esc(L(["vyrobeno v ", "made at "]) + a.vyrobeno)}</em>` : ""}<small>${esc(L(["prodává ", "seller "]) + (a.seller || ""))}</small></span>
           <span class="a-cena"><b>${esc(String(a.bid || a.start))} gr.</b><small>${esc(stav)}</small></span><span class="a-cas">${esc(cas(a.ends))}</span></summary>
         <div class="a-telo">${a.mine || a.lead ? `<p class="muted">${esc(a.mine ? L(["Na vlastní aukci nepřihazuješ.", "You can't bid on your own auction."]) : L(["Nejvyšší nabídku máš ty. Když tě někdo přehodí, groše se ti vrátí.", "You hold the top bid."]))}</p>`
           : `<p class="muted">${esc(L(["Máš ", "You have "]) + r.coins + " gr. · " + L(["přihoz v posledních 60 s prodlouží aukci o minutu", "a bid in the last 60 s adds a minute"]))}</p>
@@ -8085,6 +8091,10 @@ async function miniAct(cid, el) {
       if (S.tab === "vyprava") { animateDiff(before, RAID.st); drawRaid($("#view")); }
     } else if ($("#dpanel")) showPanelResult(r, MINI.ctx);
   } finally { MINI.inAct = false; MINI.busy = false; }
+  // 1.0-3-47 (Pavel): po pokusu u vloupání odpověď stav zámku nenese — dotáhne se, jinak by vyskočilo staré okno z Discordu s „Pokračovat“
+  if (!r.mini && ((r.panel && r.panel.controls) || []).some((c) => /^ks:burgle:p:/.test(c.id || ""))) {
+    try { r.mini = (await call("mini", {}, true)).mini; } catch { /* zkusí se příště */ }
+  }
   miniSync(r.mini, r.panel, MINI.ctx);
 }
 
@@ -8335,6 +8345,7 @@ function miniLov() {
 // ---------------------------------------------------------------- výsledek
 function miniVysledek(panel, kod) {
   clearTimeout(MINI.poll);
+  if (((panel && panel.controls) || []).some((c) => /^ks:burgle:p:/.test(c.id || ""))) { miniObnov(); return; }   // 1.0-3-47: páčení pokračuje — žádné okno z Discordu
   const byl = MINI.kind;
   MINI.kind = "vysledek";
   let nadpis = "", text = "", dobre = false;
