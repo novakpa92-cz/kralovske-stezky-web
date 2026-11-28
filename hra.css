@@ -4630,3 +4630,22 @@ html.mobil .kp-nep-obr{height:96px}
 .ob-drobna.nelze { opacity: .6; }
 /* 1.0-3-39: šedé tlačítko neodpovídá samo — klepnutí jde na rodiče a hra ukáže, proč nejde */
 button:disabled:not(.prsi-karta):not(.kp-gros):not(.zk-zub):not(.mh-volba), .vp-volba[disabled] { pointer-events: none; }
+/* 1.0-3-39: zprávu jde klepnutím zavřít (a najetím myší podržet) */
+.toast.show { pointer-events: auto; cursor: pointer; }
+/* 1.0-3-40 (Pavel): oznámení doprostřed obrazovky — dole zakrývalo tlačítko Zpět */
+.toast, html.mobil .toast { z-index: 10000; top: 50%; bottom: auto; transform: translate(-50%, calc(-50% + 14px)); max-width: min(520px, calc(100vw - 32px));
+  text-align: center; box-shadow: 0 10px 40px #000c, 0 0 0 1px #d6b26a55; }
+.toast.show, html.mobil .toast.show { transform: translate(-50%, -50%); }
+/* 1.0-3-40: zdroj světla pod batohem (místo políčka na panence) */
+.pn-svetlo{border-top:1px solid #a78a5a;padding-top:10px;flex:0 0 auto}
+.pn-svetlo .sv-r{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.pn-svetlo .sv-r>img.icon,.pn-svetlo .sv-ik{width:44px;height:44px;flex:0 0 44px;display:grid;place-items:center;font-size:26px}
+.pn-svetlo .sv-t{flex:1 1 160px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.pn-svetlo .sv-t .palivo{max-width:200px;margin:2px 0 0}
+.pn-svetlo .sv-a{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.pn-mob .pn-svetlo>.pn-hl{display:flex}
+/* 1.0-3-40 (Pavel): světlo nesmí ubírat místo batohu — batoh má celou svou výšku, světlo je až pod ním a sloupec se posouvá */
+.panenka>.panel.pn-nes{overflow-y:auto;overscroll-behavior:contain}
+.pn-nes>.pn-kont,.pn-nes .pn-batoh{flex:0 0 auto}
+.pn-nes .pn-batoh .pn-mriz{overflow:visible}
+.pn-nes .bf-filtr{position:static}

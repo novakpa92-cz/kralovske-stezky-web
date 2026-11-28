@@ -215,13 +215,41 @@ function spojeniObnov() {
   try { FARM.busy = false; } catch {}
 }
 
-let toastTimer;
+// 1.0-3-39 (Pavel): zprávy zmizely dřív, než šly přečíst — doba podle délky textu (asi 15 znaků za vteřinu, 5–20 s),
+// klepnutím se zpráva zavře, najetí myší ji podrží. Víc zpráv za sebou jde do fronty, nepřepisují se.
+let toastTimer, toastKonec = 0, toastZacatek = 0;
+const TOAST_FRONTA = [];
+function toastDoba(msg) { return Math.max(5000, Math.min(20000, 1500 + String(msg || "").length * 65)); }
 function toast(msg, err = false) {
   const el = $("#toast");
-  el.innerHTML = md(msg); el.className = "toast show" + (err ? " err" : "");
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { el.className = "toast" + (err ? " err" : ""); }, err ? 4200 : 2600);
+  // právě ukázaná zpráva (méně než 3 s) se nepřepíše — nová počká; starší už přečtená ustoupí hned
+  if (el.classList.contains("show") && Date.now() - toastZacatek < 3000 && Date.now() < toastKonec && TOAST_FRONTA.length < 6 && !TOAST_FRONTA.some((x) => x[0] === msg)) {
+    if (el.dataset.msg !== msg) TOAST_FRONTA.push([msg, err]);
+    return;
+  }
+  toastUkaz(msg, err);
 }
+function toastUkaz(msg, err) {
+  const el = $("#toast");
+  el.innerHTML = md(msg); el.dataset.msg = msg; el.className = "toast show" + (err ? " err" : "");
+  const doba = toastDoba(msg);
+  toastKonec = Date.now() + doba; toastZacatek = Date.now();
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(toastSchovej, doba);
+}
+function toastSchovej() {
+  const el = $("#toast");
+  clearTimeout(toastTimer);
+  el.className = "toast" + (el.classList.contains("err") ? " err" : "");
+  const dalsi = TOAST_FRONTA.shift();
+  if (dalsi) setTimeout(() => toastUkaz(dalsi[0], dalsi[1]), 350);
+}
+document.addEventListener("DOMContentLoaded", () => {
+  const el = $("#toast"); if (!el) return;
+  el.addEventListener("click", toastSchovej);
+  el.addEventListener("mouseenter", () => clearTimeout(toastTimer));
+  el.addEventListener("mouseleave", () => { if (el.classList.contains("show")) toastTimer = setTimeout(toastSchovej, 2500); });
+});
 
 // 1.0-3-39 (Pavel): šedé (zamčené) tlačítko vždy řekne proč — klepnutí na něj ukáže důvod.
 // Zakázané tlačítko samo události nedostává (CSS pointer-events:none), klepnutí proto chytáme na rodiči a hledáme tlačítko pod prstem.
@@ -561,7 +589,7 @@ function vzkazyUkaz(seznam) {
   if (!nove.length) return;
   nove.forEach((v) => VZK.videno.add(v.t + "|" + v.text));
   call("vzkazy_precteno", {}, true).catch(() => {});
-  nove.filter((v) => !v.nadpis).forEach((v, i) => setTimeout(() => toast(noEmoji(v.text)), 400 + i * 4200));
+  nove.filter((v) => !v.nadpis).forEach((v, i) => setTimeout(() => toast(noEmoji(v.text)), 400 + i * 300));
   VZK.fronta.push(...nove.filter((v) => v.nadpis));
   vzkazOkno();
 }
@@ -1402,13 +1430,36 @@ function svetloPanel(m) {
   if (louc) obsah += `<div class="item eq svetlo">${icon(louc.id)}<div><div class="nm">${esc(louc.name)}${SV.louci > 1 ? ` <span class="muted">× ${SV.louci}</span>` : ""}</div>
       <div class="meta">${esc(L(["v ruce místo štítu · svítí míň (v podzemí −1) · dohoří za jednu výpravu · palivo nepotřebuje", "in hand · dimmer · burns out in one run"]))}</div>
       <div class="acts"><button class="btn small" data-unequip="štít">${esc(t("unequip"))}</button></div></div></div>`;
-  if (!luc && !louc) {
-    const muze = (m.inventory || []).filter((i) => i.id === "Lucerna" || i.id === "Louč");
-    obsah = `<div class="empty">${esc(L(["Nesvítíš si. V noci a v podzemí bez světla hůř zasahuješ i hledáš.", "No light source."]))}</div>
-      ${muze.map((i) => `<div class="row">${icon(i.id)} <button class="btn small" data-equip="${esc(i.id)}">${esc(L(["Nasadit ", "Equip "]) + i.name)}</button></div>`).join("")}`;
-  }
-  if (!luc && SV.ma_lucernu) obsah += `<p class="muted small">${esc(L(["Lucerna v batohu: palivo na ", "Lantern in pack: fuel "]) + SV.palivo + L([" výprav.", " runs."]))}</p>`;
+  const muze = (m.inventory || []).filter((i) => (i.id === "Lucerna" && !luc) || (i.id === "Louč" && !louc && !luc));
+  if (!luc && !louc) obsah = `<div class="empty">${esc(L(["Nesvítíš si. V noci a v podzemí bez světla hůř zasahuješ i hledáš.", "No light source."]))}</div>`;
+  obsah += muze.map((i) => `<div class="item svetlo-muze">${icon(i.id)}<div><div class="nm">${esc(i.name)}</div>
+      <div class="meta">${esc(i.id === "Lucerna" ? L(["v batohu · palivo na ", "in pack · fuel "]) + SV.palivo + L([" výprav · svítí nejlíp", " runs"]) : L(["v batohu · svítí míň, dohoří za výpravu · drží se v ruce místo štítu", "in pack · dimmer, held instead of a shield"]))}</div>
+      <div class="acts">${i.id === "Lucerna" ? vlozit : ""}<button class="btn small primary" data-equip="${esc(i.id)}">${esc(t("equip"))}</button></div></div></div>`).join("");
+  if (!luc && !louc && !muze.length) obsah += `<p class="muted small">${esc(L(["Lucernu (svítí nejlíp, palivo jsou svíce) prodává zbrojíř nebo písař, louče dřevorubec u brány a vetešník.", "Buy a lantern or torches."]))}</p>`;
   return `<div class="panel svetlo-panel"><div class="spread"><h3>${esc(L(["Zdroj světla", "Light source"]))}</h3></div><div class="items">${obsah}</div></div>`;
+}
+// 1.0-3-40 (Pavel): zdroj světla pod batohem — nasazení, palivo (svíce) a sundání na jednom řádku; z panenky pryč
+function svetloRadek(m) {
+  const SV = m.svetlo || {}, eq = m.equipped || [];
+  const luc = eq.find((e) => e.slot === "světlo"), louc = eq.find((e) => e.slot === "štít" && e.id === "Louč");
+  const svice = Object.entries(SV.svice || {}).filter(([, q]) => q > 0);
+  const vlozit = svice.map(([n, q]) => { const ok = q && SV.palivo + (SV.svice_vydrz[n] || 0) <= SV.max;
+    return `<button class="btn small" data-use="${esc(n)}"${ok ? "" : ` disabled data-proc="${esc(!q ? L(["Tuhle svíci nemáš.", "No such candle."]) : L(["Lucerna je plná — svíce se už nevejde.", "The lantern is full."]))}"`}>${esc("+ " + n.split(" ")[0].toLowerCase() + " (" + q + ")")}</button>`; }).join("");
+  const palivo = `<div class="palivo"><i style="width:${Math.min(100, 100 * (SV.palivo || 0) / (SV.max || 5))}%"></i><span>${esc(SV.palivo ? L(["palivo ", "fuel "]) + SV.palivo + " / " + SV.max + L([" výprav", " runs"]) : L(["prázdná — vlož svíci", "empty — insert a candle"]))}</span></div>`;
+  const ma = (id) => (m.inventory || []).some((i) => i.id === id);
+  let telo;
+  if (luc) telo = `<div class="sv-r">${icon(luc.id)}<div class="sv-t"><b>${esc(luc.name)}</b> <small class="muted">${esc(L(["svítí nejlíp", "brightest"]))}</small>${palivo}</div>
+      <div class="sv-a">${vlozit || `<small class="muted">${esc(L(["Svíce nemáš — prodává je zbrojíř, písař a vetešník.", "No candles."]))}</small>`}<button class="btn small" data-unequip="světlo">${esc(t("unequip"))}</button></div></div>`;
+  else if (louc) telo = `<div class="sv-r">${icon(louc.id)}<div class="sv-t"><b>${esc(louc.name)}</b>${SV.louci > 1 ? ` <span class="muted">× ${SV.louci}</span>` : ""}<small class="muted">${esc(L(["v levé ruce místo štítu · svítí míň · dohoří za výpravu", "in the off hand · dimmer · burns out in one run"]))}</small></div>
+      <div class="sv-a">${ma("Lucerna") ? `<button class="btn small primary" data-equip="Lucerna">${esc(L(["Vzít lucernu", "Use the lantern"]))}</button>` : ""}<button class="btn small" data-unequip="štít">${esc(t("unequip"))}</button></div></div>`;
+  else {
+    const muze = ["Lucerna", "Louč"].filter(ma);
+    telo = `<div class="sv-r sv-nic"><span class="sv-ik">🕯️</span><div class="sv-t"><small>${esc(muze.length ? L(["Nesvítíš si — nasaď si světlo. V noci a v podzemí bez něj hůř zasahuješ i hledáš.", "No light — equip one."])
+        : L(["Nemáš čím svítit. Lucernu prodává zbrojíř nebo písař (palivo jsou svíce), louče dřevorubec u brány a vetešník.", "No light source. Buy a lantern or torches."]))}</small>
+      ${ma("Lucerna") ? `<small class="muted">${esc(L(["Lucerna: palivo na ", "Lantern fuel: "]) + (SV.palivo || 0) + L([" výprav", " runs"]))}</small>` : ""}</div>
+      <div class="sv-a">${muze.map((id) => `<button class="btn small primary" data-equip="${esc(id)}">${esc(L(["Nasadit ", "Equip "]) + (id === "Lucerna" ? L(["lucernu", "lantern"]) : L(["louč", "torch"])))}</button>`).join("")}</div></div>`;
+  }
+  return `<div class="pn-hl"><h3>${esc(L(["Zdroj světla", "Light source"]))}</h3></div>${telo}`;
 }
 // r27-42: filtr v kapsách a batohu — Vše · Jídlo a lektvary · Nářadí a výbava · Zbraně a zbroj · Ostatní
 const BF = { kapsy: "vse", batoh: "vse" };
@@ -1463,7 +1514,7 @@ const KUSOVE = new Set(["zbraň", "zbroj", "hlava", "štít", "oděv", "plášť
 const ITEM_SLOT = {};   // id → druh (plní se z profilu)
 const mist = (seznam) => new Set((seznam || []).map((x, i) => KUSOVE.has((ITEM_SLOT[x[0]] || "")) ? x[0] + "#" + i : x[0] + "|" + (x[2] || ""))).size;
 const PAN_L = [["hlava", ["Helma", "Helmet"]], ["plášť", ["Plášť", "Cloak"]], ["zbroj", ["Zbroj", "Armour"]], ["oděv", ["Oděv", "Clothes"]]];
-const PAN_P = [["zbraň", ["Zbraň", "Weapon"]], ["štít", ["Štít", "Shield"]], ["světlo", ["Světlo", "Light"]], ["opasek", ["Opasek", "Belt"]]];
+const PAN_P = [["zbraň", ["Zbraň", "Weapon"]], ["štít", ["Štít", "Shield"]], ["opasek", ["Opasek", "Belt"]]];   // 1.0-3-40 (Pavel): světlo má vlastní panel pod batohem
 VIEWS.bag = (view) => {
   const m = S.me, N = m.nosim || { pockets: [], backpack: [], belt: [], pockets_max: 5, backpack_max: 0, belt_max: 2 };
   const mob = jeMobil();
@@ -1486,8 +1537,8 @@ VIEWS.bag = (view) => {
   };
   const eqDl = ([sl, jm]) => {
     if (sl === "opasek") return `<div class="pn-slot">${N.belt_name ? `<span class="pn-dl jen">${icon(N.belt_name)}</span>` : `<span class="pn-dl prazdne"></span>`}<span class="pn-jm">${esc(L(jm))}</span></div>`;
-    const e = sl === "světlo" ? (eq["světlo"] || (louc ? eq["štít"] : null)) : (sl === "štít" && louc ? null : eq[sl]);
-    const jm2 = sl === "štít" && e && LEVA_RUKA.includes(e.id) ? ["Levá ruka", "Off hand"] : jm;   // 1.0-1-6: druhá dýka
+    const e = eq[sl];
+    const jm2 = sl === "štít" && e && (LEVA_RUKA.includes(e.id) || e.id === "Louč") ? ["Levá ruka", "Off hand"] : jm;   // 1.0-1-6: druhá dýka; louč v ruce
     return `<div class="pn-slot">${e ? dl(e.id, "eq", e.slot, { wear: e.wear, enh: e.enh }) : `<span class="pn-dl prazdne"></span>`}<span class="pn-jm">${esc(L(jm2))}</span></div>`;
   };
   const opasek = N.belt_max ? Array.from({ length: Math.max(N.belt_max, N.belt.length) }, (_, i) => { const x = N.belt[i];
@@ -1525,7 +1576,7 @@ VIEWS.bag = (view) => {
       ${statyHtml(it)}${opotrebeni(it)}
       ${tl.length ? `<div class="pn-tl">${tl.join("")}</div>` : ""}
       ${nas ? `<div class="pn-por"><span class="pn-por-t">${esc(L(["Teď máš na sobě", "Currently equipped"]))}</span><div class="pn-por-r">${icon(nas.id)}<b>${esc(nas.name)}</b></div>${statyHtml(nas)}</div>` : ""}
-      ${(V.k === "eq" && (V.e.slot === "světlo" || id === "Louč")) ? svetloPanel(m) : ""}</div>`;
+      </div>`;
   }
   const zal = S.batohZal === "batoh" ? "batoh" : "kapsy";
   const figura = `<div class="pn-fig hero-fig live" data-img="mesto-pokoj" data-key="pokoj">${Postava.html(m, IMG_BASE)}</div>`;
@@ -1543,6 +1594,7 @@ VIEWS.bag = (view) => {
           <div class="pn-mriz">${mriz("pockets", N.pockets, N.pockets_max)}</div></div>
         <div class="pn-kont pn-batoh${mob && zal !== "batoh" ? " skryt" : ""}"><div class="pn-hl"><h3>${esc(N.bag_name || L(["Batoh", "Backpack"]))}</h3>${N.backpack_max ? `<span class="pill">${mist(N.backpack)} / ${N.backpack_max}</span>` : ""}</div>
           ${N.backpack_max || N.backpack.length ? `${batohF}<div class="pn-mriz">${mriz("backpack", N.backpack, Math.max(N.backpack_max, mist(N.backpack)))}</div>` : `<div class="empty">${esc(L(["Nemáš batoh — kup ho u krejčího nebo vetešníka.", "No backpack yet."]))}</div>`}</div>
+        <div class="pn-kont pn-svetlo${mob && zal !== "batoh" ? " skryt" : ""}">${svetloRadek(m)}</div>
         ${mob ? "" : `<p class="pn-rada">${esc(L(["Klepni na věc · dvojklikem ji nasadíš nebo použiješ", "Click to select · double-click to equip or use"]))}</p>`}
       </section>
       <section class="panel pn-det${mob && S.pnSheet === "peek" ? " peek" : ""}">${mob ? `<div class="pn-uchop" aria-hidden="true"><i></i></div><button type="button" class="pn-zavrit" data-pzav aria-label="${esc(L(["Zavřít", "Close"]))}">✕</button>` : `<div class="pn-hl"><h3>${esc(L(["Vybraná věc", "Selected item"]))}</h3></div>`}${detail}</section>
