@@ -4649,3 +4649,32 @@ button:disabled:not(.prsi-karta):not(.kp-gros):not(.zk-zub):not(.mh-volba), .vp-
 .pn-nes>.pn-kont,.pn-nes .pn-batoh{flex:0 0 auto}
 .pn-nes .pn-batoh .pn-mriz{overflow:visible}
 .pn-nes .bf-filtr{position:static}
+/* 1.0-3-41: groše v truhle */
+.gr-box:empty{display:none}
+.gr-truhla{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 12px;margin:0 0 10px;border:1px solid #b8924a;border-radius:6px;background:#f3e6c6}
+.gr-truhla .gr-ik img{width:40px;height:40px;object-fit:contain}
+.gr-truhla .gr-t{flex:1 1 200px;display:flex;flex-direction:column;gap:2px;color:#2b1d10}
+.gr-truhla .gr-a{display:flex;gap:6px;align-items:center}
+.gr-truhla .gr-castka{width:90px;padding:5px 8px;border:1px solid #a78a5a;border-radius:4px;background:#fffaf0;color:#2b1d10}
+/* 1.0-3-41: měšec ve výbavě — vlastní políčko mimo kapsy a batoh */
+.pn-mesec{display:flex;align-items:center;gap:10px;border-top:1px solid #a78a5a;padding-top:8px}
+.pn-mesec .pn-mesec-c{font:700 1.15rem var(--serif);color:#5a3a12}
+.pn-mob .pn-mesec .pn-dl{width:44px;height:44px}
+/* 1.0-3-41: loupež */
+.lp-lista{display:flex;align-items:center;gap:10px;margin:4px 0}.lp-lista>span{flex:0 0 190px;font-size:.9em}
+.lp-lista .palivo{flex:1;max-width:none;margin:0}
+.lp-lista.riziko .palivo i{background:linear-gradient(90deg,#d98a2b,#a0281c)}
+.lp-lista.lup .palivo i{background:linear-gradient(90deg,#e8d38a,#c9a227)}
+.lp-log{margin:8px 0;padding-left:18px;font-size:.92em}.lp-pravidla{padding-left:18px}
+.lp-akce{gap:8px;flex-wrap:wrap}
+/* 1.0-3-41: receptury z pergamenů */
+.pk-receptury{display:flex;flex-direction:column;gap:6px}
+.pk-rec{display:flex;align-items:center;gap:10px;padding:6px 8px;border:1px solid #b8924a55;border-radius:6px}
+.pk-rec>div{flex:1;display:flex;flex-direction:column;gap:2px}.pk-rec em{font-size:.85em;opacity:.8}
+/* 1.0-3-41: světlo kurzoru v noci na výpravě (lucerna s palivem / louč) */
+.stage.svit.is-night .night{-webkit-mask-image:radial-gradient(circle var(--lr,160px) at var(--lx,50%) var(--ly,50%),transparent 0,rgba(0,0,0,.25) 45%,#000 100%);
+  mask-image:radial-gradient(circle var(--lr,160px) at var(--lx,50%) var(--ly,50%),transparent 0,rgba(0,0,0,.25) 45%,#000 100%)}
+/* 1.0-3-41 (Pavel): postava v panence vždy celá (dřív se v úzkém sloupci ořízla — štít, plášť) */
+.panenka .pn-fig{container-type:size}
+.panenka .pn-fig>.figura{align-items:center}
+.panenka .pn-fig .figura-plocha{height:min(100cqh,150cqw);max-width:100cqw}
