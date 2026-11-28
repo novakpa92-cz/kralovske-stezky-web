@@ -223,6 +223,49 @@ function toast(msg, err = false) {
   toastTimer = setTimeout(() => { el.className = "toast" + (err ? " err" : ""); }, err ? 4200 : 2600);
 }
 
+// 1.0-3-39 (Pavel): šedé (zamčené) tlačítko vždy řekne proč — klepnutí na něj ukáže důvod.
+// Zakázané tlačítko samo události nedostává (CSS pointer-events:none), klepnutí proto chytáme na rodiči a hledáme tlačítko pod prstem.
+const ZAMCENE_MIMO = ".prsi-karta, .kp-gros, .zk-zub, .mh-volba, .ev-tl button, .erb-volby button, .mp button";
+function zamcenePod(x, y, kde) {
+  for (const b of (kde || document).querySelectorAll("button:disabled, button[aria-disabled='true'], .vp-volba[disabled]")) {
+    if (b.matches(ZAMCENE_MIMO) || !b.offsetParent) continue;
+    const r = b.getBoundingClientRect();
+    if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) return b;
+  }
+  return null;
+}
+function procZamceno(b) {
+  const vlastni = b.dataset.proc || b.getAttribute("title");
+  if (vlastni) return vlastni;
+  const txt = (b.textContent || "").replace(/\s+/g, " ").trim(), low = txt.toLowerCase();
+  const cena = /(\d[\d\s]*)\s*gr\b/.exec(txt);
+  if (cena && S.me && +cena[1].replace(/\s/g, "") > (S.me.coins || 0))
+    return L([`Nemáš dost grošů — stojí ${cena[1].trim()} gr., máš ${S.me.coins || 0} gr.`, `Not enough coins — costs ${cena[1].trim()}, you have ${S.me.coins || 0}.`]);
+  if (/unaven/.test(low)) return L(["Na tohle jsi teď už příliš unavený — dělej chvíli něco jiného.", "You are too tired for this now — do something else for a while."]);
+  if (/dnes hotovo|dnes už|zítra/.test(low)) return L(["Dnes už je to hotové — znovu až další herní den (asi za 4 hodiny).", "Done for today — try again next game day."]);
+  if (/řemeslo \d/.test(low)) return L([`Potřebuješ vyšší řemeslo v podniku (${txt}).`, `You need a higher craft (${txt}).`]);
+  if (/jako nov/.test(low)) return L(["Je to jako nové — není co opravovat.", "It's like new."]);
+  if (/vyprodáno|vyprodano/.test(low)) return L(["Vyprodáno — obchodník doplní zboží při dalším zásobování.", "Sold out."]);
+  const radek = b.closest(".item, .nm-sluzba, .var-r, .pb-vec, .vp-volba, .karta, .mz-karta, li, tr") || b.parentElement;
+  if (radek) {
+    const hint = radek.querySelector(".nema, .why, .tag.lock, .proc, em.nema, small.nema");
+    if (hint && hint.textContent.trim()) {
+      const ht = hint.textContent.trim();
+      return /^od\s+úr|úroveň/i.test(ht) ? L(["Na tohle ještě nemáš úroveň: ", "Level too low: "]) + ht : ht.charAt(0).toUpperCase() + ht.slice(1);
+    }
+  }
+  return L(["Teď to nejde — nesplňuješ podmínku (úroveň, groše, suroviny, čas nebo místo). Podívej se na popis vedle tlačítka.",
+    "Not available right now — a condition isn't met (level, coins, materials, time or place)."]);
+}
+addEventListener("click", (e) => {
+  const t = e.target;
+  if (!(t instanceof Element) || (t.matches("button") && !t.disabled)) return;
+  const b = t.matches("button:disabled") ? t : zamcenePod(e.clientX, e.clientY, t);
+  if (!b) return;
+  e.stopPropagation(); e.preventDefault();
+  toast(procZamceno(b), true);
+}, true);
+
 async function loadIcons(names) {
   const need = [...new Set(names)].filter((n) => n && !(n in S.icons));
   for (let i = 0; i < need.length; i += 80) {
@@ -2369,7 +2412,7 @@ VIEWS.nemoc = async (view) => {
     const box = view.querySelector("#nemoc-telo");
     box.innerHTML = `${nemocKarta(n)}${text ? `<div class="panel notice">${esc(text)}</div>` : ""}
       <div class="nm-sluzby jeden">${sluzby.map((s) => `<div class="nm-sluzba${s.ok ? "" : " ne"}"><span class="nm-obr">${IMG(s.ik)}</span><div><b>${esc(L(s.jm))}</b><p class="muted small">${esc(L(s.d))}</p></div>
-        <button class="btn small primary" data-nm="${s.co}"${s.ok && (s.cena || 0) <= (r.coins || 0) ? "" : " disabled"}>${esc((s.cena || 0) + " gr.")}</button></div>`).join("")}</div>`;
+        <button class="btn small primary" data-nm="${s.co}"${s.ok && (s.cena || 0) <= (r.coins || 0) ? "" : ` disabled data-proc="${esc(!s.ok ? L(s.d) : L(["Nemáš dost grošů.", "Not enough coins."]))}"`}>${esc((s.cena || 0) + " gr.")}</button></div>`).join("")}</div>`;
     if ((r.nemocni || []).length || S.me.origin === "apatykar") box.insertAdjacentHTML("beforeend", `<div class="panel"><h3>${esc(L(["Ošetřit nemocné (ranhojič)", "Tend the sick (healer)"]))}</h3>
       <p class="muted small">${esc(L(["Jako ranhojič můžeš nemocnému hráči jednou za herní den přidat +4 k rannímu hodu na uzdravení.", "Once a game day, give a sick player +4 to their recovery roll."]))}</p>
       ${(r.nemocni || []).length ? (r.nemocni || []).map((p) => `<div class="pb-vec"><div><div class="nm">${esc(p.name)}</div><div class="meta">${esc(p.jm + (p.st >= 2 ? L([" · upoutaný na lůžko", " · bedridden"]) : ""))}</div></div>
@@ -2403,14 +2446,19 @@ VIEWS.dul = async (view) => {
     const tezba = radnice ? "" : `<div class="nm-sluzba${d.povoleni && d.krumpac ? "" : " ne"}"><span class="nm-obr">${IMG("domov/nahled-dul-tezba")}</span><div><b>${esc(L(["Šichta ve štole", "Shift in the shaft"]))}</b>
       <p class="muted small">${esc(L(["Krumpáčem do žíly: železná ruda, uhlí a s kusem štěstí stříbro (", "Ore, coal and with luck silver ("]) + d.stribro + L([" %). Šichty dnes ", " %). Shifts today "]) + d.sichty + "/" + d.sicht_max + ".")}
       ${d.krumpac ? "" : `<br><b>${esc(L(["Chybí krumpáč (kovář).", "You need a pickaxe."]))}</b>`}${d.rouska ? "" : `<br>${esc(L(["Bez roušky polykáš prach ze štol.", "Without a mask you breathe the dust."]))}`}</p></div>
-      <button class="btn small primary" data-dul="dul_tezit"${d.povoleni && d.krumpac && d.sichty < d.sicht_max && (r.coins || 0) >= d.poplatek ? "" : " disabled"}>${esc(L(["Těžit · ", "Mine · "]) + d.poplatek + " gr.")}</button></div>
+      <button class="btn small primary" data-dul="dul_tezit"${d.povoleni && d.krumpac && d.sichty < d.sicht_max && (r.coins || 0) >= d.poplatek ? "" : ` disabled data-proc="${esc(!d.povoleni ? L(["Nemáš horní povolení — kup ho na radnici.", "You need a mining permit."]) : !d.krumpac ? L(["Chybí ti krumpáč — prodává ho kovář.", "You need a pickaxe."]) : d.sichty >= d.sicht_max ? L([`Dnes už jsi odpracoval ${d.sicht_max} šichty — další až příští herní den.`, "No more shifts today."]) : L([`Šichta stojí ${d.poplatek} gr.`, "Not enough coins."]))}"`}>${esc(L(["Těžit · ", "Mine · "]) + d.poplatek + " gr.")}</button></div>
       <div class="nm-sluzba"><span class="nm-obr">${IMG("domov/nahled-dul-havir")}</span><div><b>${esc(L(["Havíř — lekce hornictví", "Miner — mining lessons"]))}</b>
       <p class="muted small">${esc(L(["Hornictví ", "Mining "]) + d.hornictvi + "/10 · " + L(["víc rudy, krumpáč vydrží déle, méně prachu v plicích.", "more ore, less wear, less dust."]))}</p></div>
       <button class="btn small" data-go="lekce/dul">${esc(L(["K havíři", "To the miner"]))}</button></div>`;
     box.innerHTML = `${text ? `<div class="panel notice${ok === false ? " spatne" : ""}">${esc(text)}</div>` : ""}<div class="nm-sluzby jeden">${listina}${tezba}</div>`;
     box.querySelectorAll("[data-go]").forEach((b) => b.onclick = () => go(b.dataset.go));
     box.querySelectorAll("[data-dul]").forEach((b) => b.onclick = async () => { b.disabled = true;
-      try { const x = await call(b.dataset.dul, {}); Zvuk.sfx("mince"); kresli(x, x.text, x.ok); } catch { b.disabled = false; } });
+      let data = {};
+      if (b.dataset.dul === "dul_tezit") {                // 1.0-3-39 (Pavel): šichta jako minihra
+        const skore = await miniPostup(box, { nazev: L(["Šichta ve štole", "Shift in the shaft"]), ikona: ICON_SRC("Krumpáč"), faze: POSTUP_DUL, t: d.mini_t ?? 0.5 });
+        data = { skore };
+      }
+      try { const x = await call(b.dataset.dul, data); Zvuk.sfx(x.ok === false ? "odrazeno" : "mince"); kresli(x, x.text, x.ok); } catch { b.disabled = false; kresli(r); } });
   };
   view.replaceChildren(h(`${sceneHead(radnice ? "mesto-radnice" : "mesto-dul", radnice ? L(["Radnice — horní povolení", "Town hall — mining permit"]) : L(["Stříbrný důl", "Silver mine"]),
       radnice ? L(["Písař: „Do štoly jen s pečetí města. Šedesát grošů a máš týden.“", "\"Sixty groschen and the shaft is yours for a week.\""]) : L(["Havíř: „Zdař Bůh! Bez listiny z radnice tě dovnitř nepustím.“", "\"Good luck below! Not without a permit.\""]), true)}
@@ -2439,7 +2487,7 @@ VIEWS.lekce = async (view) => {
       const stav = k.lekci_konec ? L(["Víc tě nenaučí — dál jen praxí.", "Practice only from here."]) : !k.plna ? L(["Nejdřív naplň praxi: ", "Fill your practice first: "]) + k.xp + "/" + k.need : k.dnes ? L(["Dnes už ses zlepšil.", "Already improved today."]) : L(["Praxe je plná — můžeš ke zkoušce.", "Ready for the lesson."]);
       return `<div class="nm-sluzba${k.jen ? " ne" : ""}"><span class="nm-obr">${IMG(M[3])}</span><div><b>${esc(k.jm + " " + k.lvl + "/" + k.max)}</b>
         <p class="muted small">${esc(k.co)}</p>${k.jen ? `<p class="small"><b>${esc(k.jen)}</b></p>` : `<div class="dv-praxe"><i style="width:${pr.toFixed(1)}%"></i></div><p class="muted small">${esc(stav)}</p>`}</div>
-        <button class="btn small primary" data-lk="${esc(k.key)}"${!k.jen && !k.lekci_konec && k.plna && !k.dnes && (r.coins || 0) >= k.cena ? "" : " disabled"}>${esc(k.lekci_konec ? "—" : L(["Lekce · ", "Lesson · "]) + k.cena + " gr.")}</button></div>`; }).join("")}</div>
+        <button class="btn small primary" data-lk="${esc(k.key)}"${!k.jen && !k.lekci_konec && k.plna && !k.dnes && (r.coins || 0) >= k.cena ? "" : ` disabled data-proc="${esc(k.jen || ((r.coins || 0) < k.cena && k.plna && !k.dnes && !k.lekci_konec ? L(["Lekce stojí ", "Lesson costs "]) + k.cena + " gr." : stav))}"`}>${esc(k.lekci_konec ? "—" : L(["Lekce · ", "Lesson · "]) + k.cena + " gr.")}</button></div>`; }).join("")}</div>
       <p class="muted small">${esc(kde === "kovar" ? L(["Praxi sbíráš prací v kovárně (výroba a opravy). Body 1–3 potvrdí lekce, dál rostou samy — nejvýš o bod za herní den.", "Practice by working in your smithy."])
         : kde === "apatykar" ? L(["Praxi sbíráš výrobou v apatyce a sběrem bylin na výpravách. Body 1–3 potvrdí lekce, dál rostou samy — nejvýš o bod za herní den.", "Practice by brewing and gathering herbs."])
         : kde === "lovec" ? L(["Praxi sbíráš lovem na výpravách (zásah a stahování úlovku). Body 1–3 potvrdí lekce, dál rostou samy — nejvýš o bod za herní den.", "Practice by hunting; lessons confirm points 1–3."])
@@ -5611,6 +5659,10 @@ const MP_TYPY = {
 };
 // kroky řemesel: výroba, vylepšení a oprava podle podniku
 const MPF = (typ, n, p, extra = {}) => ({ typ, n, p, ...extra });
+// 1.0-3-39: šichta ve stříbrném dole
+const POSTUP_DUL = [MPF("terce", ["Sekat do žíly", "Hit the vein"], ["Trefuj krumpáčem lesklá místa ve skále, než zhasnou.", "Strike the glinting spots before they fade."], { zvuk: "klik" }),
+  MPF("okamzik", ["Vylomit kus", "Break it loose"], ["Zapři krumpáč a páčni, až skála povolí.", "Lever it out when the rock gives."], { b: ["Páčit", "Lever"] }),
+  MPF("drz", ["Vytlačit vozík", "Push the cart"], ["Tlač vozík po kolejích — ne moc zprudka, ať se nepřevrhne.", "Push the cart steadily, don't tip it."], { b: ["Tlačit", "Push"] })];
 const POSTUPY = {
   vyroba: {
     kovar: [MPF("drz", ["Rozžhavit", "Heat"], ["Dmýchej měchy a drž kov v bílém žáru — ne moc, ne málo.", "Work the bellows; keep the iron at white heat."], { b: ["Dmýchat měchy", "Work the bellows"] }),
@@ -6121,7 +6173,7 @@ function drobnaHtml(d) {
   if (!d) return "";
   const co = `${d.item} ×${d.qty}`;
   const akce = d.stav === "nabidka" ? `<button class="btn small primary" data-drobna="drobna_prijmout">${esc(L(["Vzít zakázku", "Take the job"]))}</button>`
-    : d.stav === "prijata" ? `<button class="btn small primary" data-drobna="drobna_odevzdat"${d.mas >= d.qty ? "" : " disabled"}>${esc(L(["Odevzdat", "Hand over"]) + ` (${Math.min(d.mas, d.qty)}/${d.qty})`)}</button>`
+    : d.stav === "prijata" ? `<button class="btn small primary" data-drobna="drobna_odevzdat"${d.mas >= d.qty ? "" : ` disabled data-proc="${esc(L([`Chybí ti ještě ${d.qty - d.mas}× ${d.item} — počítá se jen to, co získáš sám po přijetí zakázky.`, "Not enough yet."]))}"`}>${esc(L(["Odevzdat", "Hand over"]) + ` (${Math.min(d.mas, d.qty)}/${d.qty})`)}</button>`
     : d.stav === "hotovo" ? `<span class="tag ok">${esc(L(["dnes splněno", "done today"]))}</span>` : "";
   return `<div class="ob-drobna ${esc(d.stav)}"><small>${esc(L(["Drobná zakázka", "Small job"]))}</small>
     <span>„${esc(d.veta)}“ <b>${esc(co)}</b> · ${esc(L([`vztah +${d.odmena}, ${d.grose} gr.`, `relation +${d.odmena}, ${d.grose} gr.`]))}</span>

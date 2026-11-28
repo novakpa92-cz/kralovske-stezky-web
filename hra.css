@@ -4628,3 +4628,5 @@ html.mobil .kp-nep-obr{height:96px}
 .ob-drobna span { flex: 1 1 220px; }
 .ob-drobna em { width: 100%; opacity: .7; font-size: .9em; }
 .ob-drobna.nelze { opacity: .6; }
+/* 1.0-3-39: šedé tlačítko neodpovídá samo — klepnutí jde na rodiče a hra ukáže, proč nejde */
+button:disabled:not(.prsi-karta):not(.kp-gros):not(.zk-zub):not(.mh-volba), .vp-volba[disabled] { pointer-events: none; }

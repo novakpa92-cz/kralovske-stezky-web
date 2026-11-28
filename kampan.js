@@ -152,7 +152,7 @@ function kpHra(s, R) {
 function kpVolby(R) {
   const vudce = R.clenove.find((c) => c.vudce);
   const tecky = (i) => R.clenove.filter((c) => c.hlas === i).map((c) => `<i class="kp-hlas" style="--b:${c.barva}" title="${esc(c.jm)}"></i>`).join("");
-  const btn = (v) => `<button class="kp-volba${v.ok ? "" : " sedy"}" data-volba="${v.i}"${v.ok ? "" : " disabled"}>
+  const btn = (v) => `<button class="kp-volba${v.ok ? "" : " sedy"}" data-volba="${v.i}"${v.ok ? "" : ` disabled data-proc="${esc(v.proc || "Tuhle volbu teď nemáš — chybí ti potřebná věc, groše nebo vlastnost.")}"`}>
       <span>${esc(v.t)}</span>${v.hod ? `<small>🎲 ${esc(v.hod.attr)} · ${esc(v.hod.obtiznost || "")}</small>` : ""}${v.cena ? `<small>🪙 ${v.cena} gr.</small>` : ""}${v.proc ? `<small>${esc(v.proc)}</small>` : ""}
       <span class="kp-tecky">${R.solo ? "" : tecky(v.i)}</span></button>`;
   return `<div class="kp-volby">${(R.volby || []).map(btn).join("")}</div>
