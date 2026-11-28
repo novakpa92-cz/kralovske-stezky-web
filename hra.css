@@ -4614,3 +4614,17 @@ html.mobil .kp-nep-obr{height:96px}
 .uc-ik.imun .uc-obr{filter:hue-rotate(70deg) saturate(.8) brightness(1.05)}
 .uc-ik.imun::after{content:"";position:absolute;right:-2px;bottom:-2px;width:16px;height:18px;background:#2f6b2f;border:1px solid #cfe7c8;border-radius:3px 3px 8px 8px}
 .uc-ik.imun{position:relative}
+
+/* 1.0-3-37: předávání předmětů na tržišti */
+.pred h3{margin:12px 0 6px;font-size:1rem}
+.pred-mriz{display:flex;flex-wrap:wrap;gap:6px}
+.pred-mriz .pn-dl{width:64px;height:64px}
+.pred-vyb input{width:70px;margin-left:6px}
+#predkomu{width:100%;max-width:340px;padding:8px 10px}
+.pred-ok{background:#2b3a1d;border:1px solid #6c8a3c;border-radius:6px;padding:8px 10px}
+/* 1.0-3-38: drobná zakázka u obchodníka */
+.ob-drobna { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 6px 10px; border: 1px dashed rgba(214,178,106,.45); border-radius: 6px; font-size: .9em; }
+.ob-drobna small { text-transform: uppercase; letter-spacing: .08em; opacity: .7; width: 100%; }
+.ob-drobna span { flex: 1 1 220px; }
+.ob-drobna em { width: 100%; opacity: .7; font-size: .9em; }
+.ob-drobna.nelze { opacity: .6; }

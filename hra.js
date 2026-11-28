@@ -1686,6 +1686,21 @@ function chatListHtml(room, msgs) {
 }
 /** r27-5: dokud hráč píše do řečí, obnova stránky nepřestaví pole (na mobilu by zavřela klávesnici) — jen doplní nové zprávy.
  *  Vrací true, když se smí box přestavět celý. */
+// 1.0-3-38 (Pavel: odpočet sázek se sekal a zasekl): odpočet běží v prohlížeči každou vteřinu sám, obnova ze serveru ho jen srovná
+const ODPOCET = {};
+function odpocet(key, secs) {
+  const now = Date.now(), cil = now + secs * 1000, o = ODPOCET[key];
+  if (!o || Math.abs(o - cil) > 2500) ODPOCET[key] = cil;
+  return `<b class="odpocet" data-odp="${esc(key)}">${Math.max(0, Math.ceil((ODPOCET[key] - now) / 1000))} s</b>`;
+}
+setInterval(() => {
+  document.querySelectorAll(".odpocet[data-odp]").forEach((el) => {
+    const cil = ODPOCET[el.dataset.odp]; if (!cil) return;
+    const z = Math.ceil((cil - Date.now()) / 1000);
+    const t = z > 0 ? z + " s" : L(["za okamžik…", "any moment…"]);
+    if (el.textContent !== t) el.textContent = t;
+  });
+}, 500);
 function chatRebuild(box, html, rooms) {
   const a = document.activeElement;
   if (a && box.contains(a) && a.closest(".chat-form")) {
@@ -2340,14 +2355,16 @@ VIEWS.nemoc = async (view) => {
   const zpet = kde === "apatyka" ? "obchod/Apatykář" : "misto/lazne";
   let r; try { r = await call("nemoc", {}, true); } catch { return; }
   const kresli = (r, text) => {
-    const n = r.nemoc, ma = n && n.st >= 1, ceny = r.ceny || {};
+    const n = r.nemoc, ma = n && (n.st >= 1 || n.diag), ceny = r.ceny || {};   // 1.0-3-38: i nemoc poznaná v zárodku
     const sluzby = kde === "apatyka" ? [
-      { co: "vysetrit", ik: "nemoci/lecba-vysetreni", jm: ["Vyšetření", "Examination"], d: ["Řekne ti, co ti je — i když se to ještě nerozjelo.", "Tells you what ails you."], cena: ceny.vysetrit, ok: true },
-      { co: "lecit", ik: "nemoci/lecba-apatykar", jm: ["Léčba", "Treatment"], d: ["Hned hod na uzdravení s +8, ráno ještě +4.", "Recovery roll +8 now, +4 tomorrow."], cena: ceny.lecit, ok: ma && n.k !== "plice" },
+      { co: "vysetrit", ik: "nemoci/lecba-vysetreni", jm: ["Vyšetření", "Examination"], d: [ma ? "Co ti je, už víš — znovu se neplatí." : r.zdrav_dnes ? "Dnes tě už prohlížel — jsi zdravý." : "Řekne ti, co ti je — i když se to ještě nerozjelo.", "Tells you what ails you."], cena: ceny.vysetrit, ok: !ma && !r.zdrav_dnes },
+      { co: "lecit", ik: "nemoci/lecba-apatykar", jm: ["Léčba", "Treatment"], d: [n && n.k === "plice" ? "Na hornickou plíci nepomůže — kup si podbělový odvar, nebo zajdi do parní lázně." : n && n.diag && !n.st ? "Nemoc je v zárodku — léčba ji rovnou zažene." : !n || !ma ? "Nejdřív vyšetření, ať apatykář ví, co léčí." : "Hned hod na uzdravení s +8, ráno ještě +4.", "Recovery roll +8 now, +4 tomorrow."], cena: ceny.lecit, ok: ma && n.k !== "plice" },
     ] : [
       { co: "vypalit", ik: "nemoci/lecba-vypaleni", jm: ["Vypálit ránu", "Cauterise"], d: ["Zanícenou ránu vyléčí hned — za čtvrtinu životů.", "Cures an infected wound at once, costs a quarter of health."], cena: ceny.vypalit, ok: ma && n.k === "rana" },
       { co: "zila", ik: "nemoci/lecba-zila", jm: ["Pustit žilou", "Bloodletting"], d: ["Napůl pomůže (zmírní, nebo ráno +5), napůl ti jen ubere 30 % životů.", "Half the time it helps, half the time you just lose blood."], cena: ceny.zila, ok: ma && n.k !== "plice" },
       { co: "lazen", ik: "nemoci/lecba-lazen", jm: ["Horká lázeň", "Hot bath"], d: ["Zažene prochladnutí, +10 odpočatost; nemocnému ráno +3.", "Cures chill, +10 rest; +3 to recovery if sick."], cena: ceny.lazen, ok: true },
+      { co: "par", ik: "nemoci/lecba-par", jm: ["Parní lázeň", "Steam bath"], d: ["Na hornickou plíci: přejde o den a půl dřív. Jednou denně.", "For miner's lung: heals 1.5 days sooner. Once a day."], cena: ceny.par, ok: ma && n.k === "plice" },   // 1.0-3-35
+      { co: "studena", ik: "nemoci/lecba-lazen", jm: ["Studená koupel", "Cold plunge"], d: [`Vyžene opici: opilost −30 %. Jednou denně.${r.opilost ? " Teď máš " + r.opilost + " %." : ""}${r.studena_dnes ? " Dnes už jsi byl." : ""}`, "Sobers you up: −30 % drunkenness. Once a day."], cena: ceny.studena, ok: (r.opilost || 0) >= 1 && !r.studena_dnes },   // 1.0-3-38
     ];
     const box = view.querySelector("#nemoc-telo");
     box.innerHTML = `${nemocKarta(n)}${text ? `<div class="panel notice">${esc(text)}</div>` : ""}
@@ -2403,10 +2420,15 @@ VIEWS.dul = async (view) => {
   kresli(r);
 };
 // 1.0-3-18: lekce u mistrů mimo hostinec — havíř (důl), dřevorubec a rolník (brána)
-const LEKCE_MISTR = { dul: ["mesto-dul", ["Havíř", "Miner"], ["Havíř: „Žíla se nečte očima, ale uchem. Poslouchej skálu.“", "\"Listen to the rock.\""], "domov/nahled-dul-havir", "misto/dul"],
-  drevorubec: ["mesto-brana", ["Dřevorubec", "Woodcutter"], ["Dřevorubec: „Sekeru nenes, nech ji padat. Zbytek udělá dřevo.“", "\"Let the axe fall.\""], "domov/nahled-brana-drevorubec", "misto/brana"],
-  lovec: ["mesto-brana", ["Starý lovčí", "Old huntsman"], ["Lovčí: „Vítr ti řekne víc než oči. Kdo ho neposlouchá, loví jen vlastní stín.“", "\"Listen to the wind.\""], "domov/nahled-lov-lekce", "misto/brana"],   // 1.0-3-26
-  rolnik: ["mesto-brana", ["Rolník", "Farmer"], ["Rolník: „Půda vrátí, co jí dáš. Hnůj, pot a trpělivost.“", "\"The soil returns what you give.\""], "domov/nahled-brana-rolnik", "misto/brana"] };
+const LEKCE_MISTR = { dul: ["mesto-dul", ["Havíř", "Miner"], ["Havíř: „Žíla se nečte očima, ale uchem. Poslouchej skálu.“", "\"Listen to the rock.\""], "domov/nahled-dul-havir", "misto/dul", ["Lekce hornictví", "Mining lessons"]],
+  drevorubec: ["mesto-brana", ["Dřevorubec Matěj", "Matěj the woodcutter"], ["Matěj: „Sekeru nenes, nech ji padat. Zbytek udělá dřevo.“", "\"Let the axe fall.\""], "domov/nahled-brana-drevorubec", "obchod/Dřevorubec", ["🪵 Lekce dřevorubectví", "Woodcutting lessons"]],
+  lovec: ["mesto-brana", ["Starý lovčí Hynek", "Hynek the old huntsman"], ["Hynek: „Vítr ti řekne víc než oči. Kdo ho neposlouchá, loví jen vlastní stín.“", "\"Listen to the wind.\""], "domov/nahled-lov-lekce", "obchod/Starý lovčí", ["🦌 Lekce lovectví", "Hunting lessons"]],   // 1.0-3-26
+  rolnik: ["mesto-brana", ["Rolník Ondřej", "Ondřej the farmer"], ["Ondřej: „Půda vrátí, co jí dáš. Hnůj, pot a trpělivost.“", "\"The soil returns what you give.\""], "domov/nahled-brana-rolnik", "obchod/Rolník", ["🌱 Lekce rolnictví", "Farming lessons"]],
+  // 1.0-3-38 (Pavel): řemeslné lekce na tržišti — jen pro svůj původ
+  kovar: ["mesto-kovar", ["Mistr kovář", "Master smith"], ["Kovář: „Železo neodpouští. Buď ho poslechneš, nebo tě naučí.“", "\"Iron does not forgive.\""], "mesto-kovar", "obchod/Kovář", ["⚒️ Lekce kovařiny", "Smithing lessons"]],
+  apatykar: ["mesto-apatykar", ["Mistr apatykář", "Master apothecary"], ["Apatykář: „Mezi lékem a jedem je jen hrst. Pozorně.“", "\"Between cure and poison lies a pinch.\""], "mesto-apatykar", "obchod/Apatykář", ["🌿 Lekce bylinkářství", "Herbalism lessons"]] };
+const SHOP_LEKCE = { "Kovář": "kovar", "Apatykář": "apatykar", "Dřevorubec": "drevorubec", "Rolník": "rolnik", "Starý lovčí": "lovec" };
+const SHOP_BRANA = ["Dřevorubec", "Rolník", "Starý lovčí"];
 VIEWS.lekce = async (view) => {
   const kde = LEKCE_MISTR[S.arg] ? S.arg : "dul", M = LEKCE_MISTR[kde];
   let r; try { r = await call("dul", { kde }, true); } catch { return; }
@@ -2415,10 +2437,12 @@ VIEWS.lekce = async (view) => {
     box.innerHTML = `${text ? `<div class="panel notice">${esc(text)}</div>` : ""}<div class="nm-sluzby jeden">${(r.lekce || []).map((k) => {
       const pr = Math.min(100, 100 * k.xp / Math.max(1, k.need));
       const stav = k.lekci_konec ? L(["Víc tě nenaučí — dál jen praxí.", "Practice only from here."]) : !k.plna ? L(["Nejdřív naplň praxi: ", "Fill your practice first: "]) + k.xp + "/" + k.need : k.dnes ? L(["Dnes už ses zlepšil.", "Already improved today."]) : L(["Praxe je plná — můžeš ke zkoušce.", "Ready for the lesson."]);
-      return `<div class="nm-sluzba"><span class="nm-obr">${IMG(M[3])}</span><div><b>${esc(k.jm + " " + k.lvl + "/" + k.max)}</b>
-        <p class="muted small">${esc(k.co)}</p><div class="dv-praxe"><i style="width:${pr.toFixed(1)}%"></i></div><p class="muted small">${esc(stav)}</p></div>
-        <button class="btn small primary" data-lk="${esc(k.key)}"${!k.lekci_konec && k.plna && !k.dnes && (r.coins || 0) >= k.cena ? "" : " disabled"}>${esc(k.lekci_konec ? "—" : L(["Lekce · ", "Lesson · "]) + k.cena + " gr.")}</button></div>`; }).join("")}</div>
-      <p class="muted small">${esc(kde === "lovec" ? L(["Praxi sbíráš lovem na výpravách (zásah a stahování úlovku). Body 1–3 potvrdí lekce, dál rostou samy — nejvýš o bod za herní den.", "Practice by hunting; lessons confirm points 1–3."])
+      return `<div class="nm-sluzba${k.jen ? " ne" : ""}"><span class="nm-obr">${IMG(M[3])}</span><div><b>${esc(k.jm + " " + k.lvl + "/" + k.max)}</b>
+        <p class="muted small">${esc(k.co)}</p>${k.jen ? `<p class="small"><b>${esc(k.jen)}</b></p>` : `<div class="dv-praxe"><i style="width:${pr.toFixed(1)}%"></i></div><p class="muted small">${esc(stav)}</p>`}</div>
+        <button class="btn small primary" data-lk="${esc(k.key)}"${!k.jen && !k.lekci_konec && k.plna && !k.dnes && (r.coins || 0) >= k.cena ? "" : " disabled"}>${esc(k.lekci_konec ? "—" : L(["Lekce · ", "Lesson · "]) + k.cena + " gr.")}</button></div>`; }).join("")}</div>
+      <p class="muted small">${esc(kde === "kovar" ? L(["Praxi sbíráš prací v kovárně (výroba a opravy). Body 1–3 potvrdí lekce, dál rostou samy — nejvýš o bod za herní den.", "Practice by working in your smithy."])
+        : kde === "apatykar" ? L(["Praxi sbíráš výrobou v apatyce a sběrem bylin na výpravách. Body 1–3 potvrdí lekce, dál rostou samy — nejvýš o bod za herní den.", "Practice by brewing and gathering herbs."])
+        : kde === "lovec" ? L(["Praxi sbíráš lovem na výpravách (zásah a stahování úlovku). Body 1–3 potvrdí lekce, dál rostou samy — nejvýš o bod za herní den.", "Practice by hunting; lessons confirm points 1–3."])
         : L(["Praxi sbíráš prací (kopání krumpáčem, sekání sekerou, sklizeň srpem a na statku). Body 1–3 potvrdí lekce, dál rostou samy — nejvýš o bod za herní den.", "Practice by working; lessons confirm points 1–3."]))}</p>`;
     box.querySelectorAll("[data-lk]").forEach((b) => b.onclick = async () => { b.disabled = true;
       try { const x = await call("lekce", { key: b.dataset.lk, kde }); Zvuk.sfx("mince"); kresli(x, x.text); } catch { b.disabled = false; } });
@@ -3324,9 +3348,9 @@ const SHOPS_UI = {   // obchodník: obrázek, ikona, věta
   "Písař": { img: "mesto-pisar", ic: "📜", say: ["Písař: „Mapy, knihy, recepty — vše psáno pečlivě.“", "Scribe: \"Maps, books, recipes — all carefully written.\""] },
   "Vetešník": { img: "mesto-vetesnik", ic: "🧺", say: ["Vetešník: „Co jinej vyhodí, já prodám.“", "Junk dealer: \"What others throw away, I sell.\""] },
   "Mlynář": { img: "mesto-mlyn", ic: "🌾", say: ["Mlynář: „Obilí sem, mouka tam. Groš za pytel.“", "Miller: \"Grain in, flour out. A groschen a sack.\""] },
-  "Dřevorubec": { img: "mesto-brana", ic: "🪓", say: ["Dřevorubec: „Suché bukové, hoří jak smola.“", "Woodcutter: \"Dry beech, burns like pitch.\""] },   // 1.0-3-18
-  "Starý lovčí": { img: "mesto-brana", ic: "🦌", say: ["Starý lovčí: „Zvěřina z rána, kůže vydělané po staru. Kdo chce víc, ať si dojde do lesa.“", "Old huntsman: \"Fresh game and hides.\""] },   // 1.0-3-29
-  "Rolník": { img: "mesto-brana", ic: "🌾", say: ["Rolník: „Sazenice, srp a hnůj. Na jaře zlato.“", "Farmer: \"Seedlings, sickles and dung.\""] },
+  "Dřevorubec": { img: "mesto-brana", ic: "🪓", say: ["Dřevorubec Matěj: „Suché bukové, hoří jak smola.“", "Matěj the woodcutter: \"Dry beech, burns like pitch.\""] },   // 1.0-3-18
+  "Starý lovčí": { img: "mesto-brana", ic: "🦌", say: ["Starý lovčí Hynek: „Zvěřina z rána, kůže vydělané po staru. Kdo chce víc, ať si dojde do lesa.“", "Hynek the old huntsman: \"Fresh game and hides.\""] },   // 1.0-3-29
+  "Rolník": { img: "mesto-brana", ic: "🌾", say: ["Rolník Ondřej: „Sazenice, srp a hnůj. Na jaře zlato.“", "Ondřej the farmer: \"Seedlings, sickles and dung.\""] },
   "Hostinský": { img: "mesto-hostinec", ic: "🍺", say: ["Hostinský: „Pivo, chleba, a něco na cestu?“", "Innkeeper: \"Beer, bread, and something for the road?\""] },
 };
 // 1.0-1: každý podnik má tři části s náhledy — Pracovní prostor (výroba a práce přes minihry), Úložiště (truhla) a Stav (údržba)
@@ -3354,6 +3378,7 @@ const PLACES = {
       { go: "truhla", ic: "🗝️", n: ["Truhla v hostinci", "Chest at the inn"], d: ["Úschova pro ty bez domu", "Storage for the homeless"] },
       { panel: "learn", ic: "🍳", n: ["Lekce u hostinského", "Lessons with the innkeeper"], d: ["Vaření a rybaření", "Cooking and fishing"] },
       { panel: "burgle", ic: "🌙", n: ["Vloupání do truhel", "Break into chests"], d: ["Teď v noci, šperhákem", "Now at night, with a lockpick"], when: (m) => m.night },
+      { panel: "burgle", ic: "☀️", n: ["Vykrást truhlu za dne", "Rob a chest by day"], d: ["Riskantní — snadno tě chytí", "Risky — easy to get caught"], when: (m) => !m.night },
     ] },
   "hostinec-hry": { img: "mesto-hostinec", n: ["Hry s hostinským", "Games with the innkeeper"],
     say: ["Hostinský: „O groš, nebo o dva? Kostky jsou poctivé, přísahám.“", "Innkeeper: \"A groschen or two? The dice are honest, I swear.\""],
@@ -3386,6 +3411,7 @@ const PLACES = {
       { panel: "carpenter", obr: "mesto-truhlar", n: ["Truhlář", "Carpenter"], d: ["Nábytek do domu", "Furniture for your home"] },
       { go: "calounik", obr: "mesto-calounik", n: ["Čalouník", "Tapestry maker"], d: ["Tapety, čalouny a malby stěn", "Wall hangings and paintings"] },
       { go: "aukce", obr: "mesto-aukce", n: ["Aukce hráčů", "Player auctions"], d: ["Rozklikni dražbu a přihoď", "Open an auction and bid"] },
+      { go: "predat", obr: "mesto-trziste", n: ["Předat hráči", "Give to a player"], d: ["Pošli věc jinému hráči", "Hand an item to another player"] },   // 1.0-3-37
       { go: "obchod/Pašerák", obr: "mesto-paserak", n: ["Pašerák", "Smuggler"], d: ["Jen v noci", "Night only"] }] },
   apatyka: { img: "domov/podnik-apatyka", n: ["Tvá apatyka", "Your apothecary"], say: ["Křivule, hmoždíře a bylinková zahrádka — tvoje dílna.", "Alembics, mortars and a herb garden — your workshop."],
     opts: PODNIK_KARTY },
@@ -3476,12 +3502,10 @@ const PLACES = {
         d: ["Falešné stříbro — příběh po kapitolách: rozhovory, hádanky, minihry a volby s následky. Sám, nebo se skupinou.", "False Silver — a story in chapters: talks, riddles, mini-games and choices with consequences."] },
       { panel: "trails", ic: "🗡️", obr: "situace/sit-setkani", oddel: true, n: ["Na stezkách", "On the trails"], d: ["Po stopách cizí výpravy: přepadnout, obchodovat, nebo minout. Od 4. úrovně.", "Follow another expedition: ambush, trade or pass by."] },
       { sect: ["Řemeslníci u brány", "Craftsmen at the gate"] },             // 1.0-3-18 (Pavel): dřevorubec a rolník
-      { go: "obchod/Dřevorubec", ic: "🪓", obr: "domov/nahled-brana-drevorubec", n: ["Dřevorubec", "Woodcutter"], d: ["Palivové dříví, dřevo, sekery a louče", "Firewood, timber, axes, torches"] },
-      { go: "lekce/drevorubec", ic: "🪵", obr: "domov/nahled-brana-drevorubec", n: ["Lekce dřevorubectví", "Woodcutting lessons"], d: ["Víc dřeva ze sekání, sekera vydrží déle", "More wood, less axe wear"] },
-      { go: "obchod/Rolník", ic: "🌾", obr: "domov/nahled-brana-rolnik", n: ["Rolník", "Farmer"], d: ["Srpy, sazenice, osivo a hnůj na pole", "Sickles, seedlings, seed and manure"] },
-      { go: "lekce/rolnik", ic: "🌱", obr: "domov/nahled-brana-rolnik", n: ["Lekce rolnictví", "Farming lessons"], d: ["Víc úrody srpem i na statku", "Bigger harvests"] },
-      { go: "obchod/Starý lovčí", ic: "🥩", obr: "domov/nahled-brana-lovci", n: ["Starý lovčí", "Old huntsman"], d: ["Maso, uzeniny, kůže a kožešiny, peří, šípy a návnady", "Meat, hides, furs, arrows and bait"] },   // 1.0-3-29 (Pavel)
-      { go: "lekce/lovec", ic: "🦌", obr: "domov/nahled-lov-lekce", n: ["Lekce lovectví", "Hunting lessons"], d: ["Starý lovčí učí lovčí: klidnější muška, víc kůží a masa", "For huntsmen: steadier aim, more hides"] },   // 1.0-3-26 (Pavel): z hájovny na bránu
+      // 1.0-3-38 (Pavel): řemeslníci se jmény — lekce mají tlačítkem přímo ve svém obchodě
+      { go: "obchod/Dřevorubec", ic: "🪓", obr: "domov/nahled-brana-drevorubec", n: ["Dřevorubec Matěj", "Matěj the woodcutter"], d: ["Dříví, sekery a louče · lekce dřevorubectví", "Firewood, axes, torches · woodcutting lessons"] },
+      { go: "obchod/Rolník", ic: "🌾", obr: "domov/nahled-brana-rolnik", n: ["Rolník Ondřej", "Ondřej the farmer"], d: ["Srpy, sazenice, osivo a hnůj · lekce rolnictví", "Sickles, seed and manure · farming lessons"] },
+      { go: "obchod/Starý lovčí", ic: "🥩", obr: "domov/nahled-brana-lovci", n: ["Starý lovčí Hynek", "Hynek the old huntsman"], d: ["Maso, kůže, šípy a návnady · lekce lovectví pro lovčí", "Meat, hides, arrows, bait · hunting lessons"] },   // 1.0-3-29 (Pavel)
       { sect: ["Za hradbami", "Outside the walls"] },          // r27-4: vidět jsou vždy, otevřít jdou až po koupi
       ...PODNIK_KARTY.map((o) => ({ ...o, n: { podnikprace: ["Výroba na usedlosti", "Farm crafting"], podnikuloziste: ["Komora usedlosti", "Farm storage"], podnikstav: ["Stav usedlosti", "Farm upkeep"] }[o.go], when: (m) => m.origin === "sedlak" && m.business })),
       { go: "statek", ic: "🌾", obr: "domov/podnik-usedlost", n: ["Usedlost", "Farmstead"], d: ["Statek sedláka: pole, chlév, dvůr a výroba.", "The peasant's farm: fields, barn, yard"],
@@ -4547,7 +4571,7 @@ function pestKresli() {
         <div class="kh-stat">Síla ${b.stats.Síla} · Obr. ${b.stats.Obratnost} · Odol. ${b.stats.Odolnost}${b.opilost >= 25 ? " · 🍺 " + b.opilost + " %" : ""}</div>
         <div class="kh-kurz"><span>${esc(L(["šance", "chance"]))} ${Math.round(s.chance[i] * 100)} %</span><b>${s.odds[i].toFixed(2)}×</b></div></div>`;
     const head = s.status === "betting"
-      ? `${esc(L(["Sázky běží, bije se za", "Betting open, fight starts in"]))} <b>${s.starts_in} s</b> · ${esc(L(["sázejících", "bettors"]))} ${s.bettors} · ${esc(s.bs[0].name)} ${s.totals[0]} gr. · ${esc(s.bs[1].name)} ${s.totals[1]} gr.`
+      ? `${esc(L(["Sázky běží, bije se za", "Betting open, fight starts in"]))} ${odpocet("pesti:" + (s.id || ""), s.starts_in)} · ${esc(L(["sázejících", "bettors"]))} ${s.bettors} · ${esc(s.bs[0].name)} ${s.totals[0]} gr. · ${esc(s.bs[1].name)} ${s.totals[1]} gr.`
       : fin ? `🏆 ${esc(L(["Vítěz", "Winner"]))}: <b>${esc(s.bs[s.winner].name)}</b>` : esc(L(["Sázky uzavřeny — bije se!", "Bets closed — fight!"]));
     const sazet = s.status === "betting" && s.ja == null ? `<div class="skop-sazky">${s.bs.map((b, i) => `<div><span>${esc(L(["Vsadit na ", "Bet on "]) + b.name)}</span>${[5, 10, 20, 50, 100, 200].map((a) => `<button class="chip" data-pe-bet="${i}:${a}">${a}</button>`).join("")}</div>`).join("")}</div>` : "";
     const moje = s.my_bet ? `<p class="dim small">${esc(L(["Tvá sázka: ", "Your bet: "]) + s.my_bet.amount + " gr. → " + s.bs[s.my_bet.side].name)}</p>` : "";
@@ -4633,7 +4657,7 @@ function skopKresli() {
         <div class="kh-kurz"><span>${esc(L(["šance", "chance"]))} ${Math.round(s.chance[i] * 100)} % · Odol. ${b.odolnost}</span><b>${s.odds[i].toFixed(2)}×</b></div></div>`;
     const stred = r ? `<div class="skop-stred">${skopIkon(r.napoj)}<b>${esc(L(["Kolo ", "Round "]) + r.n)}</b><small>${esc(r.napoj)}</small></div>` : `<div class="skop-stred"><b>VS</b><small>${s.vklad} gr.</small></div>`;
     const head = s.status === "betting"
-      ? `${esc(L(["Sázky běží, pije se za", "Bets open, drinking starts in"]))} <b>${s.starts_in} s</b> · ${esc(L(["sázejících", "bettors"]))} ${s.bettors}`
+      ? `${esc(L(["Sázky běží, pije se za", "Bets open, drinking starts in"]))} ${odpocet("skopek:" + (s.id || ""), s.starts_in)} · ${esc(L(["sázejících", "bettors"]))} ${s.bettors}`
       : konec ? `🏆 ${esc(L(["Vítěz", "Winner"]))}: <b>${esc(s.bs[s.winner].name)}</b>` : esc(L(["Hostinský nalévá — pije se!", "Drinking!"]));
     const sazet = s.status === "betting" && s.ja == null ? `<div class="skop-sazky">${s.bs.map((b, i) => `<div><span>${esc(L(["Vsadit na ", "Bet on "]) + b.name)}</span>${[5, 10, 20, 50, 100, 200].map((a) => `<button class="chip" data-sk-bet="${i}:${a}">${a}</button>`).join("")}</div>`).join("")}</div>` : "";
     const moje = s.my_bet ? `<p class="dim small">${esc(L(["Tvá sázka: ", "Your bet: "]) + s.my_bet.amount + " gr. → " + s.bs[s.my_bet.side].name)}</p>` : "";
@@ -4685,7 +4709,7 @@ function drawCock() {
       <div class="kh-kurz"><span>${esc(L(["šance", "chance"]))} ${Math.round(c.chance[i] * 100)} %</span><b>${c.odds[i].toFixed(2)}×</b></div>
     </div>`;
   const head = c.status === "betting"
-    ? `${esc(L(["Sázky běží, zápas začne za", "Betting open, fight starts in"]))} <b>${c.starts_in} s</b> · ${esc(L(["sázejících", "bettors"]))} ${c.bettors} · ${esc(c.cocks[0].name)} ${c.totals[0]} gr. · ${esc(c.cocks[1].name)} ${c.totals[1]} gr.`
+    ? `${esc(L(["Sázky běží, zápas začne za", "Betting open, fight starts in"]))} ${odpocet("kohout:" + c.id, c.starts_in)} · ${esc(L(["sázejících", "bettors"]))} ${c.bettors} · ${esc(c.cocks[0].name)} ${c.totals[0]} gr. · ${esc(c.cocks[1].name)} ${c.totals[1]} gr.`
     : fin ? `${esc(L(["Vítěz", "Winner"]))}: <b>${esc(c.cocks[c.winner].name)}</b>${c.report ? " · " + dmdInline(noEmoji(c.report.replace(/^-#\s*/, ""))) : ""}`
     : esc(L(["Sázky uzavřeny — kohouti jsou v jámě!", "Bets closed — the cocks are in the pit!"]));
   const mine = c.my_bet ? `<p class="dim small">${esc(L(["Tvá sázka", "Your bet"]))}: ${c.my_bet.amount} gr. ${esc(L(["na", "on"]))} ${esc(c.cocks[c.my_bet.side].name)}</p>` : "";
@@ -5721,10 +5745,12 @@ VIEWS.podnikprace = async (view) => {
   const pr = P.prace.find((p) => p.co === PZAL.z);
   const druh = P.vykres_druh, druhy = { "Výkres": ["výkresy", "výkresů"], "Receptura": ["receptury", "receptur"], "Náčrt": ["náčrty", "náčrtů"], "Selský zápis": ["selské zápisy", "zápisů"] }[druh] || ["výkresy", "výkresů"];
   const V = P.vylepseni;
+  const unav = !!(P.kvota && P.kvota.zbyva <= 0);     // 1.0-3-38: na výrobu a opravy už příliš unavený
   view.replaceChildren(h(`${sceneHead(BIZ_IMG[S.me.origin] || "mesto-trziste", L(["Pracovní prostor", "Workspace"]), P.name + " · " + L(["řemeslo ", "craft "]) + P.skill + " (" + P.skill_xp + "/" + P.xp_need + ")", true)}
     <div class="panel pp-panel" id="ppbox"><div class="pp-vnitr">
       <div class="pp-hlavni">${zal.map(([k, n, ic]) => `<button type="button" class="pp-hl-tl${PZAL.z === k ? " on" : ""}" data-pz2="${k}"><i>${ic}</i><b>${esc(L(n))}</b></button>`).join("")}</div>
       ${P.stav.ucinky.length ? `<p class="muted small pp-stav">${esc(P.stav.ucinky.join(" "))}</p>` : ""}
+      ${P.kvota ? `<p class="small pp-kvota${P.kvota.zbyva ? "" : " nema"}">${esc(L([`Výroba a opravy: tuhle herní hodinu ještě ${P.kvota.zbyva} z ${P.kvota.max}`, `Crafting and repairs this game hour: ${P.kvota.zbyva} of ${P.kvota.max} left`]) + (P.kvota.zbyva ? "" : L([` — na tohle jsi teď už příliš unavený, dělej chvíli něco jiného (další za ${P.kvota.za} herních minut)`, ` — too tired, do something else for a while (${P.kvota.za} game min)`])))}</p>` : ""}
       ${S.me.origin === "sedlak" ? `<p class="row"><button class="btn small" data-go2="statek">${esc(L(["Pole, chlév a dvůr", "Fields and barn"]))}</button></p>` : ""}
       ${PZAL.z === "smes" ? `<p class="muted">${esc(L(["Nedrž se receptů: vyber dvě nebo tři suroviny a zkus, co z nich vznikne. Některé kombinace dají masti, dryáky a odvary, které nikde neprodávají. Neznámá směs skončí jako kalný odvar.", "Pick two or three ingredients and experiment."]))}</p>
         <div class="pk-sur">${P.pokus.suroviny.map((x) => `<button type="button" class="pk-s${PZAL.smes.includes(x.name) ? " on" : ""}" data-sm="${esc(x.name)}"${x.have ? "" : " disabled"}>${icon(x.name)}<b>${esc(x.name)}</b><small>${x.have}</small></button>`).join("")}</div>
@@ -5736,14 +5762,14 @@ VIEWS.podnikprace = async (view) => {
         <div class="var-recepty pp-list">${P.recepty.map((r) => `<div class="var-r${r.ok ? "" : " chybi"}">
           <div class="pp-hl">${icon(r.name)}<div><b>${esc(r.name + (r.qty > 1 ? " ×" + r.qty : ""))}</b><small class="muted">${esc(L(["řemeslo ", "craft "]) + r.need + (r.chance ? " · " + L(["šance ~", "chance ~"]) + r.chance + " %" : "") + (r.kvalita ? " · " + L(["při 5/5 šance na +1: ", "5/5: +1 chance "]) + r.kvalita + " %" : ""))}</small></div></div>
           <small>${mat(r.mats)}</small>${!r.ok ? `<small class="nema">${esc(r.why)}</small>` : ""}
-          <button class="btn small${r.ok ? " primary" : ""}" data-vyrob="${esc(r.name)}" data-need="${r.need}"${r.ok ? "" : " disabled"}>${esc(L(["Vyrobit", "Craft"]))}</button></div>`).join("")}</div>`
-      : PZAL.z === "vylepseni" ? `<p class="muted small">${esc(V.popis + L([" Na +1 potřebuješ řemeslo 3, na +2 řemeslo 7, na +3 řemeslo 11. Nezdar spotřebuje suroviny a na +2 a +3 předmět poškodí. Jednou za herní den u každé věci.", " +1 needs craft 3, +2 craft 7, +3 craft 11."]))}</p>
+          <button class="btn small${r.ok ? " primary" : ""}" data-vyrob="${esc(r.name)}" data-need="${r.need}"${r.ok && !unav ? "" : " disabled"}>${esc(unav ? L(["unavený", "too tired"]) : L(["Vyrobit", "Craft"]))}</button></div>`).join("")}</div>`
+      : PZAL.z === "vylepseni" ? `<p class="muted small">${esc(V.popis + L([" Na +1 potřebuješ řemeslo 3, na +2 řemeslo 7, na +3 řemeslo 11. Nezdar spotřebuje suroviny a na +2 a +3 předmět poškodí. Nejvýš " + V.max + "× za herní den (dnes zbývá " + V.zbyva + ")." + (V.zbyva > 0 ? "" : " Dnes jsi na zušlechťování už příliš unavený — dělej něco jiného."), " +1 needs craft 3, +2 craft 7, +3 craft 11."]))}</p>
         <div class="items pp-list">${V.veci.map((v) => `<div class="item pp-vyl">${icon(v.name)}<div><div class="nm">${esc(v.name)}${v.stupen ? ` <span class="pp-stupen">+${v.stupen}</span>` : ""}</div>
             ${v.dalsi ? `<small>${esc(L(["Na +", "To +"]) + v.dalsi + " · " + L(["řemeslo ", "craft "]) + v.dovednost + " · " + L(["šance ~", "chance ~"]) + v.sance + " %")}</small><small>${mat(v.suroviny)}</small>` : `<small class="muted">${esc(L(["Nejvyšší stupeň.", "Maxed."]))}</small>`}</div>
-            <div class="acts"><button class="btn small primary" data-vyl="${esc(v.name)}" data-st="${v.dalsi || 0}" data-dov="${v.dovednost || 0}"${!v.dalsi || v.dnes || P.skill < v.dovednost || v.suroviny.some((x) => x.have < x.q) ? " disabled" : ""}>${esc(v.dnes ? L(["dnes hotovo", "done today"]) : !v.dalsi ? "+3" : P.skill < v.dovednost ? L(["řemeslo ", "craft "]) + v.dovednost : L(["Vylepšit", "Upgrade"]))}</button></div></div>`).join("")
+            <div class="acts"><button class="btn small primary" data-vyl="${esc(v.name)}" data-st="${v.dalsi || 0}" data-dov="${v.dovednost || 0}"${!v.dalsi || v.dnes || P.skill < v.dovednost || v.suroviny.some((x) => x.have < x.q) ? " disabled" : ""}>${esc(v.dnes ? L(["unavený", "too tired"]) : !v.dalsi ? "+3" : P.skill < v.dovednost ? L(["řemeslo ", "craft "]) + v.dovednost : L(["Vylepšit", "Upgrade"]))}</button></div></div>`).join("")
           || `<div class="empty">${esc(L(["Nemáš u sebe nic, co by se tu dalo vylepšit.", "Nothing to upgrade."]))}</div>`}</div>`
-      : `<p class="muted small">${esc(L(["Spotřebuje: ", "Uses: "]))}${mat(pr.mats)}${esc(L([" · Oprava je těžká — s vyšším řemeslem opravíš víc. Jednou za herní den u každé věci.", " · Higher craft repairs more."]))}</p><div class="items pp-list">${pr.veci.map((v) => `<div class="item">${icon(v.name)}<div><div class="nm">${esc(v.name)}</div>${opotrebeni({ wear: v.wear })}</div>
-            <div class="acts"><button class="btn small primary" data-prace="${esc(v.name)}"${v.dnes || v.wear >= 100 ? " disabled" : ""}>${esc(v.dnes ? L(["dnes hotovo", "done today"]) : v.wear >= 100 ? L(["jako nová", "like new"]) : L(["Opravit", "Repair"]))}</button></div></div>`).join("") || `<div class="empty">${esc(L(["Nemáš u sebe nic, co by se tu dalo opravit.", "Nothing to repair."]))}</div>`}</div>`}
+      : `<p class="muted small">${esc(L(["Spotřebuje: ", "Uses: "]))}${mat(pr.mats)}${esc(L([" · Oprava je těžká — s vyšším řemeslem opravíš víc.", " · Higher craft repairs more."]))}</p><div class="items pp-list">${pr.veci.map((v) => `<div class="item">${icon(v.name)}<div><div class="nm">${esc(v.name)}</div>${opotrebeni({ wear: v.wear })}</div>
+            <div class="acts"><button class="btn small primary" data-prace="${esc(v.name)}"${unav || v.wear >= 100 ? " disabled" : ""}>${esc(unav ? L(["unavený", "too tired"]) : v.wear >= 100 ? L(["jako nová", "like new"]) : L(["Opravit", "Repair"]))}</button></div></div>`).join("") || `<div class="empty">${esc(L(["Nemáš u sebe nic, co by se tu dalo opravit.", "Nothing to repair."]))}</div>`}</div>`}
     </div></div>
     <p><button class="btn" id="pback">← ${esc(t("back"))}</button></p>`));
   mountLive(view);
@@ -5960,6 +5986,44 @@ VIEWS.domy = async (view) => {
 
 // r27-4: aukce hráčů — každá dražba jako rozklikávací karta s přihazováním
 const AUK = { timer: null, open: new Set() };
+// 1.0-3-37: předávání předmětů mezi hráči na tržišti — vyber věc, komu a kolik
+const PRED = { item: null };
+VIEWS.predat = async (view) => {
+  let r; try { r = await call("predat_stav", {}, true); } catch { return; }
+  const kresli = (P, zprava) => {
+    const nese = P.nese || [];
+    if (PRED.item && !nese.some((x) => x.id === PRED.item)) PRED.item = null;
+    const vyb = nese.find((x) => x.id === PRED.item);
+    view.replaceChildren(h(`${sceneHead("mesto-trziste", L(["Předat hráči", "Give to a player"]), L(["Z ruky do ruky. Kdo nemá místo, najde to v zásilkách.", "Hand to hand. No room? It waits in their parcels."]), true)}
+      <div class="panel pred">
+        ${zprava ? `<p class="pred-ok">${esc(zprava)}</p>` : ""}
+        <h3>${esc(L(["1. Co předáš", "1. What"]))}</h3>
+        ${nese.length ? `<div class="pred-mriz">${nese.map((x) => `<button type="button" class="pn-dl${x.id === PRED.item ? " vyb" : ""}" data-pred="${esc(x.id)}" title="${esc(x.name)}">${icon(x.id)}${x.count > 1 ? `<span class="pn-q">${x.count}</span>` : ""}</button>`).join("")}</div>`
+          : `<p class="muted">${esc(L(["U sebe nemáš nic, co by šlo předat (nasazené věci nejdřív sundej).", "Nothing to give."]))}</p>`}
+        ${vyb ? `<p class="pred-vyb"><b>${esc(vyb.name)}</b>${vyb.count > 1 ? ` · <label>${esc(L(["kolik ", "qty "]))}<input type="number" id="predq" min="1" max="${Math.min(vyb.count, P.zbyva)}" value="1"></label>` : ""}</p>` : ""}
+        <h3>${esc(L(["2. Komu", "2. To whom"]))}</h3>
+        <input id="predkomu" list="predlist" placeholder="${esc(L(["jméno hráče", "player name"]))}" autocomplete="off"><datalist id="predlist">${(P.komu || []).map((n) => `<option value="${esc(n)}">`).join("")}</datalist>
+        <p class="row"><button class="btn primary" id="predgo"${vyb && P.zbyva > 0 ? "" : " disabled"}>${esc(L(["Předat", "Give"]))}</button>
+          <small class="muted">${esc(L(["Dnes můžeš předat ještě ", "Today you can still give "]) + P.zbyva + L([" kusů z ", " of "]) + P.max + ".")}</small></p>
+        <p class="muted small">${esc(L(["Předané věci se nepočítají do dodávkových úkolů (hostinec, radnice).", "Given items don't count for delivery quests."]))}</p>
+      </div>
+      <p><button class="btn" data-go="misto/trziste">← ${esc(t("back"))}</button></p>`));
+    mountLive(view);
+    view.querySelector("[data-go]").onclick = () => go("misto/trziste");
+    view.querySelectorAll("[data-pred]").forEach((b) => b.onclick = () => { PRED.item = b.dataset.pred; kresli(P); });
+    const go_ = $("#predgo");
+    if (go_) go_.onclick = async () => {
+      const komu = ($("#predkomu").value || "").trim();
+      if (!komu) { toast(L(["Napiš, komu to předáš.", "Who to?"])); return; }
+      go_.disabled = true;
+      try { const x = await call("predat", { komu, item: PRED.item, qty: Number(($("#predq") || {}).value || 1) }); Zvuk.sfx("mince"); PRED.item = null; kresli(x.predat, x.zprava); }
+      catch { go_.disabled = false; }
+    };
+    loadIcons(nese.map((x) => x.id));
+  };
+  kresli(r.predat);
+};
+
 VIEWS.aukce = async (view) => {
   view.replaceChildren(h(`${sceneHead("mesto-trziste", L(["Aukce hráčů", "Player auctions"]), L(["Vyvolávač: „Kdo dá víc? Poprvé, podruhé…“", "Crier: \"Who bids more? Going once, going twice…\""]), true)}
     <div class="row aukce-akce"><button class="btn primary" id="aucnew">${esc(L(["Vydražit svůj předmět", "Auction your item"]))}</button>
@@ -6052,16 +6116,29 @@ function vejdiObchod(sel = ".obchod-sloupce .items") {
 }
 addEventListener("hashchange", () => { const tip = $("#uc-tip"); if (tip) tip.hidden = true; });
 addEventListener("resize", () => { if (S.tab === "obchod") vejdiObchod(); else if (S.tab === "misto") vejdiObchod(".misto-volby"); else if (S.tab === "panel") vejdiObchod(".volby-blok .vp-volby"); else if (S.tab === "aukce") vejdiObchod("#auclist"); });
+// 1.0-3-38 (Pavel): drobná zakázka u obchodníka — jednou denně pár kusů suroviny za vztah +3
+function drobnaHtml(d) {
+  if (!d) return "";
+  const co = `${d.item} ×${d.qty}`;
+  const akce = d.stav === "nabidka" ? `<button class="btn small primary" data-drobna="drobna_prijmout">${esc(L(["Vzít zakázku", "Take the job"]))}</button>`
+    : d.stav === "prijata" ? `<button class="btn small primary" data-drobna="drobna_odevzdat"${d.mas >= d.qty ? "" : " disabled"}>${esc(L(["Odevzdat", "Hand over"]) + ` (${Math.min(d.mas, d.qty)}/${d.qty})`)}</button>`
+    : d.stav === "hotovo" ? `<span class="tag ok">${esc(L(["dnes splněno", "done today"]))}</span>` : "";
+  return `<div class="ob-drobna ${esc(d.stav)}"><small>${esc(L(["Drobná zakázka", "Small job"]))}</small>
+    <span>„${esc(d.veta)}“ <b>${esc(co)}</b> · ${esc(L([`vztah +${d.odmena}, ${d.grose} gr.`, `relation +${d.odmena}, ${d.grose} gr.`]))}</span>
+    ${d.stav === "nelze" ? `<em>${esc(d.pozn)}</em>` : d.stav === "prijata" ? `<em>${esc(L(["Počítá se jen to, co získáš sám po přijetí — ne koupené ani darované.", "Only what you gather yourself counts."]))}</em>` : ""}${akce}</div>`;
+}
 VIEWS.obchod = async (view) => {
   const shopId = S.arg;
   const u = SHOPS_UI[shopId] || { img: "mesto-trziste", say: ["", ""] };
-  const back = shopId === "Hostinský" ? "misto/hostinec" : "misto/trziste";   // 1.0-1: Mlynář i Pašerák zpět na tržiště (s historií vždy o krok)
+  const back = shopId === "Hostinský" ? "misto/hostinec" : SHOP_BRANA.includes(shopId) ? "misto/brana" : "misto/trziste";   // 1.0-1: Mlynář i Pašerák zpět na tržiště (s historií vždy o krok)
+  const lekKde = SHOP_LEKCE[shopId];                  // 1.0-3-38: lekce řemesla tlačítkem v obchodě
   view.replaceChildren(h(`${sceneHead(u.img, shopId, L(u.say), true)}
     ${S.me.on_raid ? `<div class="panel notice" style="margin:14px 0">🗺️ ${esc(t("on_raid"))}</div>` : ""}
     <div class="shoppanel" id="shop"><div class="panel empty">…</div></div>
-    <p class="row"><button class="btn" id="back">← ${esc(t("back"))}</button>${shopId === "Písař" ? `<button class="btn" id="vykr">${esc(L(["Výkresy pro řemeslníky", "Plans for craftsmen"]))}</button>` : ""}</p>`));
+    <p class="row"><button class="btn" id="back">← ${esc(t("back"))}</button>${lekKde ? `<button class="btn primary" id="lekce-ob">${esc(L(LEKCE_MISTR[lekKde][5]))}</button>` : ""}${shopId === "Písař" ? `<button class="btn" id="vykr">${esc(L(["Výkresy pro řemeslníky", "Plans for craftsmen"]))}</button>` : ""}</p>`));
   mountLive(view);
   $("#back").onclick = () => go(back);
+  const lb = $("#lekce-ob"); if (lb) lb.onclick = () => go("lekce/" + lekKde);
   const vk = $("#vykr"); if (vk) vk.onclick = () => { VYK.zpet = "obchod/Písař"; go("vykresy"); };   // 1.0-1-5
   let data;
   try { data = await call("shop", { shop: shopId }); } catch { return; }
@@ -6176,6 +6253,7 @@ VIEWS.obchod = async (view) => {
       <span>${esc(L(["Měšec: ", "Purse: "]) + t("coins", S.me.coins))}</span>${data.pokladna != null ? `<span class="dim">${esc(L(["Na výkup má ", "Buying budget "]) + t("coins", data.pokladna))}</span>` : ""}${data.smuggler ? `<span class="dim">${esc(data.night ? L(["Každou noc jiné zboží · vykupuje jen cennosti a trofeje", "New goods every night · buys only valuables and trophies"]) : L([`Pašerák tu není — přijde v noci (21–5), asi za ${Math.floor(data.opens_min / 60)} h ${data.opens_min % 60} min.`, "The smuggler comes at night (9 pm–5 am)."]))}</span>` : `<span class="dim">🔄 ${esc(t("restock", left))}</span>`}</div>
       ${data.vztah ? `<div class="ob-vztah ${esc(data.vztah.st)}" title="${esc(L(["Deník → Vztahy → Lidé ve městě", "Journal → Relationships"]))}"><small>${esc(L(["Vztah k tobě", "Attitude to you"]))}</small>
         <b>${esc(data.vztah.jm + (data.vztah.zap ? " 🔒" : ""))}</b><span class="li-body ${esc(data.vztah.st)}"><i style="left:50%;width:${Math.abs(data.vztah.b || 0) / 2}%;${(data.vztah.b || 0) < 0 ? "transform:translateX(-100%)" : ""}"></i></span><em>${esc(data.vztah.txt)}</em></div>` : ""}
+      ${drobnaHtml(data.vztah && data.vztah.drobna)}
       <div class="row">${DILNA[shopId] !== undefined ? `<button class="btn" id="oprava" title="${esc(L(["Opotřebená výbava zpět na 100 %, zušlechtění nasazené", "Worn gear back to 100 %, improve what you wear"]))}">${esc(L(["Opravit a zušlechtit", "Repair and improve"]))}</button>` : ""}
       <input class="search" id="shop-q" type="search" placeholder="${esc(t("search"))}"></div></div>
     <div class="obchod-prepinac${data.prebarvit || data.lecba ? " tri" : ""}" role="tablist">
@@ -6191,6 +6269,8 @@ VIEWS.obchod = async (view) => {
         <p class="muted small">${esc(L(["Každý obchodník dá nejvíc za své zboží, jinde jen polovic.", "Each merchant pays most for his own trade."]))}</p>
         <div class="items" id="shop-mine"></div></div>
     </div>`));
+  box.querySelectorAll("[data-drobna]").forEach((b) => b.onclick = () => { b.disabled = true;   // 1.0-3-38: drobná zakázka
+    call(b.dataset.drobna, { shop: shopId }).then((r) => { Zvuk.sfx("mince"); toast(r.text); render(); }).catch(() => { b.disabled = false; }); });
   box.querySelectorAll("[data-strana]").forEach((b) => b.onclick = () => {   // r27-11: na mobilu Koupit / Prodat přepínačem (bez dlouhého scrollování)
     S.shopStrana = b.dataset.strana;
     box.querySelectorAll("[data-strana]").forEach((x) => x.classList.toggle("on", x === b));
