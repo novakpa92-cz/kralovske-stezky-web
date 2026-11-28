@@ -951,6 +951,7 @@ VIEWS.hero = (view) => {
   // r27-40: účinky jako mřížka výstižných ikon — popis v okénku po najetí myší / kliknutí (bez posouvání)
   const UC_EMO = [[/^Rýma/i, "🤧", "nemoc-ryma"], [/^Horečka/i, "🤒", "nemoc-horecka"], [/^Zanícená rána/i, "🩹", "nemoc-rana"],   // 1.0-3-18: nemoci
     [/^Úplavice/i, "🤢", "nemoc-uplavice"], [/^Hornická plíce/i, "😮‍💨", "nemoc-plice"], [/^Necítíš se dobře/i, "😷", "nemoc-inkubace"],
+    [/přežra|přejed/i, "🍗", "prezrany"], [/přepit/i, "🍶", "prepity"],   // 1.0-3-46 (Pavel: „přežraný nemá ikonu“)
     [/hladové zvíře/i, "🦴", "hladove-zvire"], [/mazlíček/i, "🐾", "mazlicek"], [/požehnání|chrám/i, "🙏", "pozehnani"], [/plný sil/i, "💪", "plny-sil"], [/hlad/i, "🍖", "hlad"],
     [/žízeň|žízniv/i, "💧", "zizen"], [/opil|napil|kocovin|násosk|opilost/i, "🍺", "opilost"], [/odpoč|únav|vyčerp|ospal/i, "😴", "unava"], [/počasí|chlad|zima|prochl|mrz/i, "❄️", "zima"],
     [/zbroj zatěž/i, "🏋️", "zbroj-zatezuje"], [/hledaný/i, "⚖️", "hledany"], [/dluh/i, "📜", "dluh"], [/zraněn|krvác/i, "🩸", ""]];
@@ -1213,6 +1214,10 @@ VIEWS.admin = async (view) => {
     sprava: () => { const P_ = r.postavy || [], vy = P_.find((p) => p.uid === ADM.hrac) || P_[0]; if (vy) ADM.hrac = vy.uid;
       return P_.length ? `<div class="vl-form"><label>Hráč <select id="a-hrac">${P_.map((p) => `<option value="${esc(p.uid)}"${p.uid === ADM.hrac ? " selected" : ""}>${esc(p.name)} · úr. ${p.level} · ${p.coins} gr.</option>`).join("")}</select></label></div>
       <div class="vl-radek">
+        <div class="vl-box adm-upoz"><small>Upozornění — vyskočí hráči uprostřed obrazovky</small><div class="vl-form"><label>Nadpis <input id="a-up-n" maxlength="80" placeholder="Zpráva od správce"></label>
+          <label>Text <textarea id="a-up-t" rows="3" maxlength="1500" placeholder="Co mu chceš vzkázat…"></textarea></label>
+          <button class="btn primary" data-upoz="1">Poslat hráči</button><button class="btn" data-upoz="vsem">Poslat všem</button></div></div>
+        <div class="vl-box"><small>Jméno</small><div class="vl-form"><label>Nové jméno (2–32 znaků) <input id="a-jm" maxlength="32" value="${esc(vy ? vy.name : "")}"></label><button class="btn primary" data-hr="jmeno">Přejmenovat</button></div></div>
         <div class="vl-box"><small>Groše</small><div class="vl-form"><label>Počet (záporný ubere) <input type="number" id="a-gr" value="100"></label><button class="btn primary" data-hr="penize">Připsat</button></div></div>
         <div class="vl-box adm-it-box"><small>Předmět</small><div class="vl-form"><label>Předmět <input id="a-it" autocomplete="off" placeholder="začni psát…"></label>
           <label>Kusů <input type="number" id="a-it-n" min="1" max="99" value="1"></label><button class="btn primary" data-hr="predmet">Dát</button></div></div>
@@ -1262,12 +1267,19 @@ VIEWS.admin = async (view) => {
   };
   const ah = $("#a-hrac"); if (ah) ah.onchange = () => { ADM.hrac = ah.value; render(); };
   view.querySelectorAll("[data-adm-post]").forEach((b) => b.onclick = () => admPostava(b.dataset.admPost));   // 1.0-3-3
+  view.querySelectorAll("[data-upoz]").forEach((b) => b.onclick = async () => {   // 1.0-3-46: upozornění od správce
+    const vsem = b.dataset.upoz === "vsem", text = ($("#a-up-t").value || "").trim();
+    if (!text) { toast("Napiš text zprávy."); return; }
+    if (!confirm(vsem ? "Poslat upozornění všem hráčům?" : `Poslat upozornění hráči ${$("#a-hrac").selectedOptions[0].text.split(" · ")[0]}?`)) return;
+    try { msg(await call("admin", { action: "upozorneni", data: { uid: $("#a-hrac").value, vsem, nadpis: $("#a-up-n").value, text } })); $("#a-up-t").value = ""; } catch {}
+  });
   view.querySelectorAll("[data-hr]").forEach((b) => b.onclick = async () => {
     const co = b.dataset.hr, data = { uid: $("#a-hrac").value, co };
     if (co === "penize") data.pocet = $("#a-gr").value;
     if (co === "predmet") { data.predmet = $("#a-it").value; data.pocet = $("#a-it-n").value; }
     if (co === "puvod") data.puvod = $("#a-pv").value;
     if (co === "uroven") data.uroven = $("#a-lv").value;
+    if (co === "jmeno") data.jmeno = $("#a-jm").value;   // 1.0-3-46
     if (co === "xp") data.pocet = $("#a-xp").value;
     if (co === "nemoc") { data.nemoc = $("#a-nem").value; data.stupen = $("#a-nem-st").value; }   // 1.0-3-18
     if (!confirm(`Opravdu upravit hráče ${$("#a-hrac").selectedOptions[0].text.split(" · ")[0]}?`)) return;
@@ -1682,6 +1694,23 @@ VIEWS.kroniky = async (view) => {
 // r27-4: truhla v hostinci — vlevo co máš u sebe (Vložit), vpravo co je v truhle (Vzít); nájem a služby nahoře
 // 1.0-3-41 (Pavel): groše jako věc — v truhle jsou řádkem „Groše ×N“ mezi věcmi (u sebe = měšec); posuvníkem kolik
 const GROSE = "Groše";
+// 1.0-3-46 (Pavel): kolik grošů — posuvník a okénko (provázané), rychlé volby čtvrtina / půlka / vše
+function groseKolik(max, val, id = "") {
+  max = Math.max(1, max | 0); val = Math.max(1, Math.min(max, val | 0 || max));
+  return `<span class="gr-kolik"${id ? ` id="${id}"` : ""}><input type="range" min="1" max="${max}" value="${val}" data-grr>
+    <input type="number" min="1" max="${max}" value="${val}" inputmode="numeric" data-grk> <small>gr.</small>
+    ${max >= 4 ? `<span class="gr-rych">${[[4, "¼"], [2, "½"], [1, L(["vše", "all"])]].map(([d, t]) => `<button type="button" class="chip" data-grd="${d}">${esc(t)}</button>`).join("")}</span>` : ""}</span>`;
+}
+function groseKolikNapoj(root) {
+  root.querySelectorAll(".gr-kolik").forEach((k) => {
+    const r = k.querySelector("[data-grr]"), n = k.querySelector("[data-grk]"), mx = +r.max;
+    const nastav = (v) => { v = Math.max(1, Math.min(mx, Math.round(+v) || 1)); r.value = v; n.value = v; };
+    r.oninput = () => { n.value = r.value; };
+    n.oninput = () => { if (n.value !== "") r.value = Math.max(1, Math.min(mx, +n.value || 1)); };
+    n.onchange = () => nastav(n.value);
+    k.querySelectorAll("[data-grd]").forEach((b) => b.onclick = () => nastav(Math.floor(mx / +b.dataset.grd)));
+  });
+}
 function groseIk(n) {   // ikona podle množství: pár mincí · váček · plný měšec
   const f = n >= 500 ? "grose-mesec" : n >= 50 ? "grose-vacek" : "grose-par";
   return `<img class="icon malovana" alt="" src="${IMG_BASE}predmety/ikony/${f}.webp">`;
@@ -1692,8 +1721,8 @@ async function groseTruhla(view, kde, kam) {
   if (v == null) { if (box) box.remove(); return; }
   const sl = [...view.querySelectorAll(".truhla-sloupce > .panel .items")];
   const radek = (n, co, lbl) => `<div class="item gr-radek">${groseIk(n)}<div><div class="nm">${esc(GROSE)} <span class="muted">× ${n}</span></div>
-      ${n > 1 ? `<label class="kolik"><input type="range" min="1" max="${n}" value="${n}" data-grk><b>${n}</b></label>` : ""}</div>
-    <div class="acts"><button class="btn small${co === "vybrat" ? " primary" : ""}" data-gr="${co}">${esc(lbl)}</button></div></div>`;
+      </div>
+    <div class="acts"><button class="btn small${co === "vybrat" ? " primary" : ""}" data-gr="${co}">${esc(lbl)}</button></div>${n > 1 ? groseKolik(n, n) : ""}</div>`;
   view.querySelectorAll(".gr-radek").forEach((x) => x.remove());
   if (sl[0] && G.mesec > 0) sl[0].insertAdjacentHTML("afterbegin", radek(G.mesec, "ulozit", L(["Uložit", "Store"])));
   if (sl[1] && v > 0) sl[1].insertAdjacentHTML("afterbegin", radek(v, "vybrat", L(["Vzít", "Take"])));
@@ -1701,10 +1730,10 @@ async function groseTruhla(view, kde, kam) {
   if (sl[1]) sl[1].querySelector(":scope > .empty")?.remove();
   if (box) box.innerHTML = kde === "hostinec" ? "" : `<div class="gr-truhla"><div class="gr-t"><small class="muted">${esc(L(["Groše v truhle můžou vykrást lapkové — na účtu ve směnárně jsou bezpečnější. Okovaná truhla má těžší zámek.", "Chests can be robbed."]))}</small></div>
     <div class="gr-a">${G.okovana[kde] ? `<span class="tag ok">${esc(L(["okovaná", "iron-bound"]))}</span>` : `<button class="btn small" data-gr="okovat"${G.mesec >= (G.okovat_cena[kde] || 0) ? "" : ` disabled data-proc="${esc(L([`Okování stojí ${G.okovat_cena[kde]} gr.`, "Not enough coins."]))}"`}>${esc(L(["Okovat · ", "Iron-bind · "]) + G.okovat_cena[kde] + " gr.")}</button>`}</div></div>`;
-  view.querySelectorAll("[data-grk]").forEach((r) => r.oninput = () => { r.nextElementSibling.textContent = r.value; });
+  groseKolikNapoj(view);
   view.querySelectorAll("[data-gr]").forEach((b) => b.onclick = async () => {
     const co = b.dataset.gr, r = b.closest(".item") && b.closest(".item").querySelector("[data-grk]");
-    const castka = r ? +r.value : (co === "ulozit" ? G.mesec : v);
+    const castka = r ? Math.max(1, Math.min(+r.max, +r.value || 1)) : (co === "ulozit" ? G.mesec : v);
     b.disabled = true;
     try { const x = await call("grose", co === "okovat" ? { kde, co } : { kde, co, castka }); Zvuk.sfx("mince"); toast(x.zprava); } catch { b.disabled = false; return; }
     groseTruhla(view, kde, kam);
@@ -1765,8 +1794,8 @@ VIEWS.kapsa = async (view) => {
     const K = r.kapsa, box = view.querySelector("#ka-telo");
     const proc = !K.lapka ? L(["Sahat lidem do měšce umí jen lapka.", "Thieves only."]) : !K.uroven_ok ? L(["Na kapsářství si troufneš až od 4. úrovně.", "From level 4."]) : !K.zbyva ? L(["Dnes už jsi to zkusil třikrát — lidi si hlídají měšce. Zkus to další herní den.", "No tries left today."]) : "";
     box.innerHTML = `${text ? `<div class="panel notice${st === "chycen" ? " spatne" : ""}">${md(text)}</div>` : ""}
-      <div class="panel"><p class="muted small">${esc(L([`Hod k20 + Obratnost (${K.bonus >= 0 ? "+" : ""}${K.bonus}) proti 10 + Všímavost okradeného. Povede se: vezmeš 10–25 % z měšce (nejvýš 200 gr.) a nikdo neví, kdo to byl. Netrefíš se o hodně: chytí tě za ruku — jsi hledaný. Dnes zbývá ${K.zbyva} z ${K.max} pokusů, každého jen jednou za den. Okrást jde jen hráče od 4. úrovně, kteří jsou teď ve městě (ne na výpravě).`, "Dexterity vs Perception."]))}</p>
-      <div class="items">${K.cile.map((c) => `<div class="item"><div><div class="nm">${esc(c.jm)}</div><div class="meta">${esc(L(["úr. ", "lvl "]) + c.uroven + " · " + L(["Všímavost ", "Perception "]) + (c.vsimavost >= 0 ? "+" : "") + c.vsimavost)}</div></div>
+      <div class="panel"><p class="muted small">${esc(L([`Hod k20 + Obratnost (${K.bonus >= 0 ? "+" : ""}${K.bonus}) proti 15 + Všímavost a úroveň okradeného; každý další pokus dnes je o 2 těžší (rozkřikne se to). Povede se: vezmeš 10–25 % z měšce (nejvýš 200 gr.) a nikdo neví, kdo to byl. Nepovede se: chytí tě za ruku a rozhodne, jestli tě nahlásí rychtáři. Dnes zbývá ${K.zbyva} z ${K.max} pokusů, každého jen jednou za den. Okrást jde jen hráče od 4. úrovně, kteří jsou teď ve městě (ne na výpravě).`, "Dexterity vs Perception."]))}</p>
+      <div class="items">${K.cile.map((c) => `<div class="item"><div><div class="nm">${esc(c.jm)}</div><div class="meta">${esc(L(["úr. ", "lvl "]) + c.uroven + " · " + L(["Všímavost ", "Perception "]) + (c.vsimavost >= 0 ? "+" : "") + c.vsimavost + (c.sance != null ? " · " + L(["šance ~", "chance ~"]) + c.sance + " %" : ""))}</div></div>
         <div class="acts"><button class="btn small primary" data-ka="${esc(c.uid)}"${proc || c.dnes ? ` disabled data-proc="${esc(proc || L(["Tomuhle jsi dnes už do měšce sahal.", "Already tried today."]))}"` : ""}>${esc(c.dnes ? L(["dnes už ne", "not today"]) : L(["Sáhnout do měšce", "Pick pocket"]))}</button></div></div>`).join("")
         || `<div class="empty">${esc(L(["Teď tu nikdo vhodný není — ve městě nejsou hráči od 4. úrovně (ti na výpravě se nepočítají).", "Nobody around."]))}</div>`}</div></div>`;
     box.querySelectorAll("[data-ka]").forEach((b) => b.onclick = async () => { b.disabled = true;
@@ -6244,7 +6273,7 @@ VIEWS.predat = async (view) => {
         <h3>${esc(L(["1. Co předáš", "1. What"]))}</h3>
         ${nese.length ? `<div class="pred-mriz">${nese.map((x) => `<button type="button" class="pn-dl${x.id === PRED.item ? " vyb" : ""}" data-pred="${esc(x.id)}" title="${esc(x.name)}">${x.id === GROSE ? groseIk(x.count) : icon(x.id)}${x.count > 1 ? `<span class="pn-q">${x.count}</span>` : ""}</button>`).join("")}</div>`
           : `<p class="muted">${esc(L(["U sebe nemáš nic, co by šlo předat (nasazené věci nejdřív sundej).", "Nothing to give."]))}</p>`}
-        ${vyb ? `<p class="pred-vyb"><b>${esc(vyb.name)}</b>${vyb.id === GROSE ? ` · <label>${esc(L(["kolik grošů ", "how many "]))}<input type="number" id="predq" min="1" max="${vyb.count}" value="${Math.min(10, vyb.count)}"></label> <small class="muted">${esc(L(["(v měšci máš ", "(purse "]) + vyb.count + " gr.)")}</small>`
+        ${vyb ? `<p class="pred-vyb"><b>${esc(vyb.name)}</b>${vyb.id === GROSE ? `<br>${esc(L(["Kolik grošů předáš:", "How many coins:"]))} ${groseKolik(vyb.count, Math.min(10, vyb.count), "predgr")} <small class="muted">${esc(L(["(v měšci máš ", "(purse "]) + vyb.count + " gr.)")}</small>`
           : vyb.count > 1 ? ` · <label>${esc(L(["kolik ", "qty "]))}<input type="number" id="predq" min="1" max="${Math.min(vyb.count, P.zbyva)}" value="1"></label>` : ""}</p>` : ""}
         <h3>${esc(L(["2. Komu", "2. To whom"]))}</h3>
         <input id="predkomu" list="predlist" placeholder="${esc(L(["jméno hráče", "player name"]))}" autocomplete="off"><datalist id="predlist">${(P.komu || []).map((n) => `<option value="${esc(n)}">`).join("")}</datalist>
@@ -6256,12 +6285,14 @@ VIEWS.predat = async (view) => {
     mountLive(view);
     view.querySelector("[data-go]").onclick = () => go("misto/trziste");
     view.querySelectorAll("[data-pred]").forEach((b) => b.onclick = () => { PRED.item = b.dataset.pred; kresli(P); });
+    groseKolikNapoj(view);
     const go_ = $("#predgo");
     if (go_) go_.onclick = async () => {
       const komu = ($("#predkomu").value || "").trim();
       if (!komu) { toast(L(["Napiš, komu to předáš.", "Who to?"])); return; }
       go_.disabled = true;
-      try { const x = await call("predat", { komu, item: PRED.item, qty: Number(($("#predq") || {}).value || 1) }); Zvuk.sfx("mince"); PRED.item = null; kresli(x.predat, x.zprava); }
+      const grk = $("#predgr [data-grk]");
+      try { const x = await call("predat", { komu, item: PRED.item, qty: grk ? Math.max(1, Math.min(+grk.max, +grk.value || 1)) : Number(($("#predq") || {}).value || 1) }); Zvuk.sfx("mince"); PRED.item = null; kresli(x.predat, x.zprava); }
       catch { go_.disabled = false; }
     };
     loadIcons(nese.filter((x) => x.id !== GROSE).map((x) => x.id));

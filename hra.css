@@ -4680,3 +4680,13 @@ button:disabled:not(.prsi-karta):not(.kp-gros):not(.zk-zub):not(.mh-volba), .vp-
 .panenka .pn-fig .figura-plocha{height:min(100cqh,150cqw);max-width:100cqw}
 #ka-telo .item > div:not(.acts){flex:1;min-width:0}
 #ka-telo .item .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* 1.0-3-46: kolik grošů — posuvník + okénko + rychlé volby */
+.gr-kolik{display:inline-flex;flex-wrap:wrap;align-items:center;gap:.4rem;margin-top:.3rem}
+.gr-kolik input[type=range]{width:min(220px,48vw);accent-color:var(--gold,#c9a24a)}
+.gr-kolik input[type=number]{width:6.5em;padding:.2rem .35rem}
+.gr-kolik .gr-rych{display:inline-flex;gap:.25rem}
+.gr-kolik .chip{padding:.1rem .5rem;font-size:.85em}
+.item.gr-radek > .gr-kolik{grid-column:1/-1!important;grid-row:2!important;display:flex;flex-wrap:wrap;margin:0;gap:.35rem}
+.item.gr-radek > .gr-kolik input[type=range]{flex:1 1 7rem;width:auto;min-width:0}
+.item.gr-radek > .gr-kolik input[type=number]{width:5.2em;flex:0 0 auto}
+.item.gr-radek > .gr-kolik small{display:none}
