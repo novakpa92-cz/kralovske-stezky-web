@@ -878,13 +878,14 @@ VIEWS.hero = (view) => {
     [/žízeň|žízniv/i, "💧", "zizen"], [/opil|napil|kocovin|násosk|opilost/i, "🍺", "opilost"], [/odpoč|únav|vyčerp|ospal/i, "😴", "unava"], [/počasí|chlad|zima|prochl|mrz/i, "❄️", "zima"],
     [/zbroj zatěž/i, "🏋️", "zbroj-zatezuje"], [/hledaný/i, "⚖️", "hledany"], [/dluh/i, "📜", "dluh"], [/zraněn|krvác/i, "🩸", ""]];
   const ucIk = (x) => {
+    if (x.ik) return `<span class="uc-ik em${x.imun ? " imun" : ""}" data-em="${x.imun ? "🛡️" : "🤒"}"><img class="uc-obr" alt="" src="${IMG_BASE}ucinky/${x.ik}.webp"></span>`;   // 1.0-3-35: nemoc a odolnost po ní
     const pred = x.src === "vypitý odvar" ? x.name : /^Zušlechtěn/.test(x.name) ? (/\(([^)]+)\)/.exec(x.text) || [])[1] : "";
     if (pred) return `<span class="uc-ik">${icon(pred)}</span>`;
     const f = /^Opotřebená/.test(x.name) ? ["🗡️", "opotrebena"] : /^Příliš těžké/.test(x.name) ? ["🪨", "prilis-tezke"] : null;
     const [, em, sl] = f ? [0, ...f] : (UC_EMO.find(([re]) => re.test(x.name + " " + x.src + " " + x.text)) || [0, x.kind === "bonus" ? "✦" : "✕", ""]);
     return sl ? `<span class="uc-ik em" data-em="${em}"><img class="uc-obr" alt="" src="${IMG_BASE}ucinky/${sl}.webp"></span>` : `<span class="uc-ik em">${em}</span>`;
   };
-  const ucHod = (x) => x.name === "Boj dvěma zbraněmi" ? "×2" : (/[+−-]\s?\d+\s?%?/.exec(x.text) || [""])[0].replace(/\s/g, "");   // 1.0-3-2
+  const ucHod = (x) => x.imun ? "" : x.name === "Boj dvěma zbraněmi" ? "×2" : (/[+−-]\s?\d+\s?%?/.exec(x.text) || [""])[0].replace(/\s/g, "");   // 1.0-3-2
   const ucinky = U.length ? ["bonus", "postih"].map((kind) => {
       const z = U.filter((x) => x.kind === kind);
       if (!z.length) return `<div class="uc-sk ${kind}"><small>${esc(kind === "bonus" ? L(["Bonusy", "Bonuses"]) : L(["Postihy", "Penalties"]))}</small><p class="muted small">${esc(kind === "bonus" ? L(["Teď žádné.", "None now."]) : L(["Nic tě netrápí.", "Nothing troubles you."]))}</p></div>`;
@@ -1415,7 +1416,7 @@ function vybavenoZalozky(m, N, row, eqBez, vec) {
 // 1.0-1: Batoh jako „panenka“ — postava s výbavou kolem, opasek, kapsy a batoh jako mřížky, vpravo (v mobilu zespodu) detail vybrané věci. Vše na jedné obrazovce.
 /** 1.0-1-14: kolik míst zabírá seznam — kusy téže věci (lišící se jen zušlechtěním) leží na jednom místě. */
 // 1.0-3-17: řádek s počtem 1 a stavem (index 6) u zbraně/zbroje/helmy/štítu je samostatný kus = samostatné místo
-const KUSOVE = new Set(["zbraň", "zbroj", "hlava", "štít"]);
+const KUSOVE = new Set(["zbraň", "zbroj", "hlava", "štít", "oděv", "plášť", "nářadí", "světlo", "opasek"]);   // 1.0-3-35: výbava se neskládá
 const ITEM_SLOT = {};   // id → druh (plní se z profilu)
 const mist = (seznam) => new Set((seznam || []).map((x, i) => KUSOVE.has((ITEM_SLOT[x[0]] || "")) ? x[0] + "#" + i : x[0] + "|" + (x[2] || ""))).size;
 const PAN_L = [["hlava", ["Helma", "Helmet"]], ["plášť", ["Plášť", "Cloak"]], ["zbroj", ["Zbroj", "Armour"]], ["oděv", ["Oděv", "Clothes"]]];
@@ -1498,7 +1499,7 @@ VIEWS.bag = (view) => {
         <div class="pn-kont${mob && zal !== "kapsy" ? " skryt" : ""}"><div class="pn-hl"><h3>${esc(L(["Kapsy", "Pockets"]))}</h3><span class="pill">${mist(N.pockets)} / ${N.pockets_max}</span></div>
           <div class="pn-mriz">${mriz("pockets", N.pockets, N.pockets_max)}</div></div>
         <div class="pn-kont pn-batoh${mob && zal !== "batoh" ? " skryt" : ""}"><div class="pn-hl"><h3>${esc(N.bag_name || L(["Batoh", "Backpack"]))}</h3>${N.backpack_max ? `<span class="pill">${mist(N.backpack)} / ${N.backpack_max}</span>` : ""}</div>
-          ${N.backpack_max ? `${batohF}<div class="pn-mriz">${mriz("backpack", N.backpack, N.backpack_max)}</div>` : `<div class="empty">${esc(L(["Nemáš batoh — kup ho u krejčího nebo vetešníka.", "No backpack yet."]))}</div>`}</div>
+          ${N.backpack_max || N.backpack.length ? `${batohF}<div class="pn-mriz">${mriz("backpack", N.backpack, Math.max(N.backpack_max, mist(N.backpack)))}</div>` : `<div class="empty">${esc(L(["Nemáš batoh — kup ho u krejčího nebo vetešníka.", "No backpack yet."]))}</div>`}</div>
         ${mob ? "" : `<p class="pn-rada">${esc(L(["Klepni na věc · dvojklikem ji nasadíš nebo použiješ", "Click to select · double-click to equip or use"]))}</p>`}
       </section>
       <section class="panel pn-det${mob && S.pnSheet === "peek" ? " peek" : ""}">${mob ? `<div class="pn-uchop" aria-hidden="true"><i></i></div><button type="button" class="pn-zavrit" data-pzav aria-label="${esc(L(["Zavřít", "Close"]))}">✕</button>` : `<div class="pn-hl"><h3>${esc(L(["Vybraná věc", "Selected item"]))}</h3></div>`}${detail}</section>
@@ -2179,7 +2180,7 @@ VIEWS.vyhlasky = async (view) => {
           <h3>${esc(v.title)}</h3>${(() => { const [pr, ...po] = String(v.text).split("\n-# ");
             return `<p class="vyh-pribeh">${dmd(pr).replace(/^<p>|<\/p>$/g, "")}</p>${po.length ? `<p class="vyh-kde">${dmd(po.join(" ")).replace(/^<p>|<\/p>$/g, "")}</p>` : ""}`; })()}
           <div class="vyh-odmena"><span>🪙 ${v.coins} gr.</span><span>✨ ${v.xp} ZK</span><span>📜 ${esc(L(["pověst +", "renown +"]) + v.renown)}</span>${v.item ? `<span>🎁 ${esc(v.item)}</span>` : ""}</div>
-          ${m ? `<div class="vyh-postup"><span class="vbar"><i style="width:${Math.min(100, 100 * m.prog / m.need)}%"></i></span><b>${Math.min(m.prog, m.need)} / ${m.need}</b></div>` : ""}
+          ${m ? `<div class="vyh-postup"><span class="vbar"><i style="width:${Math.min(100, 100 * m.prog / m.need)}%"></i></span><b>${Math.min(m.prog, m.need)} / ${m.need}</b>${m.kind === "nalez" ? `<small class="muted"> ${esc(L(["jen čerstvě získané", "fresh only"]))}</small>` : ""}</div>` : ""}
           <footer><small>${esc(L(["visí ještě ", "expires in "]) + kdy(v.ends))}</small>
             ${m ? (m.ready ? `<button class="btn primary" data-cid="ks:vyh:give:${v.id}">${esc(L(["Odevzdat a vybrat odměnu", "Turn in"]))}</button>` : `<button class="btn small" data-cid="ks:vyh:drop:${v.id}">${esc(L(["Vzdát", "Drop"]))}</button>`)
               : `<button class="btn primary" data-cid="ks:vyh:take:${v.id}"${v.smi && r.moje.length < r.max ? "" : " disabled"}>${esc(v.smi ? L(["Přijmout úkol", "Accept"]) : L(["Zatím nízká úroveň", "Level too low"]))}</button>`}</footer></article>`; }).join("")}</div>`;
@@ -3095,7 +3096,7 @@ VIEWS.denik = async (view) => {
       <section class="dk-kat"><h4>${esc(L(["Rozpracované", "In progress"]))}</h4>
       ${Z.aktivni.length ? `<ul class="dk-zakazky">${Z.aktivni.map((q) => `<li class="${q.ready ? "hotova" : ""}"><b>${esc(q.title)}</b>
         <span>${esc(q.text)}</span>
-        <small>${esc(L(["Odměna ", "Reward "]) + q.coins + " gr. · " + q.xp + " ZK")}${q.mam != null ? esc(L([" · máš ", " · have "]) + q.mam + " / " + q.qty) : ""}${q.ready ? " · <em>" + esc(L(["připravena k odevzdání na nástěnce", "ready to turn in"])) + "</em>" : ""}</small></li>`).join("")}</ul>`
+        <small>${esc(L(["Odměna ", "Reward "]) + q.coins + " gr. · " + q.xp + " ZK")}${q.mam != null ? esc(L([" · čerstvě získáno ", " · fresh "]) + q.mam + " / " + q.qty) : ""}${q.ready ? " · <em>" + esc(L(["připravena k odevzdání na nástěnce", "ready to turn in"])) + "</em>" : ""}</small></li>`).join("")}</ul>`
         : `<p class="empty">${esc(L(["Teď nemáš žádnou zakázku. Vezmi si ji v hostinci na nástěnce.", "No jobs taken."]))}</p>`}
       </section>
       ${[["splněna", L(["Splněné", "Completed"])], ["jine", L(["Vzdané a propadlé", "Dropped and expired"])]].map(([k, nad]) => { const lg = Z.log.filter((x) => k === "splněna" ? x.stav === "splněna" : x.stav !== "splněna" && x.stav !== "přijata");
@@ -5733,7 +5734,7 @@ VIEWS.podnikprace = async (view) => {
       : PZAL.z === "vyroba" ? `<div class="pp-vykresy"><span>${esc(L(["Umíš ", "You know "]) + P.recepty.length + L([" výrobků. Další ", " items. "]) + druhy[0] + L([" (zbývá ", " left: "]) + P.neznam + L([") prodává písař na tržišti.", " — sold by the scribe."]))}</span>
           ${P.neznam ? `<button class="btn small" data-go2="vykresy">${esc(L(["Koupit u písaře", "Buy from the scribe"]))}</button>` : ""}</div>
         <div class="var-recepty pp-list">${P.recepty.map((r) => `<div class="var-r${r.ok ? "" : " chybi"}">
-          <div class="pp-hl">${icon(r.name)}<div><b>${esc(r.name + (r.qty > 1 ? " ×" + r.qty : ""))}</b><small class="muted">${esc(L(["řemeslo ", "craft "]) + r.need + (r.chance ? " · " + L(["šance ~", "chance ~"]) + r.chance + " %" : ""))}</small></div></div>
+          <div class="pp-hl">${icon(r.name)}<div><b>${esc(r.name + (r.qty > 1 ? " ×" + r.qty : ""))}</b><small class="muted">${esc(L(["řemeslo ", "craft "]) + r.need + (r.chance ? " · " + L(["šance ~", "chance ~"]) + r.chance + " %" : "") + (r.kvalita ? " · " + L(["při 5/5 šance na +1: ", "5/5: +1 chance "]) + r.kvalita + " %" : ""))}</small></div></div>
           <small>${mat(r.mats)}</small>${!r.ok ? `<small class="nema">${esc(r.why)}</small>` : ""}
           <button class="btn small${r.ok ? " primary" : ""}" data-vyrob="${esc(r.name)}" data-need="${r.need}"${r.ok ? "" : " disabled"}>${esc(L(["Vyrobit", "Craft"]))}</button></div>`).join("")}</div>`
       : PZAL.z === "vylepseni" ? `<p class="muted small">${esc(V.popis + L([" Na +1 potřebuješ řemeslo 3, na +2 řemeslo 7, na +3 řemeslo 11. Nezdar spotřebuje suroviny a na +2 a +3 předmět poškodí. Jednou za herní den u každé věci.", " +1 needs craft 3, +2 craft 7, +3 craft 11."]))}</p>

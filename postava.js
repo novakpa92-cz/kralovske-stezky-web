@@ -270,6 +270,17 @@ const Postava = (() => {
         for (let x = x0; x < x1; x++) { let dno = -1; for (let y = 0; y < lh; y++) if (la[(y * lw + x) * 4 + 3] > 40) dno = y; if (dno > lh * .5) lem = Math.min(lem, dno); }
         if (lem < lh) tg.fillRect(cx < W / 2 ? 0 : W / 2, 0, W / 2, (lem - 2) * H / lh); }
       tg.restore();
+      // 1.0-3-35 (Pavel: „není vidět násada palcátu“): když by ze zbraně zbyl jen utržený kus (hlavice bez násady),
+      // zbraň se kreslí celá přes plášť — vyrůstá z rozparku pláště, jen kolem ruky měkce mizí
+      const plocha = (src) => { const c = document.createElement("canvas"); c.width = 64; c.height = 96; const g2 = c.getContext("2d");
+        g2.drawImage(src, 0, 0, 64, 96); const a = g2.getImageData(0, 0, 64, 96).data; let s2 = 0; for (let i = 3; i < a.length; i += 4) s2 += a[i]; return s2; };
+      const pred = plocha(zbr), po = plocha(t);
+      if (pred > 0 && po / pred < 0.55) {                   // násada přes holou hruď zůstane, přes látku pláště se schová (Pavel 28. 11.)
+        tg.clearRect(0, 0, W, H); tg.drawImage(zbr, 0, 0, W, H);
+        tg.save(); tg.beginPath(); if (!n) tg.rect(0, 0, W, H); else if (cx < W / 2) tg.rect(0, 0, W / 2, H); else tg.rect(W / 2, 0, W / 2, H); tg.clip();
+        tg.globalCompositeOperation = "destination-out"; tg.drawImage(pl, 0, 0, W, H); tg.restore();
+        pl = null;
+      }
     }
     if (!n) { if (pl) drobky(tg); return t; }
     const r0 = 62 * W / 1024, r1 = 118 * W / 1024;
