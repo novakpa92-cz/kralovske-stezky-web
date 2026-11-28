@@ -1597,7 +1597,7 @@ VIEWS.bag = (view) => {
         <div class="pn-panenka"><div class="pn-sl">${PAN_L.map(eqDl).join("")}</div>${figura}<div class="pn-sl">${PAN_P.map(eqDl).join("")}</div></div>
         <div class="pn-opasek"><span class="pn-lbl">${esc(L(["Opasek", "Belt"]))}${N.belt_max ? ` <small>${N.belt.length}/${N.belt_max}</small>` : ""}</span>${opasek}</div>
         <div class="pn-mesec" title="${esc(L(["Groše, které neseš u sebe. Uložit je můžeš do truhly (hostinec, dům, podnik) nebo na účet ve směnárně.", "Coins you carry."]))}"><span class="pn-lbl">${esc(L(["Měšec", "Purse"]))}</span>
-          <span class="pn-dl jen"><img class="icon" src="${IMG_BASE}predmety/ikony/pytlik-prazskych-grosu.webp" alt=""></span><b class="pn-mesec-c">${esc((m.coins || 0) + " gr.")}</b></div>
+          <span class="pn-dl jen">${groseIk(m.coins || 0)}</span><b class="pn-mesec-c">${esc((m.coins || 0) + " gr.")}</b></div>
       </section>
       <section class="panel pn-nes">
         ${mob ? `<div class="m-zalozky pn-zal"><button class="${zal === "kapsy" ? "on" : ""}" data-bz="kapsy">${esc(L(["Kapsy", "Pockets"]))}<small>${mist(N.pockets)}/${N.pockets_max}</small></button><button class="${zal === "batoh" ? "on" : ""}" data-bz="batoh">${esc(N.bag_name || L(["Batoh", "Backpack"]))}<small>${mist(N.backpack)}/${N.backpack_max}</small></button></div>` : ""}
@@ -1678,93 +1678,36 @@ VIEWS.kroniky = async (view) => {
 };
 
 // r27-4: truhla v hostinci — vlevo co máš u sebe (Vložit), vpravo co je v truhle (Vzít); nájem a služby nahoře
-// 1.0-3-41 (Pavel): groše v truhle — uložit z měšce / vzít do měšce. Truhlu můžou vykrást lapkové, směnárna je bezpečnější.
+// 1.0-3-41 (Pavel): groše jako věc — v truhle jsou řádkem „Groše ×N“ mezi věcmi (u sebe = měšec); posuvníkem kolik
+const GROSE = "Groše";
+function groseIk(n) {   // ikona podle množství: pár mincí · váček · plný měšec
+  const f = n >= 500 ? "grose-mesec" : n >= 50 ? "grose-vacek" : "grose-par";
+  return `<img class="icon malovana" alt="" src="${IMG_BASE}predmety/ikony/${f}.webp">`;
+}
 async function groseTruhla(view, kde, kam) {
-  const box = view.querySelector(kam); if (!box) return;
   let G; try { G = (await call("grose", {}, true)).grose; } catch { return; }
-  const v = G[kde]; if (v == null) { box.remove(); return; }
-  box.innerHTML = `<div class="gr-truhla"><span class="gr-ik"><img src="${IMG_BASE}predmety/ikony/pytlik-prazskych-grosu.webp" alt=""></span>
-    <div class="gr-t"><b>${esc(L(["Groše v truhle: ", "Coins in chest: "]) + v + " gr.")}</b><small class="muted">${esc(L(["V měšci máš ", "In your purse "]) + G.mesec + L([" gr. · Truhlu můžou vykrást lapkové — na účtu ve směnárně jsou groše bezpečnější.", " gr. · Chests can be robbed."]))}</small></div>
-    <div class="gr-a"><input type="number" min="1" inputmode="numeric" class="gr-castka" placeholder="${esc(L(["kolik", "amount"]))}">
-      <button class="btn small" data-gr="ulozit"${G.mesec ? "" : ` disabled data-proc="${esc(L(["V měšci nemáš žádné groše.", "Your purse is empty."]))}"`}>${esc(L(["Uložit", "Store"]))}</button>
-      <button class="btn small primary" data-gr="vybrat"${v ? "" : ` disabled data-proc="${esc(L(["V truhle nejsou žádné groše.", "No coins in the chest."]))}"`}>${esc(L(["Vzít", "Take"]))}</button>
-      ${kde !== "hostinec" ? (G.okovana[kde] ? `<span class="tag ok">${esc(L(["okovaná", "iron-bound"]))}</span>` : `<button class="btn small" data-gr="okovat" title="${esc(L(["Těžší zámek — lapkové budou mít menší šanci", "Harder lock against thieves"]))}"${G.mesec >= (G.okovat_cena[kde] || 0) ? "" : ` disabled data-proc="${esc(L([`Okování stojí ${G.okovat_cena[kde]} gr.`, "Not enough coins."]))}"`}>${esc(L(["Okovat · ", "Iron-bind · "]) + G.okovat_cena[kde] + " gr.")}</button>`) : ""}</div></div>`;
-  box.querySelectorAll("[data-gr]").forEach((b) => b.onclick = async () => {
-    const co = b.dataset.gr, inp = box.querySelector(".gr-castka");
-    const castka = +inp.value || (co === "ulozit" ? G.mesec : v);
+  const v = G[kde]; const box = view.querySelector(kam);
+  if (v == null) { if (box) box.remove(); return; }
+  const sl = [...view.querySelectorAll(".truhla-sloupce > .panel .items")];
+  const radek = (n, co, lbl) => `<div class="item gr-radek">${groseIk(n)}<div><div class="nm">${esc(GROSE)} <span class="muted">× ${n}</span></div>
+      ${n > 1 ? `<label class="kolik"><input type="range" min="1" max="${n}" value="${n}" data-grk><b>${n}</b></label>` : ""}</div>
+    <div class="acts"><button class="btn small${co === "vybrat" ? " primary" : ""}" data-gr="${co}">${esc(lbl)}</button></div></div>`;
+  view.querySelectorAll(".gr-radek").forEach((x) => x.remove());
+  if (sl[0] && G.mesec > 0) sl[0].insertAdjacentHTML("afterbegin", radek(G.mesec, "ulozit", L(["Uložit", "Store"])));
+  if (sl[1] && v > 0) sl[1].insertAdjacentHTML("afterbegin", radek(v, "vybrat", L(["Vzít", "Take"])));
+  if (sl[0]) sl[0].querySelector(":scope > .empty")?.remove();
+  if (sl[1]) sl[1].querySelector(":scope > .empty")?.remove();
+  if (box) box.innerHTML = kde === "hostinec" ? "" : `<div class="gr-truhla"><div class="gr-t"><small class="muted">${esc(L(["Groše v truhle můžou vykrást lapkové — na účtu ve směnárně jsou bezpečnější. Okovaná truhla má těžší zámek.", "Chests can be robbed."]))}</small></div>
+    <div class="gr-a">${G.okovana[kde] ? `<span class="tag ok">${esc(L(["okovaná", "iron-bound"]))}</span>` : `<button class="btn small" data-gr="okovat"${G.mesec >= (G.okovat_cena[kde] || 0) ? "" : ` disabled data-proc="${esc(L([`Okování stojí ${G.okovat_cena[kde]} gr.`, "Not enough coins."]))}"`}>${esc(L(["Okovat · ", "Iron-bind · "]) + G.okovat_cena[kde] + " gr.")}</button>`}</div></div>`;
+  view.querySelectorAll("[data-grk]").forEach((r) => r.oninput = () => { r.nextElementSibling.textContent = r.value; });
+  view.querySelectorAll("[data-gr]").forEach((b) => b.onclick = async () => {
+    const co = b.dataset.gr, r = b.closest(".item") && b.closest(".item").querySelector("[data-grk]");
+    const castka = r ? +r.value : (co === "ulozit" ? G.mesec : v);
     b.disabled = true;
-    try { const r = await call("grose", co === "okovat" ? { kde, co } : { kde, co, castka }); Zvuk.sfx("mince"); toast(r.zprava); } catch { b.disabled = false; return; }
+    try { const x = await call("grose", co === "okovat" ? { kde, co } : { kde, co, castka }); Zvuk.sfx("mince"); toast(x.zprava); } catch { b.disabled = false; return; }
     groseTruhla(view, kde, kam);
   });
 }
-// 1.0-3-41 (Pavel): loupež ve směnárně / u lichváře — vniknout (minihra), nabrat váčky, zmizet; chycen → útěk, nebo boj s biřicem
-VIEWS.loupez = async (view) => {
-  const kde = S.arg === "lichvar" ? "lichvar" : "smenarna";
-  const zpet = kde === "lichvar" ? "misto/lichvar" : "misto/banka";
-  let r; try { r = await call("loupez", { kde }, true); } catch { return; }
-  const krok = async (co, data = {}) => {
-    try { const x = await call("loupez", { kde, co, ...data });
-      if (x.boj) { Zvuk.sfx("odrazeno"); go("vyprava"); return; }
-      kresli(x); } catch { kresli(r); } };
-  const kresli = (x) => {
-    r = x; const P = x.loupez, A = P.aktivni, V = x.vysledek, box = view.querySelector("#lp-telo"); if (!box) return;
-    const log = A && A.log.length ? `<ul class="lp-log">${A.log.map((l) => `<li>${esc(l)}</li>`).join("")}</ul>` : "";
-    const lista = (lbl, v, cls) => `<div class="lp-lista ${cls}"><span>${esc(lbl)}</span><div class="palivo"><i style="width:${Math.min(100, v)}%"></i><span>${v} %</span></div></div>`;
-    let telo = "";
-    if (V) telo = `<div class="panel notice${V.ok ? "" : " spatne"}">${md(V.text)}</div>`;
-    if (!A) telo += `<div class="panel"><p>${esc(L([`Truhlice ${kde === "lichvar" ? "lichváře" : "směnárníka"} je plná váčků s groši lidí z města. Kdo je zkušený a má kuráž, může si v noci vzít z každého účtu kus — až 30 %.`, "The strongbox is full of townsfolk's coins."]))}</p>
-      <ul class="lp-pravidla"><li>${esc(L(["Jen lapka od 6. úrovně, v noci, jednou za 7 skutečných dní, se 3 šperháky.", "Thief from level 6, at night, once per 7 days, 3 lockpicks."]))}</li>
-        <li>${esc(L(["Každá chyba v minihře a každý váček navíc dělají hluk — čím víc hluku, tím spíš tě chytí.", "Mistakes and extra bags make noise."]))}</li>
-        <li>${esc(L(["Chytí tě? Utečeš (hod na Obratnost), nebo se biješ s biřicem. Prohra = přijdeš o lup, měšec, kapsy i batoh a o pověst ve městě.", "Caught: run or fight the bailiff. Losing costs everything you carry."]))}</li>
-        <li>${esc(L([`Teď je tu ${P.obet} účtů, ze kterých se dá brát (nováčci a malé účty ne, chráněné účty jen málo).`, `${P.obet} accounts worth robbing.`]))}</li>
-        ${P.poplach ? `<li><b>${esc(L(["Ve městě je poplach — stráže jsou ostražitější.", "Alarm in town."]))}</b></li>` : ""}</ul>
-      <p class="row"><button class="btn primary" data-lp="zacit"${P.muze ? "" : ` disabled data-proc="${esc(P.proc)}"`}>${esc(L(["Jít na to", "Go for it"]))}</button>${P.proc ? `<small class="muted">${esc(P.proc)}</small>` : ""}</p></div>`;
-    else if (A.faze === "vniknout") telo += `<div class="panel" id="lp-mini"></div>`;
-    else {
-      telo += `<div class="panel">${lista(L(["Hluk", "Noise"]), A.hluk, "hluk")}${lista(L(["Šance, že tě chytí", "Chance of being caught"]), A.riziko, "riziko")}
-        ${A.faze === "lup" ? lista(L(["Bereš z každého účtu", "Taking from each account"]), A.podil, "lup") : ""}${log}
-        <div class="row lp-akce">${A.faze === "lup" ? `<button class="btn" data-lp="vak"${A.vaky < P.vaky_max ? "" : ` disabled data-proc="${esc(L(["Víc už neuneseš.", "You can't carry more."]))}"`}>${esc(L(["Vzít další váček (+2 % · víc hluku)", "Take another bag"]))}</button>
-          <button class="btn primary" data-lp="odejit">${esc(L(["Zmizet", "Slip away"]))}</button>` : ""}
-          ${A.faze === "odejit" ? `<button class="btn primary" data-lp="odejit">${esc(L(["Zmizet", "Slip away"]))}</button>` : ""}
-          ${A.faze === "chycen" ? `<button class="btn primary" data-lp="utek">${esc(L(["Utéct (hod na Obratnost)", "Run (Dexterity)"]))}</button><button class="btn" data-lp="boj">${esc(L(["Bít se s biřicem", "Fight the bailiff"]))}</button>` : ""}
-          ${A.faze === "boj" ? `<button class="btn primary" data-lp="boj">${esc(L(["Do boje", "Fight"]))}</button>` : ""}</div></div>`;
-    }
-    box.innerHTML = telo;
-    box.querySelectorAll("[data-lp]").forEach((b) => b.onclick = () => { b.disabled = true; Zvuk.sfx("klik"); krok(b.dataset.lp); });
-    if (A && A.faze === "vniknout") {
-      const mb = box.querySelector("#lp-mini");
-      miniPostup(mb, { nazev: P.nazev + L([" — v noci", " — at night"]), ikona: ICON_SRC("Šperhák"), faze: POSTUP_LOUPEZ, t: P.poplach ? 0.75 : 0.62 })
-        .then((skore) => krok("vniknout", { skore }));
-    }
-  };
-  view.replaceChildren(h(`${sceneHead(kde === "lichvar" ? "mesto-banka" : "mesto-banka", kde === "lichvar" ? L(["Lichvář — v noci", "The usurer — at night"]) : L(["Směnárna — v noci", "Money changer — at night"]),
-    L(["Okenice jsou zavřené, uvnitř je tma. Jen hlídka za rohem přešlapuje.", "Shutters closed, a guard paces nearby."]), true)}
-    <div id="lp-telo"></div><p><button class="btn" id="lp-zpet">← ${esc(t("back"))}</button></p>`));
-  mountLive(view);
-  $("#lp-zpet").onclick = () => go(zpet);
-  kresli(r);
-};
-// 1.0-3-41 (Pavel): kapesní krádež — lapka v tlačenici (hostinec, tržiště); Obratnost lapky proti Všímavosti okradeného
-VIEWS.kapsa = async (view) => {
-  const kde = S.arg === "trziste" ? "trziste" : "hostinec";
-  let r; try { r = await call("kapsa", {}, true); } catch { return; }
-  const kresli = (r, text, st) => {
-    const K = r.kapsa, box = view.querySelector("#ka-telo");
-    const proc = !K.lapka ? L(["Sahat lidem do měšce umí jen lapka.", "Thieves only."]) : !K.uroven_ok ? L(["Na kapsářství si troufneš až od 4. úrovně.", "From level 4."]) : !K.zbyva ? L(["Dnes už jsi to zkusil třikrát — lidi si hlídají měšce. Zkus to další herní den.", "No tries left today."]) : "";
-    box.innerHTML = `${text ? `<div class="panel notice${st === "chycen" ? " spatne" : ""}">${md(text)}</div>` : ""}
-      <div class="panel"><p class="muted small">${esc(L([`Hod k20 + Obratnost (${K.bonus >= 0 ? "+" : ""}${K.bonus}) proti 10 + Všímavost okradeného. Povede se: vezmeš 10–25 % z měšce (nejvýš 200 gr.) a nikdo neví, kdo to byl. Netrefíš se o hodně: chytí tě za ruku — jsi hledaný. Dnes zbývá ${K.zbyva} z ${K.max} pokusů, každého jen jednou za den. Okrást jde jen hráče od 4. úrovně, kteří jsou teď ve městě (ne na výpravě).`, "Dexterity vs Perception."]))}</p>
-      <div class="items">${K.cile.map((c) => `<div class="item"><div><div class="nm">${esc(c.jm)}</div><div class="meta">${esc(L(["úr. ", "lvl "]) + c.uroven + " · " + L(["Všímavost ", "Perception "]) + (c.vsimavost >= 0 ? "+" : "") + c.vsimavost)}</div></div>
-        <div class="acts"><button class="btn small primary" data-ka="${esc(c.uid)}"${proc || c.dnes ? ` disabled data-proc="${esc(proc || L(["Tomuhle jsi dnes už do měšce sahal.", "Already tried today."]))}"` : ""}>${esc(c.dnes ? L(["dnes už ne", "not today"]) : L(["Sáhnout do měšce", "Pick pocket"]))}</button></div></div>`).join("")
-        || `<div class="empty">${esc(L(["Teď tu nikdo vhodný není — ve městě nejsou hráči od 4. úrovně (ti na výpravě se nepočítají).", "Nobody around."]))}</div>`}</div></div>`;
-    box.querySelectorAll("[data-ka]").forEach((b) => b.onclick = async () => { b.disabled = true;
-      try { const x = await call("kapsa_okrast", { komu: b.dataset.ka }); Zvuk.sfx(x.stav === "ok" ? "mince" : x.stav === "chycen" ? "odrazeno" : "klik"); kresli(x, x.text, x.stav); } catch { b.disabled = false; } });
-  };
-  view.replaceChildren(h(`${sceneHead(kde === "trziste" ? "mesto-trziste" : "mesto-hostinec", L(["Do cizího měšce", "Pickpocketing"]), kde === "trziste" ? L(["V tlačenici mezi stánky si nikdo nevšimne jedné ruky navíc.", "In the crowd no one notices an extra hand."]) : L(["V plném lokálu se pije, zpívá a mačká.", "A crowded tavern."]), true)}
-    <div id="ka-telo"></div><p><button class="btn" id="ka-zpet">← ${esc(t("back"))}</button></p>`));
-  mountLive(view);
-  $("#ka-zpet").onclick = () => go("misto/" + kde);
-  kresli(r);
-};
 VIEWS.truhla = async (view) => {
   let T; try { T = (await call("truhla", {}, true)).truhla; } catch { return; }
   const C = T.chest;
@@ -5548,7 +5491,7 @@ VIEWS.uloziste = async (view) => {
     </div></div>`}
     <p><button class="btn" id="pback">← ${esc(t("back"))}</button></p>`));
   view.querySelectorAll("[data-ultruhla]").forEach((b) => b.onclick = () => { ULOZ.kus = +b.dataset.ultruhla; ULOZ.strana = "vzit"; Zvuk.sfx("klik"); render(); });
-  groseTruhla(view, "domov", "#gr-domov");
+  if (K && K.kind !== "pantry") groseTruhla(view, "domov", "#gr-domov");
   mountLive(view);
   $("#pback").onclick = () => go(domovZpet());
   view.querySelectorAll("[data-us]").forEach((b) => b.onclick = () => { ULOZ.strana = b.dataset.us; Zvuk.sfx("klik"); render(); });
@@ -6222,13 +6165,14 @@ VIEWS.predat = async (view) => {
       <div class="panel pred">
         ${zprava ? `<p class="pred-ok">${esc(zprava)}</p>` : ""}
         <h3>${esc(L(["1. Co předáš", "1. What"]))}</h3>
-        ${nese.length ? `<div class="pred-mriz">${nese.map((x) => `<button type="button" class="pn-dl${x.id === PRED.item ? " vyb" : ""}" data-pred="${esc(x.id)}" title="${esc(x.name)}">${icon(x.id)}${x.count > 1 ? `<span class="pn-q">${x.count}</span>` : ""}</button>`).join("")}</div>`
+        ${nese.length ? `<div class="pred-mriz">${nese.map((x) => `<button type="button" class="pn-dl${x.id === PRED.item ? " vyb" : ""}" data-pred="${esc(x.id)}" title="${esc(x.name)}">${x.id === GROSE ? groseIk(x.count) : icon(x.id)}${x.count > 1 ? `<span class="pn-q">${x.count}</span>` : ""}</button>`).join("")}</div>`
           : `<p class="muted">${esc(L(["U sebe nemáš nic, co by šlo předat (nasazené věci nejdřív sundej).", "Nothing to give."]))}</p>`}
-        ${vyb ? `<p class="pred-vyb"><b>${esc(vyb.name)}</b>${vyb.count > 1 ? ` · <label>${esc(L(["kolik ", "qty "]))}<input type="number" id="predq" min="1" max="${Math.min(vyb.count, P.zbyva)}" value="1"></label>` : ""}</p>` : ""}
+        ${vyb ? `<p class="pred-vyb"><b>${esc(vyb.name)}</b>${vyb.id === GROSE ? ` · <label>${esc(L(["kolik grošů ", "how many "]))}<input type="number" id="predq" min="1" max="${vyb.count}" value="${Math.min(10, vyb.count)}"></label> <small class="muted">${esc(L(["(v měšci máš ", "(purse "]) + vyb.count + " gr.)")}</small>`
+          : vyb.count > 1 ? ` · <label>${esc(L(["kolik ", "qty "]))}<input type="number" id="predq" min="1" max="${Math.min(vyb.count, P.zbyva)}" value="1"></label>` : ""}</p>` : ""}
         <h3>${esc(L(["2. Komu", "2. To whom"]))}</h3>
         <input id="predkomu" list="predlist" placeholder="${esc(L(["jméno hráče", "player name"]))}" autocomplete="off"><datalist id="predlist">${(P.komu || []).map((n) => `<option value="${esc(n)}">`).join("")}</datalist>
-        <p class="row"><button class="btn primary" id="predgo"${vyb && P.zbyva > 0 ? "" : " disabled"}>${esc(L(["Předat", "Give"]))}</button>
-          <small class="muted">${esc(L(["Dnes můžeš předat ještě ", "Today you can still give "]) + P.zbyva + L([" kusů z ", " of "]) + P.max + ".")}</small></p>
+        <p class="row"><button class="btn primary" id="predgo"${vyb && (vyb.id === GROSE || P.zbyva > 0) ? "" : ` disabled data-proc="${esc(!vyb ? L(["Nejdřív vyber, co předáš.", "Pick an item first."]) : L([`Dnes už jsi předal ${P.max} kusů — víc věcí až další herní den (groše jdou předat kdykoli).`, "Daily limit reached."]))}"`}>${esc(L(["Předat", "Give"]))}</button>
+          <small class="muted">${esc(L(["Věci: dnes ještě ", "Items today: "]) + P.zbyva + L([" kusů z ", " of "]) + P.max + L([" · groše bez omezení.", " · coins unlimited."]))}</small></p>
         <p class="muted small">${esc(L(["Předané věci se nepočítají do dodávkových úkolů (hostinec, radnice).", "Given items don't count for delivery quests."]))}</p>
       </div>
       <p><button class="btn" data-go="misto/trziste">← ${esc(t("back"))}</button></p>`));
@@ -6243,7 +6187,7 @@ VIEWS.predat = async (view) => {
       try { const x = await call("predat", { komu, item: PRED.item, qty: Number(($("#predq") || {}).value || 1) }); Zvuk.sfx("mince"); PRED.item = null; kresli(x.predat, x.zprava); }
       catch { go_.disabled = false; }
     };
-    loadIcons(nese.map((x) => x.id));
+    loadIcons(nese.filter((x) => x.id !== GROSE).map((x) => x.id));
   };
   kresli(r.predat);
 };
