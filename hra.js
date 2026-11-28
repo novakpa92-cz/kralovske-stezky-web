@@ -1517,6 +1517,8 @@ function vybavenoZalozky(m, N, row, eqBez, vec) {
 /** 1.0-1-14: kolik míst zabírá seznam — kusy téže věci (lišící se jen zušlechtěním) leží na jednom místě. */
 // 1.0-3-17: řádek s počtem 1 a stavem (index 6) u zbraně/zbroje/helmy/štítu je samostatný kus = samostatné místo
 const KUSOVE = new Set(["zbraň", "zbroj", "hlava", "štít", "oděv", "plášť", "nářadí", "světlo", "opasek"]);   // 1.0-3-35: výbava se neskládá
+// 1.0-3-42 (Pavel: „zbraně se po přesunech opravují“): i nový, obyčejný kus výbavy má svůj token — nasadí se přesně ten, na který klepneš
+const kusNeb = (x) => x[4] != null ? x[4] : KUSOVE.has(ITEM_SLOT[x[0]] || "") ? "0:100" : null;
 const ITEM_SLOT = {};   // id → druh (plní se z profilu)
 const mist = (seznam) => new Set((seznam || []).map((x, i) => KUSOVE.has((ITEM_SLOT[x[0]] || "")) ? x[0] + "#" + i : x[0] + "|" + (x[2] || ""))).size;
 const PAN_L = [["hlava", ["Helma", "Helmet"]], ["plášť", ["Plášť", "Cloak"]], ["zbroj", ["Zbroj", "Armour"]], ["oděv", ["Oděv", "Clothes"]]];
@@ -1553,7 +1555,7 @@ VIEWS.bag = (view) => {
   const mriz = (k, seznam, max) => {
     const vidim = k === "backpack" ? seznam.map((x, i) => [x, i]).filter(([x]) => BF.batoh === "vse" || druhVeci(row[x[0]]) === BF.batoh) : seznam.map((x, i) => [x, i]);
     const volno = (k !== "backpack" || BF.batoh === "vse") ? Math.max(0, max - mist(seznam)) : 0;
-    return vidim.map(([x, i]) => dl(x[0], k, i, { q: x[1], wear: x[6] != null ? x[6] : (row[x[0]] || {}).wear, enh: x[5], kus: x[4] })).join("") + Array.from({ length: volno }, () => dl(null)).join("");
+    return vidim.map(([x, i]) => dl(x[0], k, i, { q: x[1], wear: x[6] != null ? x[6] : (row[x[0]] || {}).wear, enh: x[5], kus: kusNeb(x) })).join("") + Array.from({ length: volno }, () => dl(null)).join("");
   };
   const batohF = N.backpack.length ? filtrVeci("batoh", N.backpack, row) : "";
   // detail vybrané věci
@@ -1578,7 +1580,7 @@ VIEWS.bag = (view) => {
     }
     const nas = V.k !== "eq" && it.equip && eq[it.slot] && eq[it.slot].id !== id ? eq[it.slot] : null;   // porovnání s tím, co máš na sobě
     const kde = { eq: L(["Máš na sobě", "Equipped"]), belt: L(["Na opasku", "On the belt"]), pockets: L(["V kapsách", "In pockets"]), backpack: L(["V batohu", "In the backpack"]) }[V.k];
-    detail = `<div class="pn-det-kus"${V.x && V.x[4] != null ? kusAttr({ kus: V.x[4] }) : ""}><div class="pn-det-hl">${icon(id)}<div><div class="nm">${esc(it.name)}${q > 1 ? ` <span class="muted">× ${q}</span>` : ""}${it.enh ? ` <span class="muted">+${it.enh}${q > 1 && it.enh_kusy && it.enh_kusy.length < q ? L([` (zušlechtěno ${it.enh_kusy.length} z ${q})`, ` (${it.enh_kusy.length} of ${q} improved)`]) : ""}</span>` : ""}${barvaStitek(barva, hx)}</div>
+    detail = `<div class="pn-det-kus"${V.x && kusNeb(V.x) != null ? kusAttr({ kus: kusNeb(V.x) }) : ""}><div class="pn-det-hl">${icon(id)}<div><div class="nm">${esc(it.name)}${q > 1 ? ` <span class="muted">× ${q}</span>` : ""}${it.enh ? ` <span class="muted">+${it.enh}${q > 1 && it.enh_kusy && it.enh_kusy.length < q ? L([` (zušlechtěno ${it.enh_kusy.length} z ${q})`, ` (${it.enh_kusy.length} of ${q} improved)`]) : ""}</span>` : ""}${barvaStitek(barva, hx)}</div>
         <div class="meta">${esc([it.slot_name, kde, it.merchant_name ? t("sell_to", it.merchant_name) : ""].filter(Boolean).join(" · "))}</div>${it.fx ? `<div class="meta"><b class="fx">${esc(it.fx)}</b></div>` : ""}</div></div>
       ${it.popis ? `<p class="pn-popis">${esc(it.popis)}</p>` : ""}
       ${it.k_cemu && it.k_cemu !== it.slot && it.k_cemu !== it.fx ? `<p class="pn-kcemu"><b>${esc(L(["K čemu je: ", "Use: "]))}</b>${esc(it.k_cemu)}</p>` : ""}
