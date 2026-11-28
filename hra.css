@@ -4678,3 +4678,5 @@ button:disabled:not(.prsi-karta):not(.kp-gros):not(.zk-zub):not(.mh-volba), .vp-
 .panenka .pn-fig{container-type:size}
 .panenka .pn-fig>.figura{align-items:center}
 .panenka .pn-fig .figura-plocha{height:min(100cqh,150cqw);max-width:100cqw}
+#ka-telo .item > div:not(.acts){flex:1;min-width:0}
+#ka-telo .item .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

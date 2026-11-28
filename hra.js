@@ -1710,6 +1710,74 @@ async function groseTruhla(view, kde, kam) {
     groseTruhla(view, kde, kam);
   });
 }
+// 1.0-3-41 (Pavel): loupež ve směnárně / u lichváře — vniknout (minihra), nabrat váčky, zmizet; chycen → útěk, nebo boj s biřicem
+VIEWS.loupez = async (view) => {
+  const kde = S.arg === "lichvar" ? "lichvar" : "smenarna";
+  const zpet = kde === "lichvar" ? "misto/lichvar" : "misto/banka";
+  let r; try { r = await call("loupez", { kde }, true); } catch { return; }
+  const krok = async (co, data = {}) => {
+    try { const x = await call("loupez", { kde, co, ...data });
+      if (x.boj) { Zvuk.sfx("odrazeno"); go("vyprava"); return; }
+      kresli(x); } catch { kresli(r); } };
+  const kresli = (x) => {
+    r = x; const P = x.loupez, A = P.aktivni, V = x.vysledek, box = view.querySelector("#lp-telo"); if (!box) return;
+    const log = A && A.log.length ? `<ul class="lp-log">${A.log.map((l) => `<li>${esc(l)}</li>`).join("")}</ul>` : "";
+    const lista = (lbl, v, cls) => `<div class="lp-lista ${cls}"><span>${esc(lbl)}</span><div class="palivo"><i style="width:${Math.min(100, v)}%"></i><span>${v} %</span></div></div>`;
+    let telo = "";
+    if (V) telo = `<div class="panel notice${V.ok ? "" : " spatne"}">${md(V.text)}</div>`;
+    if (!A) telo += `<div class="panel"><p>${esc(L([`Truhlice ${kde === "lichvar" ? "lichváře" : "směnárníka"} je plná váčků s groši lidí z města. Kdo je zkušený a má kuráž, může si v noci vzít z každého účtu kus — až 30 %.`, "The strongbox is full of townsfolk's coins."]))}</p>
+      <ul class="lp-pravidla"><li>${esc(L(["Jen lapka od 6. úrovně, v noci, jednou za 7 skutečných dní, se 3 šperháky.", "Thief from level 6, at night, once per 7 days, 3 lockpicks."]))}</li>
+        <li>${esc(L(["Každá chyba v minihře a každý váček navíc dělají hluk — čím víc hluku, tím spíš tě chytí.", "Mistakes and extra bags make noise."]))}</li>
+        <li>${esc(L(["Chytí tě? Utečeš (hod na Obratnost), nebo se biješ s biřicem. Prohra = přijdeš o lup, měšec, kapsy i batoh a o pověst ve městě.", "Caught: run or fight the bailiff. Losing costs everything you carry."]))}</li>
+        <li>${esc(L([`Teď je tu ${P.obet} účtů, ze kterých se dá brát (nováčci a malé účty ne, chráněné účty jen málo).`, `${P.obet} accounts worth robbing.`]))}</li>
+        ${P.poplach ? `<li><b>${esc(L(["Ve městě je poplach — stráže jsou ostražitější.", "Alarm in town."]))}</b></li>` : ""}</ul>
+      <p class="row"><button class="btn primary" data-lp="zacit"${P.muze ? "" : ` disabled data-proc="${esc(P.proc)}"`}>${esc(L(["Jít na to", "Go for it"]))}</button>${P.proc ? `<small class="muted">${esc(P.proc)}</small>` : ""}</p></div>`;
+    else if (A.faze === "vniknout") telo += `<div class="panel" id="lp-mini"></div>`;
+    else {
+      telo += `<div class="panel">${lista(L(["Hluk", "Noise"]), A.hluk, "hluk")}${lista(L(["Šance, že tě chytí", "Chance of being caught"]), A.riziko, "riziko")}
+        ${A.faze === "lup" ? lista(L(["Bereš z každého účtu", "Taking from each account"]), A.podil, "lup") : ""}${log}
+        <div class="row lp-akce">${A.faze === "lup" ? `<button class="btn" data-lp="vak"${A.vaky < P.vaky_max ? "" : ` disabled data-proc="${esc(L(["Víc už neuneseš.", "You can't carry more."]))}"`}>${esc(L(["Vzít další váček (+2 % · víc hluku)", "Take another bag"]))}</button>
+          <button class="btn primary" data-lp="odejit">${esc(L(["Zmizet", "Slip away"]))}</button>` : ""}
+          ${A.faze === "odejit" ? `<button class="btn primary" data-lp="odejit">${esc(L(["Zmizet", "Slip away"]))}</button>` : ""}
+          ${A.faze === "chycen" ? `<button class="btn primary" data-lp="utek">${esc(L(["Utéct (hod na Obratnost)", "Run (Dexterity)"]))}</button><button class="btn" data-lp="boj">${esc(L(["Bít se s biřicem", "Fight the bailiff"]))}</button>` : ""}
+          ${A.faze === "boj" ? `<button class="btn primary" data-lp="boj">${esc(L(["Do boje", "Fight"]))}</button>` : ""}</div></div>`;
+    }
+    box.innerHTML = telo;
+    box.querySelectorAll("[data-lp]").forEach((b) => b.onclick = () => { b.disabled = true; Zvuk.sfx("klik"); krok(b.dataset.lp); });
+    if (A && A.faze === "vniknout") {
+      const mb = box.querySelector("#lp-mini");
+      miniPostup(mb, { nazev: P.nazev + L([" — v noci", " — at night"]), ikona: ICON_SRC("Šperhák"), faze: POSTUP_LOUPEZ, t: P.poplach ? 0.75 : 0.62 })
+        .then((skore) => krok("vniknout", { skore }));
+    }
+  };
+  view.replaceChildren(h(`${sceneHead(kde === "lichvar" ? "mesto-banka" : "mesto-banka", kde === "lichvar" ? L(["Lichvář — v noci", "The usurer — at night"]) : L(["Směnárna — v noci", "Money changer — at night"]),
+    L(["Okenice jsou zavřené, uvnitř je tma. Jen hlídka za rohem přešlapuje.", "Shutters closed, a guard paces nearby."]), true)}
+    <div id="lp-telo"></div><p><button class="btn" id="lp-zpet">← ${esc(t("back"))}</button></p>`));
+  mountLive(view);
+  $("#lp-zpet").onclick = () => go(zpet);
+  kresli(r);
+};
+// 1.0-3-41 (Pavel): kapesní krádež — lapka v tlačenici (hostinec, tržiště); Obratnost lapky proti Všímavosti okradeného
+VIEWS.kapsa = async (view) => {
+  const kde = S.arg === "trziste" ? "trziste" : "hostinec";
+  let r; try { r = await call("kapsa", {}, true); } catch { return; }
+  const kresli = (r, text, st) => {
+    const K = r.kapsa, box = view.querySelector("#ka-telo");
+    const proc = !K.lapka ? L(["Sahat lidem do měšce umí jen lapka.", "Thieves only."]) : !K.uroven_ok ? L(["Na kapsářství si troufneš až od 4. úrovně.", "From level 4."]) : !K.zbyva ? L(["Dnes už jsi to zkusil třikrát — lidi si hlídají měšce. Zkus to další herní den.", "No tries left today."]) : "";
+    box.innerHTML = `${text ? `<div class="panel notice${st === "chycen" ? " spatne" : ""}">${md(text)}</div>` : ""}
+      <div class="panel"><p class="muted small">${esc(L([`Hod k20 + Obratnost (${K.bonus >= 0 ? "+" : ""}${K.bonus}) proti 10 + Všímavost okradeného. Povede se: vezmeš 10–25 % z měšce (nejvýš 200 gr.) a nikdo neví, kdo to byl. Netrefíš se o hodně: chytí tě za ruku — jsi hledaný. Dnes zbývá ${K.zbyva} z ${K.max} pokusů, každého jen jednou za den. Okrást jde jen hráče od 4. úrovně, kteří jsou teď ve městě (ne na výpravě).`, "Dexterity vs Perception."]))}</p>
+      <div class="items">${K.cile.map((c) => `<div class="item"><div><div class="nm">${esc(c.jm)}</div><div class="meta">${esc(L(["úr. ", "lvl "]) + c.uroven + " · " + L(["Všímavost ", "Perception "]) + (c.vsimavost >= 0 ? "+" : "") + c.vsimavost)}</div></div>
+        <div class="acts"><button class="btn small primary" data-ka="${esc(c.uid)}"${proc || c.dnes ? ` disabled data-proc="${esc(proc || L(["Tomuhle jsi dnes už do měšce sahal.", "Already tried today."]))}"` : ""}>${esc(c.dnes ? L(["dnes už ne", "not today"]) : L(["Sáhnout do měšce", "Pick pocket"]))}</button></div></div>`).join("")
+        || `<div class="empty">${esc(L(["Teď tu nikdo vhodný není — ve městě nejsou hráči od 4. úrovně (ti na výpravě se nepočítají).", "Nobody around."]))}</div>`}</div></div>`;
+    box.querySelectorAll("[data-ka]").forEach((b) => b.onclick = async () => { b.disabled = true;
+      try { const x = await call("kapsa_okrast", { komu: b.dataset.ka }); Zvuk.sfx(x.stav === "ok" ? "mince" : x.stav === "chycen" ? "odrazeno" : "klik"); kresli(x, x.text, x.stav); } catch { b.disabled = false; } });
+  };
+  view.replaceChildren(h(`${sceneHead(kde === "trziste" ? "mesto-trziste" : "mesto-hostinec", L(["Do cizího měšce", "Pickpocketing"]), kde === "trziste" ? L(["V tlačenici mezi stánky si nikdo nevšimne jedné ruky navíc.", "In the crowd no one notices an extra hand."]) : L(["V plném lokálu se pije, zpívá a mačká.", "A crowded tavern."]), true)}
+    <div id="ka-telo"></div><p><button class="btn" id="ka-zpet">← ${esc(t("back"))}</button></p>`));
+  mountLive(view);
+  $("#ka-zpet").onclick = () => go("misto/" + kde);
+  kresli(r);
+};
 VIEWS.truhla = async (view) => {
   let T; try { T = (await call("truhla", {}, true)).truhla; } catch { return; }
   const C = T.chest;
@@ -5776,18 +5844,23 @@ const POSTUPY = {
   vyroba: {
     kovar: [MPF("drz", ["Rozžhavit", "Heat"], ["Dmýchej měchy a drž kov v bílém žáru — ne moc, ne málo.", "Work the bellows; keep the iron at white heat."], { b: ["Dmýchat měchy", "Work the bellows"] }),
       MPF("terce", ["Kovat", "Forge"], ["Buš kladivem do žhavých míst, než vychladnou.", "Strike the glowing spots before they cool."], { vzhled: "zhavy" }),
+      MPF("naklon", ["Opracovat", "Finish"], ["Veď pilník po čáře — každá odchylka zůstane na kusu.", "File along the line."], { vzhled: "cepel" }),   // 1.0-3-45
       MPF("okamzik", ["Kalit", "Quench"], ["Ponoř do vody, až kov zčervená jako třešeň.", "Quench when it glows cherry red."], { vzhled: "kaleni", b: ["Ponořit do vody", "Quench"] })],
     lovci: [MPF("drz", ["Napařit dřevo", "Steam"], ["Drž dřevo nad párou, ať je poddajné, ale nepraskne.", "Keep the wood over steam."], { b: ["Držet nad párou", "Hold over steam"] }),
       MPF("naklon", ["Ohnout luk", "Bend"], ["Ohýbej luk podle šablony — drž čáru.", "Bend the stave along the template."], { vzhled: "luk" }),
+      MPF("terce", ["Vyvážit", "Balance"], ["Ubírej dřevo na těžkých místech, než se luk vyváží.", "Shave the heavy spots."], { vzhled: "drevo", zvuk: "klik" }),
       MPF("okamzik", ["Napnout tětivu", "String"], ["Zaklesni tětivu, když je napětí akorát.", "Hook the string at the right tension."], { vzhled: "napeti", b: ["Zaklesnout", "Hook"] })],
     apatykar: [MPF("terce", ["Rozdrtit", "Grind"], ["Drť byliny v hmoždíři — trefuj lístky.", "Grind the herbs — hit the leaves."], { vzhled: "hmozdir", zvuk: "klik" }),
       MPF("drz", ["Zahřát", "Warm"], ["Drž baňku nad kahanem — var nesmí překypět.", "Keep it warm, don't let it boil over."], { b: ["Přiblížit ke kahanu", "Hold over the flame"] }),
+      MPF("naklon", ["Přecedit", "Strain"], ["Lij plynule přes plátno — drž proud na čáře.", "Pour steadily through the cloth."], { vzhled: "odvar" }),
       MPF("okamzik", ["Sejmout", "Take off"], ["Sejmi z ohně, až se směs zbarví.", "Take it off when the colour turns."], { vzhled: "odvar", b: ["Sejmout z ohně", "Take off"] })],
     lapka: [MPF("drz", ["Rozžhavit drát", "Heat wire"], ["Nažhav drát v kovářské peci.", "Heat the wire."], { b: ["Dmýchat", "Blow"] }),
       MPF("naklon", ["Pilovat", "File"], ["Pilníkem veď zub podle čáry.", "File the tooth along the line."], { vzhled: "pilnik" }),
+      MPF("terce", ["Začistit otřepy", "Deburr"], ["Srovnej otřepy, ať se v zámku nezasekne.", "Clean the burrs."], { vzhled: "plech", zvuk: "klik" }),
       MPF("okamzik", ["Zkusit v zámku", "Test"], ["Otoč, až zub zapadne.", "Turn when the ward catches."], { b: ["Otočit", "Turn"] })],
     sedlak: [MPF("terce", ["Připravit", "Prepare"], ["Prohněť a připrav suroviny — trefuj, co je třeba.", "Prepare the ingredients."], { vzhled: "testo", zvuk: "klik" }),
       MPF("drz", ["Udržet žár", "Keep the heat"], ["Přikládej pod pec, ať je žár stálý.", "Keep the oven heat steady."], { b: ["Přiložit", "Stoke"] }),
+      MPF("naklon", ["Opracovat", "Shape"], ["Tvaruj a srovnávej podle čáry.", "Shape it along the line."]),
       MPF("okamzik", ["Vytáhnout včas", "Take out"], ["Vytáhni, až je hotovo, ne spálené.", "Take it out in time."], { vzhled: "peceni", b: ["Vytáhnout", "Take out"] })],
   },
   vylepseni: {
@@ -5912,6 +5985,7 @@ VIEWS.podnikprace = async (view) => {
       <div class="pp-hlavni">${zal.map(([k, n, ic]) => `<button type="button" class="pp-hl-tl${PZAL.z === k ? " on" : ""}" data-pz2="${k}"><i>${ic}</i><b>${esc(L(n))}</b></button>`).join("")}</div>
       ${P.stav.ucinky.length ? `<p class="muted small pp-stav">${esc(P.stav.ucinky.join(" "))}</p>` : ""}
       ${P.kvota ? `<p class="small pp-kvota${P.kvota.zbyva ? "" : " nema"}">${esc(L([`Výroba a opravy: tuhle herní hodinu ještě ${P.kvota.zbyva} z ${P.kvota.max}`, `Crafting and repairs this game hour: ${P.kvota.zbyva} of ${P.kvota.max} left`]) + (P.kvota.zbyva ? "" : L([` — na tohle jsi teď už příliš unavený, dělej chvíli něco jiného (další za ${P.kvota.za} herních minut)`, ` — too tired, do something else for a while (${P.kvota.za} game min)`])))}</p>` : ""}
+      ${PZAL.z === "vyroba" && P.dov_nazev ? `<p class="muted small pp-dov">${esc(L([`${P.dov_nazev} ${P.dov}/10 — ${P.strop ? "mistrovské kusy až +" + P.strop + "." : "zatím jen základní kusy (mistrovské od 3)."} Čím vyšší, tím snazší minihra; mistrovský kus (od 3 +1, od 6 +2, na 10 +3) rozhodne výsledek minihry.`, `${P.dov_nazev} ${P.dov}/10`]))}</p>` : ""}
       ${S.me.origin === "sedlak" ? `<p class="row"><button class="btn small" data-go2="statek">${esc(L(["Pole, chlév a dvůr", "Fields and barn"]))}</button></p>` : ""}
       ${PZAL.z === "smes" ? `<p class="muted">${esc(L(["Nedrž se receptů: dej do hrnce dva nebo tři díly (klepnutím přidáš díl, i víc dílů stejné suroviny — záleží na poměru) a zkus, co vznikne. Některé kombinace dají masti, dryáky a odvary, které nikde neprodávají. Neznámá směs skončí jako kalný odvar. Receptury najdeš i roztrhané na výpravách.", "Put two or three parts in the pot and experiment."]))}</p>
         <div class="pk-sur">${P.pokus.suroviny.map((x) => { const k = PZAL.smes.filter((s) => s === x.name).length;
@@ -5926,7 +6000,7 @@ VIEWS.podnikprace = async (view) => {
       : PZAL.z === "vyroba" ? `<div class="pp-vykresy"><span>${esc(L(["Umíš ", "You know "]) + P.recepty.length + L([" výrobků. Další ", " items. "]) + druhy[0] + L([" (zbývá ", " left: "]) + P.neznam + L([") prodává písař na tržišti.", " — sold by the scribe."]))}</span>
           ${P.neznam ? `<button class="btn small" data-go2="vykresy">${esc(L(["Koupit u písaře", "Buy from the scribe"]))}</button>` : ""}</div>
         <div class="var-recepty pp-list">${P.recepty.map((r) => `<div class="var-r${r.ok ? "" : " chybi"}">
-          <div class="pp-hl">${icon(r.name)}<div><b>${esc(r.name + (r.qty > 1 ? " ×" + r.qty : ""))}</b><small class="muted">${esc(L(["řemeslo ", "craft "]) + r.need + (r.chance ? " · " + L(["šance ~", "chance ~"]) + r.chance + " %" : "") + (r.kvalita ? " · " + L(["při 5/5 šance na +1: ", "5/5: +1 chance "]) + r.kvalita + " %" : ""))}</small></div></div>
+          <div class="pp-hl">${icon(r.name)}<div><b>${esc(r.name + (r.qty > 1 ? " ×" + r.qty : ""))}</b><small class="muted">${esc(L(["řemeslo ", "craft "]) + r.need + (r.chance ? " · " + L(["šance ~", "chance ~"]) + r.chance + " %" : "") + (r.kvalita ? " · " + L([`při 5/5 šance na ${r.vybava ? "mistrovský kus (až +" + P.strop + ")" : "víc kusů"}: `, "5/5 masterwork chance "]) + r.kvalita + " %" : ""))}</small></div></div>
           <small>${mat(r.mats)}</small>${!r.ok ? `<small class="nema">${esc(r.why)}</small>` : ""}
           <button class="btn small${r.ok ? " primary" : ""}" data-vyrob="${esc(r.name)}" data-need="${r.need}"${r.ok && !unav ? "" : " disabled"}>${esc(unav ? L(["unavený", "too tired"]) : L(["Vyrobit", "Craft"]))}</button></div>`).join("")}</div>`
       : PZAL.z === "vylepseni" ? `<p class="muted small">${esc(V.popis + L([" Na +1 potřebuješ řemeslo 3, na +2 řemeslo 7, na +3 řemeslo 11. Nezdar spotřebuje suroviny a na +2 a +3 předmět poškodí. Nejvýš " + V.max + "× za herní den (dnes zbývá " + V.zbyva + ")." + (V.zbyva > 0 ? "" : " Dnes jsi na zušlechťování už příliš unavený — dělej něco jiného."), " +1 needs craft 3, +2 craft 7, +3 craft 11."]))}</p>
@@ -5945,7 +6019,8 @@ VIEWS.podnikprace = async (view) => {
   const orig = S.me.origin, box = () => $("#ppbox");
   const postup = (druh) => POSTUPY[druh][orig] || POSTUPY[druh].kovar;
   view.querySelectorAll("[data-vyrob]").forEach((b) => b.onclick = async () => {
-    const need = +b.dataset.need, tt = 0.25 + need * 0.035 - Math.max(0, P.skill - need) * 0.04;
+    // 1.0-3-45 (Pavel): minihra je těžší, s řemeslnou dovedností (kovařina, lovectví…) se zlehčuje
+    const need = +b.dataset.need, tt = 0.72 + need * 0.015 - (P.dov || 0) * 0.045 - Math.max(0, P.skill - need) * 0.015;
     const skore = await miniPostup(box(), { nazev: b.dataset.vyrob, ikona: ICON_SRC(b.dataset.vyrob), faze: postup("vyroba"), t: tt });
     try { const x = await call("podnik_vyrob", { product: b.dataset.vyrob, skore }); toast(x.zprava, !x.povedlo); Zvuk.sfx(x.povedlo ? "vyhra" : "odrazeno"); } catch { /* toast */ }
     render(); });
