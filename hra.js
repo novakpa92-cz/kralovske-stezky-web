@@ -7932,7 +7932,18 @@ VIEWS.more = (view) => {
         <div class="row"><button class="chip on" data-nk="napad">${esc(L(["Nápad", "Idea"]))}</button><button class="chip" data-nk="chyba">${esc(L(["Chyba", "Bug"]))}</button></div>
         <textarea id="napad-text" rows="6" placeholder="${esc(L(["Co by ve hře mělo být, nebo co nefunguje (kde, co jsi dělal, co se stalo)…", "Your idea, or what went wrong…"]))}"></textarea>
         <div class="row"><button class="btn primary" id="napad-ok">${esc(L(["Odeslat na Discord", "Send to Discord"]))}</button><span class="muted small" id="napad-stav"></span></div></div></div>
+    <div class="panel podpora"><h3>${esc(L(["Podpořit provoz", "Support us"]))}</h3>
+      <div class="podpora-telo"><img src="podpora-qr.png" alt="${esc(L(["QR platba — dar na provoz hry", "QR payment — donation"]))}" width="180" height="180">
+      <div><p>${esc(L(["Královské stezky jsou a zůstanou zdarma. Server, úložiště a další vývoj ale něco stojí. Pokud tě hra baví a chceš přispět na jejich provoz, budeme rádi za jakýkoli drobný dar.",
+        "The Royal Trails are and will stay free. Running the server and further development costs something, though — if you enjoy the game, any small donation helps."]))}</p>
+      <p class="muted small">${esc(L(["Dar je zcela dobrovolný a ve hře za něj nic nedostaneš — žádné groše, předměty ani výhody. Všichni hrají za stejných podmínek.",
+        "Donations are fully voluntary and give nothing in game — no coins, items or advantages. Everyone plays on equal terms."]))}</p>
+      <p class="small">${esc(L(["Naskenuj QR kód v aplikaci své banky (QR Platba) a částku zvol sám, nebo pošli na účet:", "Scan the QR code in your banking app, or send to:"]))}<br>
+        <b class="podpora-ucet">1464308032/3030</b> <button class="chip" id="podpora-kop">${esc(L(["Kopírovat", "Copy"]))}</button><br>
+        <span class="muted small">IBAN CZ37 3030 0000 0014 6430 8032 · BIC AIRACZPP</span></p>
+      <p class="small">${esc(L(["Děkujeme! 🍺", "Thank you! 🍺"]))}</p></div></div></div>
   </div>`));
+  { const k = $("#podpora-kop"); if (k) k.onclick = () => { try { navigator.clipboard.writeText("1464308032/3030"); toast(L(["Číslo účtu zkopírováno.", "Account number copied."])); } catch { /* bez schránky */ } }; }   // 1.0-3-50
   view.querySelectorAll("[data-l]").forEach((b) => b.onclick = () => setLang(b.dataset.l));
   view.querySelectorAll("[data-go]").forEach((b) => b.onclick = () => go(b.dataset.go));
   let napadDruh = "napad";
