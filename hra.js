@@ -1214,6 +1214,10 @@ VIEWS.admin = async (view) => {
     sprava: () => { const P_ = r.postavy || [], vy = P_.find((p) => p.uid === ADM.hrac) || P_[0]; if (vy) ADM.hrac = vy.uid;
       return P_.length ? `<div class="vl-form"><label>Hráč <select id="a-hrac">${P_.map((p) => `<option value="${esc(p.uid)}"${p.uid === ADM.hrac ? " selected" : ""}>${esc(p.name)} · úr. ${p.level} · ${p.coins} gr.</option>`).join("")}</select></label></div>
       <div class="vl-radek">
+        <div class="vl-box adm-ozn"><small>Oznámení na Discord — bot ho vloží do #oznámení ve jménu Královských stezek</small><div class="vl-form"><label>Nadpis <input id="a-oz-n" maxlength="200" placeholder="Nepovinný"></label>
+          <label>Text <textarea id="a-oz-t" rows="5" maxlength="4000" placeholder="Text oznámení (Discord formátování: **tučně**, *kurzíva*)…"></textarea></label>
+          <label class="row"><input type="checkbox" id="a-oz-z"> označit všechny Tuláky (@role)</label>
+          <button class="btn primary" id="a-oz-ok">Vložit na Discord</button></div></div>
         <div class="vl-box adm-upoz"><small>Upozornění — vyskočí hráči uprostřed obrazovky</small><div class="vl-form"><label>Nadpis <input id="a-up-n" maxlength="80" placeholder="Zpráva od správce"></label>
           <label>Text <textarea id="a-up-t" rows="3" maxlength="1500" placeholder="Co mu chceš vzkázat…"></textarea></label>
           <button class="btn primary" data-upoz="1">Poslat hráči</button><button class="btn" data-upoz="vsem">Poslat všem</button></div></div>
@@ -1267,6 +1271,12 @@ VIEWS.admin = async (view) => {
   };
   const ah = $("#a-hrac"); if (ah) ah.onchange = () => { ADM.hrac = ah.value; render(); };
   view.querySelectorAll("[data-adm-post]").forEach((b) => b.onclick = () => admPostava(b.dataset.admPost));   // 1.0-3-3
+  { const b = $("#a-oz-ok"); if (b) b.onclick = async () => {   // 1.0-3-52: oznámení na Discord
+    const text = ($("#a-oz-t").value || "").trim();
+    if (!text) { toast("Napiš text oznámení."); return; }
+    if (!confirm("Vložit oznámení do #oznámení na Discordu?")) return;
+    try { msg(await call("admin", { action: "oznameni", data: { nadpis: $("#a-oz-n").value, text, zminit: $("#a-oz-z").checked } })); $("#a-oz-t").value = ""; $("#a-oz-n").value = ""; } catch {}
+  }; }
   view.querySelectorAll("[data-upoz]").forEach((b) => b.onclick = async () => {   // 1.0-3-46: upozornění od správce
     const vsem = b.dataset.upoz === "vsem", text = ($("#a-up-t").value || "").trim();
     if (!text) { toast("Napiš text zprávy."); return; }
