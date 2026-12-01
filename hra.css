@@ -5154,3 +5154,11 @@ html.mobil .toast{width:calc(100vw - 48px)}
 #setk-okno .chat-form input{background:#fffaf0cc;border:1px solid #8a6a3c;color:#2e1d10}
 #setk-okno .setk-zavri{position:absolute;top:6px;right:8px;background:none;border:0;font-size:1.5rem;color:#5a1510;cursor:pointer;z-index:1}
 @media (max-width:760px){#setk-ikona{bottom:84px;right:12px}#setk-okno{bottom:140px;right:12px}}
+/* 1.0-3-66 (Pavel: „noční body a popisky se mi nelíbí“): v noci jsou místa a popisky ztlumené, ne svítivé na tmavé mapě;
+   s loučí / lucernou je rozsvítí jen kruh světla */
+.stage.is-night .pic .spot,.stage.is-night-img .pic .spot{filter:brightness(.5) saturate(.6);transition:filter .35s}
+.stage.is-night .pic .spot::after,.stage.is-night-img .pic .spot::after{animation:none;opacity:.55}
+.stage.is-night .pic .spot:hover,.stage.is-night-img .pic .spot:hover,.stage.is-night .pic .spot:focus-visible{filter:brightness(.8) saturate(.85)}
+.stage.s-svetlem .pic .spot.osvetleny{filter:sepia(.25) brightness(1.08)}
+.stage.s-svetlem .pic .spot.osvetleny::after{opacity:1}
+.stage.s-svetlem .mm-tma{background:rgba(4,6,16,.22)}

@@ -4181,11 +4181,14 @@ function mestoPochoden(sc) {
     st.style.setProperty("--sx", ((e.clientX - r.left) / r.width * 100).toFixed(2) + "%");
     st.style.setProperty("--sy", ((e.clientY - r.top) / r.height * 100).toFixed(2) + "%");
     st.classList.add("sviti");
+    const R = druh === "louc" ? 62 : 52;            // 1.0-3-66 (Pavel): místa a popisky v noci tmavé — rozsvítí je jen světlo
+    st.querySelectorAll(".spot").forEach((sp) => { const q = sp.getBoundingClientRect();
+      sp.classList.toggle("osvetleny", Math.hypot(q.left + q.width / 2 - e.clientX, q.top + q.height / 2 - e.clientY) < R * 1.3); });
   };
   const host = st.parentElement || st;
   host.addEventListener("pointermove", pohni, { passive: true });
   host.addEventListener("pointerdown", pohni, { passive: true });
-  host.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") st.classList.remove("sviti"); });
+  host.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") { st.classList.remove("sviti"); st.querySelectorAll(".spot.osvetleny").forEach((x) => x.classList.remove("osvetleny")); } });
 }
 VIEWS.mesto = (view) => {
   const MP = store.get("mestoPohled") || "mapa";   // r27-12: telefon — Mapa nebo Místa (každé na jednu obrazovku)
