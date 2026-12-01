@@ -94,7 +94,8 @@ const Postava = (() => {
     const kozich = ZBROJ[eq.zbroj] === "medvedi";
     if (ZBROJ[eq.zbroj]) out.push({ src: P("zbroj-" + sx + "-" + ZBROJ[eq.zbroj]), cls: "zbroj", pod: odKey ? sx + "-" + odKey : "" });
     if (nese("Lovecký nůž")) out.push({ src: P("naradi-pas-nuz"), cls: "naradi" });   // r27-6: nůž za lucernou a opaskem, šikmo
-    if (nese("Sekera")) out.push({ src: P("naradi-pas-sekera"), cls: "naradi" });     // topůrko za opaskem a brašnou
+    const sBrasnou = !!(me.gear?.batoh && BATOH_HOTOVY);
+    if (nese("Sekera") && !sBrasnou) out.push({ src: P("naradi-pas-sekera"), cls: "naradi" });     // topůrko za opaskem
     if (eq["světlo"] === "Lucerna") out.push({ src: P("svetlo-lucerna-pas"), cls: "svetlo" });   // r27-6: úchyt lucerny je pod opaskem — visí na něm
     if (me.gear?.opasek) out.push({ src: P("opasek-kozeny"), cls: "opasek" });
     // r27-6: sekera — hlavice přes opasek a malou brašnu, topůrko za nimi (velký batoh, plášť a štít ji zakryjí)
@@ -115,7 +116,7 @@ const Postava = (() => {
     // 1.0-3-65 (Pavel: „meč přes popruh batohu“): zbraň z rozparku pláště jde pod řemen brašny (řemen je přes hruď navrchu)
     const brasnaSrc = me.gear?.batoh && BATOH_HOTOVY ? P((me.gear.batoh === "Velký batoh" ? "batoh-velky" : "batoh") + (fem ? "-zena" : "")) : "";
     const vRuce = (zbr, pst) => { if (dlouhyPlast) { zaPlastem.push(Object.assign(zbr, { ukryj: pst.src, plast: P("plast-muz-" + PLAST[eq["plášť"]]), remen: brasnaSrc })); return [zbr]; }
-      if (st) zaPlastem.push(zbr, pst);                            // se štítem: zbraň i pěst přes štít
+      if (st || PLAST[eq["plášť"]]) zaPlastem.push(zbr, pst);     // se štítem: zbraň i pěst přes štít; 1.0-3-68 (Pavel: „tesák se schovává za pláštěm“): v krátkém plášti ruka se zbraní před ním
       return [zbr, pst]; };
     if (pravaZb) out.push({ src: P("ruka-dlan-prava-" + sx), cls: "dlan" }, ...vRuce({ src: P("zbran-ruka-" + zbSlug + "-" + sx + (sStitem ? "-stit" : "")), cls: "zbran" },
       pest("prava", UHEL(zbSlug, sStitem))));
@@ -137,8 +138,11 @@ const Postava = (() => {
     const helma = () => { if (helm) out.push({ src: P(helmaSrc), cls: "helma",
       maskIn: kape ? P(helm === "kapalin" ? "plast-vlneny-s-kapi-vlasy" : "plast-vlneny-s-kapi-helma") : PLAST[eq["plášť"]] && !PLAST_BEZ_HELMY.has(PLAST[eq["plášť"]]) ? P("plast-muz-" + PLAST[eq["plášť"]] + "-helma") : "" }); if (helm && VNITR_STIN.has(helm)) out.push({ src: P(helmaSrc + "-vnitr"), cls: "stin" }); };   // r27-3: bez kápě se helma (závěs) schová pod plášť   // r27-3: helma v kápi — co trčí z kápě ven, se nekreslí
     // r27-3: pravidlo vnoření — co je pod pláštěm, je pod ním: brašna (řemen), helma i vlasy v kápi
-    const brasna = () => { const velky = me.gear.batoh === "Velký batoh"; if (velky) sekeraHlava();
-      out.push({ src: P((velky ? "batoh-velky" : "batoh") + (fem ? "-zena" : "")), cls: "batoh" }); if (!velky) sekeraHlava();
+    // 1.0-3-68 (Pavel: „sekera musí vypadat, že je za brašnou zastrčená“): topůrko za brašnou, celá čepel přes ni
+    const brasna = () => { const velky = me.gear.batoh === "Velký batoh";
+      if (nese("Sekera")) out.push({ src: P("naradi-pas-sekera"), cls: "naradi" });
+      out.push({ src: P((velky ? "batoh-velky" : "batoh") + (fem ? "-zena" : "")), cls: "batoh" });
+      if (nese("Sekera")) out.push({ src: P("naradi-pas-sekera-cepel"), cls: "naradi" });
       if (kozich) out.push({ src: P("zbroj-" + sx + "-medvedi-kozich"), cls: "zbroj kozich" }); };
     if (me.gear?.batoh && BATOH_HOTOVY && PLAST[eq["plášť"]]) brasna();
     if (kape) vlasy();

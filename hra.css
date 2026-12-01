@@ -5057,8 +5057,8 @@ html.mobil .zpet-hore{position:sticky;top:6px;left:auto;transform:none;margin:0 
 .toast.err,html.mobil .toast.err{border-color:#7a1f14!important;box-shadow:0 8px 22px #000b,inset 0 0 0 2px #7a1f1455,inset 0 0 18px #a8834a55!important}
 .toast .ts-chyt{height:6px;margin:-2px -6px 0;border-radius:3px;cursor:grab;background:repeating-linear-gradient(90deg,#8a6a3c66 0 6px,transparent 6px 10px)}
 .toast.tahnu{cursor:grabbing;transition:none!important}.toast.tahnu .ts-chyt{cursor:grabbing}
-.toast .ts-text{line-height:1.35}.toast .ts-text b,.toast .ts-text strong{color:#7a1f14}
-.toast .ts-ok{align-self:flex-end;font:600 .85rem "EB Garamond",Georgia,serif;color:#f3e3bd;background:#7a1f14;border:1px solid #4a120c;border-radius:2px;padding:3px 12px;cursor:pointer}
+.toast .ts-text{line-height:1.35;text-align:center}.toast .ts-text b,.toast .ts-text strong{color:#7a1f14}
+.toast .ts-ok{align-self:center;font:600 .85rem "EB Garamond",Georgia,serif;color:#f3e3bd;background:#7a1f14;border:1px solid #4a120c;border-radius:2px;padding:3px 12px;cursor:pointer}
 .toast .ts-ok:hover{background:#8e2a1c}
 .toast.posunuty,.toast.posunuty.show{transform:none!important}
 html.mobil .toast .ts-chyt{display:none}
@@ -5178,3 +5178,128 @@ html.mobil .toast{width:calc(100vw - 48px)}
 .stage.s-svetlem.sviti .mm-odhal{opacity:1}
 .stage.s-svetlem .mm-zare{z-index:5}
 .stage.s-svetlem.sv-louc.sviti .mm-odhal{animation:mmPlamen 1.7s ease-in-out infinite}
+/* 1.0-3-67: úvod lovu jako karta se čtyřmi kroky */
+.lov-uvod h3{margin:0 0 10px;font:700 1.35rem var(--serif);color:#5a1510;border-bottom:1px solid #8a6a3c66;padding-bottom:6px}
+.lov-uvod h3 small{font-weight:400;color:#6a5030;font-size:1rem}
+.lov-kroky{list-style:none;margin:0 0 10px;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.lov-kroky li{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border:1px solid #8a6a3c55;border-radius:4px;background:#fffaf033}
+.lov-kroky li i{font-style:normal;font-size:1.5rem;line-height:1}
+.lov-kroky li span{display:flex;flex-direction:column}
+.lov-kroky li b{color:#5a1510;font-size:1rem}
+.lov-kroky li small{color:#4a3018;font-size:.85rem;line-height:1.3}
+.lov-pozn{margin:0 0 10px;font-size:.82rem;color:#6a5030;text-align:center}
+@media (max-width:520px){.lov-kroky{grid-template-columns:1fr}}
+/* 1.0-3-68: přivýdělek u hostinského */
+.pv-vysl{border:1px solid rgba(201,163,90,.35);border-radius:10px;padding:10px 14px;margin-bottom:10px;background:rgba(201,163,90,.06)}
+.pv-vysl h3{margin:0 0 4px}
+.pv-odmena{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.pv-vec{display:inline-flex;align-items:center;gap:6px}
+.pv-vec .icon{width:40px;height:40px}
+
+/* 1.0-3-68 (Pavel): popisky věcí jako lístek na pergamenu (stejně jako oznámení) */
+#uc-tip{background:linear-gradient(160deg,#f3e3bd 0%,#e6cf9c 60%,#d9bd84 100%)!important;color:#2e1d10!important;border:1px solid #8a6a3c!important;
+  border-radius:3px!important;box-shadow:0 8px 22px #000b,inset 0 0 18px #a8834a55!important;font-family:"EB Garamond",Georgia,serif!important;
+  padding:8px 12px 10px!important;text-align:center;max-width:300px}
+#uc-tip::before{content:"";display:block;height:5px;margin:-4px -6px 6px;border-radius:3px;background:repeating-linear-gradient(90deg,#8a6a3c66 0 6px,transparent 6px 10px)}
+#uc-tip b,#uc-tip.postih b{color:#7a1f14!important;font-size:16px}
+#uc-tip p{color:#2e1d10!important}
+#uc-tip small{color:#5a4024!important;font-style:italic}
+#uc-tip.postih{border-color:#7a1f14!important;box-shadow:0 8px 22px #000b,inset 0 0 0 2px #7a1f1455,inset 0 0 18px #a8834a55!important}
+/* 1.0-3-68 (Pavel): úprava hrobů — 5 stupňů (věnec a svíce → upravený → ornament → mramor → anděl) */
+.hrob-misto{display:flex;flex-direction:column;gap:8px}
+.hrob-misto .hrob{flex:1}
+.hrob-ucta{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center}
+.hrob-ucta .btn{white-space:normal;line-height:1.25}
+.hu-stav{font-family:Cinzel,serif;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#d8bd7e}
+.hu-kdo{font-style:italic;color:#b8a27a;font-size:12px}
+.hrob{overflow:visible}
+.hrob.oz1,.hrob.oz2,.hrob.oz3,.hrob.oz4,.hrob.oz5{padding-bottom:40px}
+.hrob .hz-venec{position:absolute;left:50%;bottom:8px;z-index:2;width:96px;height:30px;transform:translateX(-50%);border-radius:50%;pointer-events:none;
+  background:radial-gradient(circle at 20% 50%,#b0302a 0 4px,transparent 5px),radial-gradient(circle at 50% 30%,#e0b23c 0 4px,transparent 5px),radial-gradient(circle at 80% 50%,#b0302a 0 4px,transparent 5px),
+    radial-gradient(ellipse at center,transparent 34%,#3f6b2c 36%,#2c4f1f 62%,transparent 66%);filter:drop-shadow(0 2px 2px #0009)}
+.hrob .hz-svice{position:absolute;right:14px;bottom:8px;z-index:2;width:9px;height:22px;border-radius:2px;background:linear-gradient(90deg,#d9cfb4,#f4ecd6,#cfc3a3);pointer-events:none}
+.hrob .hz-svice::after{content:"";position:absolute;left:50%;top:-11px;width:8px;height:12px;transform:translateX(-50%);border-radius:50% 50% 45% 45%;
+  background:radial-gradient(ellipse at 50% 70%,#fff6c8,#ffb43a 55%,transparent 70%);box-shadow:0 0 14px 6px #ffb43a55;animation:hzPlamen 1.6s ease-in-out infinite alternate}
+@keyframes hzPlamen{from{transform:translateX(-50%) scale(1,1)}to{transform:translateX(-50%) scale(.85,1.12)}}
+/* 2 — upravený: očištěný světlejší kámen, obruba a květiny */
+.hrob.oz2,.hrob.oz3{background:linear-gradient(#a29b8c,#878072 60%,#6c665b);box-shadow:inset 0 0 0 4px #b3ac9d,inset 0 0 0 7px #6c665b,inset 0 0 24px #0005,0 10px 20px #000a}
+.hrob.oz2::after,.hrob.oz3::after,.hrob.oz4::after,.hrob.oz5::after{content:"";position:absolute;left:8px;right:8px;bottom:-6px;height:12px;border-radius:3px;pointer-events:none;
+  background:radial-gradient(circle at 10% 40%,#c94d6a 0 3px,transparent 4px),radial-gradient(circle at 26% 60%,#f1e6a0 0 3px,transparent 4px),radial-gradient(circle at 74% 40%,#8f5fc0 0 3px,transparent 4px),
+    radial-gradient(circle at 90% 60%,#c94d6a 0 3px,transparent 4px),linear-gradient(#5c564c,#3e3a33);box-shadow:0 3px 6px #0008}
+/* 3 — vytesaný ornament */
+.hrob.oz3 h3::after,.hrob.oz4 h3::after,.hrob.oz5 h3::after{content:"";display:block;width:70%;height:10px;margin:4px auto 0;
+  background:radial-gradient(circle at 50% 50%,currentColor 0 3px,transparent 4px),linear-gradient(currentColor,currentColor) left center/44% 2px no-repeat,linear-gradient(currentColor,currentColor) right center/44% 2px no-repeat;opacity:.7}
+.hrob.oz3 .kriz{width:22px;height:30px}
+/* 4 — bílý mramor se zlaceným písmem */
+.hrob.oz4,.hrob.oz5{background:linear-gradient(115deg,transparent 30%,#b9b4aa33 31%,transparent 32%),linear-gradient(60deg,transparent 58%,#a7a19655 59%,transparent 60%),linear-gradient(#f2efe7,#dcd7cc 60%,#c2bcb0);
+  box-shadow:inset 0 0 0 4px #e9e4d8,inset 0 0 0 7px #b8a160,inset 0 0 24px #0003,0 12px 24px #000b}
+.hrob.oz4 h3,.hrob.oz5 h3{color:#8a6a1e;text-shadow:0 1px 0 #fff8,0 0 1px #5a420e}
+.hrob.oz4 .h-puvod,.hrob.oz4 .h-data,.hrob.oz4 .h-cisla,.hrob.oz5 .h-puvod,.hrob.oz5 .h-data,.hrob.oz5 .h-cisla{color:#5b4a26}
+.hrob.oz4 .kriz,.hrob.oz5 .kriz{background:linear-gradient(#b8922f,#b8922f) center/4px 100% no-repeat,linear-gradient(#b8922f,#b8922f) center 30%/16px 4px no-repeat}
+/* 5 — kamenný anděl a věčné světlo */
+.hrob.oz5{margin-top:46px;box-shadow:inset 0 0 0 4px #f4f0e6,inset 0 0 0 7px #c9a64e,inset 0 0 24px #0003,0 0 26px #ffd98a55,0 12px 24px #000b}
+.hrob .hz-andel{position:absolute;left:50%;top:-58px;width:96px;height:70px;transform:translateX(-50%);pointer-events:none;filter:drop-shadow(0 3px 4px #0008);
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 70'%3E%3Cdefs%3E%3ClinearGradient id='m' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23f7f4ec'/%3E%3Cstop offset='1' stop-color='%23c9c2b3'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cellipse cx='48' cy='9' rx='9' ry='3' fill='none' stroke='%23e8c35a' stroke-width='2'/%3E%3Cpath d='M44 30 C20 18 6 30 2 48 C14 40 26 42 40 46 Z' fill='url(%23m)'/%3E%3Cpath d='M52 30 C76 18 90 30 94 48 C82 40 70 42 56 46 Z' fill='url(%23m)'/%3E%3Ccircle cx='48' cy='20' r='7' fill='url(%23m)'/%3E%3Cpath d='M40 30 Q48 25 56 30 L60 70 L36 70 Z' fill='url(%23m)'/%3E%3C/svg%3E") center/contain no-repeat}
+.hrob.oz5 .hz-svice{right:auto;left:14px}
+.hrob.oz5 .hz-svice + .hz-andel{animation:hzSvatozar 4s ease-in-out infinite alternate}
+@keyframes hzSvatozar{from{filter:drop-shadow(0 3px 4px #0008) drop-shadow(0 0 4px #ffe6a033)}to{filter:drop-shadow(0 3px 4px #0008) drop-shadow(0 0 10px #ffe6a099)}}
+.hrob-zoom .hrob.oz5{margin-top:80px}
+/* 1.0-3-68 (Pavel): vyhledávač obchodníků na tržišti */
+.trh-hledac{margin:0 0 12px;padding:10px 12px}
+.th-pole{display:flex;align-items:center;gap:8px}
+.th-pole input{flex:1;min-width:0}
+.th-zam{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.th-ik{display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border:1px solid #c9a55a55;border-radius:16px;background:#21160c;color:#e9d6a8;font:inherit;font-size:13px;cursor:pointer}
+.th-ik i{font-style:normal}
+.th-ik.on{background:#c9a55a;color:#21160c;border-color:#c9a55a}
+.th-vysl:empty{display:none}
+.th-vysl{margin-top:8px;max-height:260px;overflow:auto}
+.th-seznam{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.th-seznam li{display:flex;gap:8px;align-items:center;padding:4px 6px;border-bottom:1px solid #c9a55a22}
+.th-seznam li .icon{width:38px;height:38px;flex:none}
+.th-seznam li div{display:flex;flex-direction:column;font-size:13px;line-height:1.35}
+.th-seznam a{color:#f3d58a}.th-seznam a.vyprod{color:#a99572;text-decoration:line-through}
+.th-vykup{color:#b8a27a}
+.misto-volby .opt.th-skryt{display:none!important}
+.th-pole{font-family:Cinzel,serif;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#d8bd7e}
+.th-pole input{background:#120c07;border:1px solid #c9a55a66;color:#f1e3c2;padding:7px 10px;border-radius:6px;font:inherit}
+.th-pole input:focus{outline:none;border-color:#e6c36a;box-shadow:0 0 0 2px #e6c36a33}
+/* 1.0-3-68 (Pavel): odměny za hlavu — tmavá pole, vývěska na pergamenu, stažení odměny */
+.odm-form input{background:#120c07;border:1px solid #c9a55a66;color:#f1e3c2;border-radius:6px}
+.odm-form input::placeholder{color:#8f7a58}
+.odm-form input:focus{outline:none;border-color:#e6c36a;box-shadow:0 0 0 2px #e6c36a33}
+.odm-vyveska{background:linear-gradient(160deg,#f3e3bd 0%,#e6cf9c 60%,#d9bd84 100%)!important;color:#2e1d10!important;border:1px solid #8a6a3c!important;
+  box-shadow:0 8px 22px #000b,inset 0 0 18px #a8834a55!important;font-family:"EB Garamond",Georgia,serif}
+.odm-vyveska h3,.odm-vyveska h4{color:#7a1f14!important}
+.odm-vyveska .odm-list li{border-bottom:1px dashed #8a6a3c66;padding-bottom:6px}
+.odm-vyveska .odm-list b{color:#2e1d10}
+.odm-vyveska .odm-list small,.odm-vyveska .muted{color:#5a4024!important}
+.odm-vyveska .odm-stahnout{margin-left:auto;background:#7a1f14;color:#f3e3bd;border-color:#4a120c}
+/* 1.0-3-68 (Pavel): malované náhrobky z ComfyUI — 3 tvary pro dobrodruhy, 1 pro zvířata, každý v 6 podobách (0 = zanedbaný … 5 = anděl).
+   Nápis se píše do naměřené plochy kamene (--px/--py/--pw/--ph), písmo roste s velikostí kamene (cqw). */
+.hrob.malovany{background:var(--hb) center/cover no-repeat #1a140e!important;aspect-ratio:460/876;padding:0!important;margin-top:0!important;border-radius:6px;
+  box-shadow:0 10px 22px #000b!important;container-type:inline-size;overflow:hidden}
+.hrob.malovany::after,.hrob.malovany h3::after{display:none!important}
+.hrob.malovany .kriz,.hrob.malovany .tlapka{display:none}
+.hrob.malovany .h-plocha{position:absolute;left:var(--px);top:var(--py);width:var(--pw);height:var(--ph);display:flex;flex-direction:column;align-items:center;justify-content:center;
+  text-align:center;overflow:hidden;gap:.6cqw}
+.hrob.malovany h3{font-size:calc(var(--fs,1) * 7.6cqw)!important;line-height:1.02;color:#2a231a!important;text-shadow:0 1px 0 #f3ead899,0 -1px 0 #0004!important;overflow-wrap:anywhere}
+.hrob.malovany .h-puvod{font-size:calc(var(--fs,1) * 3.1cqw);letter-spacing:.04em;margin:.4cqw 0 1.2cqw;color:#3a3024}
+.hrob.malovany .h-napis{font-size:calc(var(--fs,1) * 4.2cqw);margin:0 0 1.4cqw;color:#2a231a;line-height:1.2;}
+.hrob.malovany .h-data,.hrob.malovany .h-cisla{font-size:calc(var(--fs,1) * 3cqw);margin:.4cqw 0 0;color:#3a3024;line-height:1.35}
+.hrob.malovany .h-puvod,.hrob.malovany .h-napis,.hrob.malovany .h-data,.hrob.malovany .h-cisla{text-shadow:0 1px 0 #f3ead877}
+.hrob.malovany.oz4 h3,.hrob.malovany.oz5 h3{color:#7a5a14!important;text-shadow:0 1px 0 #fff9,0 0 1px #4a3508!important}
+.hrob.malovany.oz4 .h-puvod,.hrob.malovany.oz5 .h-puvod,.hrob.malovany.oz4 .h-data,.hrob.malovany.oz5 .h-data,.hrob.malovany.oz4 .h-cisla,.hrob.malovany.oz5 .h-cisla{color:#5b4a26}
+.hroby .hrob.malovany:hover{transform:translateY(-3px);box-shadow:0 0 0 2px #c9a55a88,0 14px 26px #000c!important}
+.hrob.zv.malovany{transform:none}
+.hroby{grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}
+/* přiblížení: velký kámen (na šířku obrazovky, dá se posouvat), větší písmo — nápis musí jít přečíst */
+.hrob-zoom:has(.malovany){overflow-y:auto;place-items:start center;padding:56px 10px 20px}
+.hrob-zoom .hrob.malovany{width:min(680px,96vw);max-height:none;padding:0!important;margin:auto}
+.hrob-zoom .hrob.malovany h3{font-size:calc(var(--fs,1) * 9cqw)!important}
+.hrob-zoom .hrob.malovany .h-puvod{font-size:calc(var(--fs,1) * 3.8cqw)}
+.hrob-zoom .hrob.malovany .h-napis{font-size:calc(var(--fs,1) * 5cqw)}
+.hrob-zoom .hrob.malovany .h-data,.hrob-zoom .hrob.malovany .h-cisla{font-size:calc(var(--fs,1) * 3.7cqw)}
+.hrob-zoom:has(.malovany){overflow:auto}
+.hrob-zoom .hrob.malovany{cursor:zoom-in}
+.hrob-zoom .hrob.malovany.vic{width:calc(2 * min(680px, 96vw));max-width:none;cursor:zoom-out}
