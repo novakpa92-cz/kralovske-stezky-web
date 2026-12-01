@@ -6795,9 +6795,9 @@ VIEWS.privydelek = async (view) => {
         <p class="pv-odmena"><b>${v.mzda ? esc(v.mzda + " gr.") : esc(L(["Hostinský nemá v pokladně — zaplatí jen jídlem.", "No coins today — paid in food."]))}</b>
         ${Object.entries(v.jidlo).map(([n, q]) => `<span class="pv-vec">${icon(n)} ${esc(n)}${q > 1 ? " ×" + q : ""}</span>`).join("")}</p>
         ${v.na_miste ? `<p class="muted small">${esc(L(["Kapsy máš plné, tak ses najedl a napil rovnou u stolu.", "Your pockets were full, so you ate on the spot."]))}</p>` : ""}</div>` : ""}
-      <p class="muted small">${esc(L([`Hostinský má pro tebe ještě ${d.zbyva} z ${d.den} prací na dnešek. Čím líp práci zvládneš, tím víc grošů a jídla dostaneš (až 8 gr.). Zkušenosti za to nejsou.`, `${d.zbyva} of ${d.den} jobs left today. Better work, better pay (up to 8 gr.). No experience.`]))}</p>
+      <p class="muted small">${esc(L([`Hostinský má pro tebe ještě ${d.zbyva} z ${d.den} prací na dnešek (obnoví se o půlnoci). Čím líp práci zvládneš, tím víc grošů a jídla dostaneš (až 8 gr.). Zkušenosti za to nejsou.`, `${d.zbyva} of ${d.den} jobs left today. Better work, better pay (up to 8 gr.). No experience.`]))}</p>
       <div class="row">${d.zbyva > 0 ? `<button class="btn primary" id="pv-prace">${esc(L(["Pustit se do práce: ", "Start: "]) + d.prace_n)}</button>`
-        : `<span class="muted">${esc(L(["Na dnešek je hotovo. Přijď zítra.", "That's all for today."]))}</span>`}</div>`;
+        : `<span class="muted">${esc(L(["Na dnešek je hotovo. Hostinský bude mít další práci zase zítra (od půlnoci).", "That's all for today."]))}</span>`}</div>`;
     loadIcons(v ? Object.keys(v.jidlo) : []);
     const b = box.querySelector("#pv-prace");
     if (b) b.onclick = async () => { b.disabled = true;
