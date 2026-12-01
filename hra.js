@@ -1682,7 +1682,7 @@ VIEWS.bag = (view) => {
     if (sl === "opasek") return `<div class="pn-slot">${N.belt_name ? `<span class="pn-dl jen">${icon(N.belt_name)}</span>` : `<span class="pn-dl prazdne"></span>`}<span class="pn-jm">${esc(L(jm))}</span></div>`;
     const e = eq[sl];
     const jm2 = sl === "štít" && e && (LEVA_RUKA.includes(e.id) || e.id === "Louč") ? ["Levá ruka", "Off hand"] : jm;   // 1.0-1-6: druhá dýka; louč v ruce
-    return `<div class="pn-slot">${e ? dl(e.id, "eq", e.slot, { wear: e.wear, enh: e.enh }) : `<span class="pn-dl prazdne"></span>`}<span class="pn-jm">${esc(L(jm2))}</span></div>`;
+    return `<div class="pn-slot" data-slot="${esc(sl)}">${e ? dl(e.id, "eq", e.slot, { wear: e.wear, enh: e.enh }) : `<span class="pn-dl prazdne"></span>`}<span class="pn-jm">${esc(L(jm2))}</span></div>`;
   };
   const opasek = N.belt_max ? Array.from({ length: Math.max(N.belt_max, N.belt.length) }, (_, i) => { const x = N.belt[i];
     return x ? dl(x[0], "belt", i, { q: x[1], wear: (row[x[0]] || {}).wear }) : dl(null, "", 0, { lbl: L(["Pouzdro ", "Holster "]) + (i + 1) }); }).join("")
@@ -1735,16 +1735,16 @@ VIEWS.bag = (view) => {
     <div class="panenka${mob ? " pn-mob" : ""}${V && mob ? " s-detailem" : ""}">
       <section class="panel pn-vyb">
         <div class="pn-hl"><h3>${esc(L(["Vybaveno", "Equipped"]))}</h3><span class="pn-souhrn">${esc(L(["OČ ", "AC "]))}<b>${esc(m.armor_class)}</b> · ${esc(L(["Útok ", "Attack "]))}<b>${esc(m.damage || "")}</b></span></div>
-        <div class="pn-panenka"><div class="pn-sl">${PAN_L.map(eqDl).join("")}</div>${figura}<div class="pn-sl">${PAN_P.map(eqDl).join("")}</div></div>
-        <div class="pn-opasek"><span class="pn-lbl">${esc(L(["Opasek", "Belt"]))}${N.belt_max ? ` <small>${N.belt.length}/${N.belt_max}</small>` : ""}</span>${opasek}</div>
+        <div class="pn-panenka" data-drop="eq"><div class="pn-sl">${PAN_L.map(eqDl).join("")}</div>${figura}<div class="pn-sl">${PAN_P.map(eqDl).join("")}</div></div>
+        <div class="pn-opasek" data-drop="belt"><span class="pn-lbl">${esc(L(["Opasek", "Belt"]))}${N.belt_max ? ` <small>${N.belt.length}/${N.belt_max}</small>` : ""}</span>${opasek}</div>
         <div class="pn-mesec" tabindex="0" data-tip-n="${esc(L(["Měšec", "Purse"]) + " · " + (m.coins || 0) + " gr.")}" data-tip-t="${esc(L(["Groše, které neseš u sebe. Uložit je můžeš do truhly (hostinec, dům, podnik) nebo na účet ve směnárně.", "Coins you carry."]))}"><span class="pn-lbl">${esc(L(["Měšec", "Purse"]))}</span>
           <span class="pn-dl jen">${groseIk(m.coins || 0)}</span><b class="pn-mesec-c">${esc((m.coins || 0) + " gr.")}</b></div>
       </section>
       <section class="panel pn-nes">
-        ${mob ? `<div class="m-zalozky pn-zal"><button class="${zal === "kapsy" ? "on" : ""}" data-bz="kapsy">${esc(L(["Kapsy", "Pockets"]))}<small>${mist(N.pockets)}/${N.pockets_max}</small></button><button class="${zal === "batoh" ? "on" : ""}" data-bz="batoh">${esc(N.bag_name || L(["Batoh", "Backpack"]))}<small>${mist(N.backpack)}/${N.backpack_max}</small></button></div>` : ""}
-        <div class="pn-kont${mob && zal !== "kapsy" ? " skryt" : ""}"><div class="pn-hl"><h3>${esc(L(["Kapsy", "Pockets"]))}</h3><span class="pill">${mist(N.pockets)} / ${N.pockets_max}</span></div>
+        ${mob ? `<div class="m-zalozky pn-zal"><button class="${zal === "kapsy" ? "on" : ""}" data-bz="kapsy" data-drop="pockets">${esc(L(["Kapsy", "Pockets"]))}<small>${mist(N.pockets)}/${N.pockets_max}</small></button><button class="${zal === "batoh" ? "on" : ""}" data-bz="batoh" data-drop="backpack">${esc(N.bag_name || L(["Batoh", "Backpack"]))}<small>${mist(N.backpack)}/${N.backpack_max}</small></button></div>` : ""}
+        <div class="pn-kont${mob && zal !== "kapsy" ? " skryt" : ""}" data-drop="pockets"><div class="pn-hl"><h3>${esc(L(["Kapsy", "Pockets"]))}</h3><span class="pill">${mist(N.pockets)} / ${N.pockets_max}</span></div>
           <div class="pn-mriz">${mriz("pockets", N.pockets, N.pockets_max)}</div></div>
-        <div class="pn-kont pn-batoh${mob && zal !== "batoh" ? " skryt" : ""}"><div class="pn-hl"><h3>${esc(N.bag_name || L(["Batoh", "Backpack"]))}</h3>${N.backpack_max ? `<span class="pill">${mist(N.backpack)} / ${N.backpack_max}</span>` : ""}</div>
+        <div class="pn-kont pn-batoh${mob && zal !== "batoh" ? " skryt" : ""}" data-drop="backpack"><div class="pn-hl"><h3>${esc(N.bag_name || L(["Batoh", "Backpack"]))}</h3>${N.backpack_max ? `<span class="pill">${mist(N.backpack)} / ${N.backpack_max}</span>` : ""}</div>
           ${N.backpack_max || N.backpack.length ? `${batohF}<div class="pn-mriz">${mriz("backpack", N.backpack, Math.max(N.backpack_max, mist(N.backpack)))}</div>` : `<div class="empty">${esc(L(["Nemáš batoh — kup ho u krejčího nebo vetešníka.", "No backpack yet."]))}</div>`}</div>
         <div class="pn-kont pn-svetlo${mob && zal !== "batoh" ? " skryt" : ""}">${svetloRadek(m)}</div>
         ${mob ? "" : `<p class="pn-rada">${esc(L(["Klepni na věc · dvojklikem ji nasadíš nebo použiješ", "Click to select · double-click to equip or use"]))}</p>`}
@@ -1786,9 +1786,101 @@ VIEWS.bag = (view) => {
   view.querySelectorAll("[data-use]").forEach((b) => b.onclick = () => act("use", { item: b.dataset.use }));
   view.querySelectorAll("[data-opasek]").forEach((b) => b.onclick = () => act("opasek", { item: b.dataset.opasek, sundat: !!b.dataset.sundat },
     () => b.dataset.sundat ? L(["Sundáno do batohu.", "Moved to the backpack."]) : L(["Zpátky na opasku.", "Back on the belt."])));
+  // 1.0-3-72 (Pavel): přetahování — z kapes a batohu na postavu, z postavy zpět, mezi kapsami, batohem a opaskem
+  const KAM = { pockets: "kapsy", backpack: "batoh" };
+  const krok = (op, data) => call(op, data).catch(() => { throw 0; });
+  pretahovani(view, ".pn-dl[data-pk]", (pod, el) => {
+    const z = pod.closest("[data-drop]"); if (!z) return null;
+    if (z.dataset.drop === el.dataset.pk) return null;
+    return { el: z, kam: z.dataset.drop, slot: (pod.closest("[data-slot]") || {}).dataset?.slot || "" };
+  }, async (el, c) => {
+    const k = el.dataset.pk, id = el.dataset.pid, it = row[id] || {};
+    try {
+      if (c.kam === "eq") {
+        if (k === "eq") return;
+        if (!it.equip) { toast(L(["Tohle se na sebe nenasazuje.", "This can't be equipped."]), true); return; }
+        const hl = (eq["zbraň"] || {}).id;
+        const leva = c.slot === "štít" && LEVA_RUKA.includes(id) && PRAVA_S_LEVOU.includes(hl);
+        await krok("equip", { item: id, color: "", ...(leva ? { leva: true } : {}) });
+      } else if (c.kam === "belt") {
+        if (it.slot !== "nářadí") { toast(L(["Na opasek patří jen nářadí (krumpáč, sekera, srp, nůž).", "Only tools go on the belt."]), true); return; }
+        if (k === "eq") return;
+        await krok("opasek", { item: id, sundat: false });
+      } else {
+        if (k === "eq") await krok("unequip", { slot: el.dataset.pi });
+        else if (k === "belt") await krok("opasek", { item: id, sundat: true });
+        await krok("presunout", { item: id, kam: KAM[c.kam] });
+      }
+      S.bagSel = null;
+    } catch { /* chyba už je v lístku */ }
+    render();
+  });
   loadIcons([...m.inventory.map((i) => i.id), ...m.equipped.map((e) => e.id), ...(N.belt_name ? [N.belt_name] : [])]);
   mountLive(view, { still: true });
 };
+
+// 1.0-3-72 (Pavel): přetahování věcí — myší hned, prstem po krátkém podržení (ať se nepletou s posouváním seznamu)
+let TAH_AKTIVNI = false;
+document.addEventListener("touchmove", (e) => { if (TAH_AKTIVNI) e.preventDefault(); }, { passive: false });
+function pretahovani(root, zdrojSel, najdiCil, pust) {
+  root.querySelectorAll(zdrojSel).forEach((el) => {
+    if (el._tah) return; el._tah = true;
+    el.addEventListener("click", (e) => { if (el._bezKliku) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+    el.addEventListener("dragstart", (e) => e.preventDefault());   // vlastní tažení obrázku by naše zrušilo (pointercancel)
+    el.querySelectorAll("img").forEach((i) => { i.draggable = false; });
+    el.addEventListener("pointerdown", (e) => {
+      if (e.button || e.target.closest("input, select, textarea, .gr-kolik")) return;
+      const dotyk = e.pointerType !== "mouse", x0 = e.clientX, y0 = e.clientY;
+      let duch = null, cil = null, data = null, drz = 0;
+      const start = () => {
+        const r = el.getBoundingClientRect(), obr = el.querySelector("img");
+        duch = document.createElement("div"); duch.className = "tah-duch";
+        duch.innerHTML = obr ? `<img src="${obr.src}" alt="">` : esc(el.textContent.trim().slice(0, 24));
+        duch.style.left = (x0 - 32) + "px"; duch.style.top = (y0 - 32) + "px";
+        document.body.appendChild(duch); el.classList.add("tahnu"); document.body.classList.add("tah-bezi"); TAH_AKTIVNI = true;
+        if (dotyk && navigator.vibrate) try { navigator.vibrate(12); } catch {}
+        void r;
+      };
+      if (dotyk) drz = setTimeout(start, 280);
+      const pohyb = (ev) => {
+        if (!duch) {
+          if (Math.hypot(ev.clientX - x0, ev.clientY - y0) < (dotyk ? 10 : 6)) return;
+          if (dotyk) { konec(); return; }                // prst se pohnul dřív, než podržel → posouvání seznamu
+          start();
+        }
+        ev.preventDefault();
+        duch.style.left = (ev.clientX - 32) + "px"; duch.style.top = (ev.clientY - 32) + "px";
+        const pod = document.elementFromPoint(ev.clientX, ev.clientY);
+        const c = pod ? najdiCil(pod, el) : null;
+        if ((c && c.el) !== cil) { if (cil) cil.classList.remove("tah-cil"); cil = c && c.el; if (cil) cil.classList.add("tah-cil"); }
+        data = c;
+      };
+      const konec = () => {
+        clearTimeout(drz);
+        removeEventListener("pointermove", pohyb); removeEventListener("pointerup", konec); removeEventListener("pointercancel", konec);
+        if (!duch) return;
+        duch.remove(); el.classList.remove("tahnu"); document.body.classList.remove("tah-bezi"); TAH_AKTIVNI = false;
+        if (cil) cil.classList.remove("tah-cil");
+        el._bezKliku = true; setTimeout(() => { el._bezKliku = false; }, 60);
+        if (data) { Zvuk.sfx("klik"); pust(el, data); }
+      };
+      addEventListener("pointermove", pohyb, { passive: false }); addEventListener("pointerup", konec); addEventListener("pointercancel", konec);
+    });
+  });
+}
+// truhly (hostinec, dům, podnik): věc z jednoho sloupce do druhého = její tlačítko Uložit / Vzít
+function pretahovaniTruhly(view) {
+  const sl = [...view.querySelectorAll(".truhla-sloupce > .panel")];
+  if (sl.length !== 2) return;
+  const zal = [...view.querySelectorAll(".truhla-zal button, .m-zalozky.truhla-zal button")];
+  pretahovani(view, ".truhla-sloupce > .panel .item", (pod, el) => {
+    const odkud = sl.findIndex((p) => p.contains(el));
+    let kam = sl.findIndex((p) => p.contains(pod));
+    if (kam < 0) kam = zal.findIndex((b) => b.contains(pod));
+    if (kam < 0 || kam === odkud) return null;
+    return { el: sl[kam].offsetParent ? sl[kam] : zal[kam], kam };
+  }, (el) => { const b = el.querySelector("button[data-tr], button[data-ul], button[data-pu]"); if (b && !b.disabled) b.click(); });
+}
 
 // r27-4: kroniky z Discordu na radnici — kniha se záložkami (jako deník)
 const KRON = { sekce: "udalosti" };
@@ -1985,6 +2077,7 @@ VIEWS.truhla = async (view) => {
   loadIcons([...T.carried, ...(C ? C.items : [])].map((i) => i.id));
   view.querySelectorAll("[data-tf]").forEach((b) => b.onclick = () => { BF.truhla = b.dataset.tf; Zvuk.sfx("klik"); render(); });
   vejdiObchod(".truhla-sloupce .items");                // 1.0-1: bez posouvání stránky — posouvá se jen seznam
+  pretahovaniTruhly(view);                              // 1.0-3-72
 };
 // 1.0-1: filtr věcí u sebe (truhla v hostinci)
 function truhlaFiltr(seznam) {
@@ -6119,6 +6212,7 @@ VIEWS.uloziste = async (view) => {
     render(); });
   loadIcons([...U.carried, ...U.kusy.flatMap((k) => k.items)].map((i) => i.id));
   vejdiObchod(".ul-sloupce .ul-items");
+  pretahovaniTruhly(view);                              // 1.0-3-72: přetahování mezi „u sebe“ a truhlou
 };
 
 // 1.0-1: stav domu — čistota a opravy ubývají; čistý a opravený dům dá bonus, zanedbaný postihy
@@ -6674,6 +6768,7 @@ VIEWS.podnikuloziste = async (view) => {
     try { toast((await call(b.dataset.pu, { name: b.dataset.v, qty: kolikRadek(b) })).zprava); } catch { b.disabled = false; return; } render(); });
   loadIcons([...P.chest, ...P.carried].map((i) => i.id));
   vejdiObchod(".ul-sloupce .ul-items");
+  pretahovaniTruhly(view);                              // 1.0-3-72: přetahování mezi „u sebe“ a truhlou
   groseTruhla(view, "podnik", "#gr-podnik");
 };
 VIEWS.podnikstav = async (view) => {

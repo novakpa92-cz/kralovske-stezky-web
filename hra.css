@@ -5305,3 +5305,12 @@ html.mobil .toast{width:calc(100vw - 48px)}
 .hrob-zoom .hrob.malovany.vic{width:calc(2 * min(680px, 96vw));max-width:none;cursor:zoom-out}
 .pv-vysl.pv-krit{border-color:#a8321e;background:rgba(168,50,30,.12)}
 .pv-vysl.pv-krit h3{color:#ff9d8a}
+/* 1.0-3-72 (Pavel): přetahování věcí ve výbavě a truhlách */
+.tah-duch{position:fixed;z-index:100000;width:64px;height:64px;pointer-events:none;border-radius:8px;background:#21160ccc;border:2px solid #e6c36a;
+  box-shadow:0 10px 26px #000c;display:grid;place-items:center;transform:rotate(-4deg) scale(1.05);font:600 12px "EB Garamond",Georgia,serif;color:#f3e3bd;text-align:center;padding:4px}
+.tah-duch img{width:52px;height:52px;object-fit:contain}
+.tahnu{opacity:.35}
+body.tah-bezi,body.tah-bezi *{cursor:grabbing!important;user-select:none}
+body.tah-bezi [data-drop],body.tah-bezi .truhla-sloupce>.panel{outline:2px dashed #c9a55a55;outline-offset:3px;transition:outline-color .15s,background .15s}
+.tah-cil{outline:2px solid #e6c36a!important;outline-offset:3px;background:#e6c36a1f!important}
+.pn-dl[data-pk],.truhla-sloupce>.panel .item{touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
