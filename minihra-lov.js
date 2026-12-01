@@ -202,7 +202,7 @@
       st.otres = Math.max(0, st.otres - dt * 0.02);
       svet.scale.set(v.z); svet.position.set(v.x + ot, v.y + ot * 0.5);
       vineta.width = v.w; vineta.height = v.h;
-      vineta.alpha = 0.35 + (a.stage === "aim" ? 0.3 : a.stage === "freeze" ? 0.2 + 0.08 * Math.sin(st.cas / 140) : 0);
+      vineta.alpha = 0.22 + (a.stage === "aim" ? 0.14 : a.stage === "freeze" ? 0.14 + 0.06 * Math.sin(st.cas / 140) : 0);   // 1.0-3-62: světlejší
       vineta.tint = st.cervena > 0 ? 0x5a0000 : 0x000000; st.cervena = Math.max(0, st.cervena - dt / 900);
       // hlava: pastva s občasným ohlédnutím, při větření nahoru
       let cilUhel = 0;
@@ -250,12 +250,12 @@
       zamer.clear();
       if (a.stage === "aim" && !st.konec) {
         const c = stredZvirete();
-        const zakl = Math.max(0.06, (0.2 - 0.011 * (a.lov || 0))) * Math.min(v.w, v.h);
+        const zakl = Math.max(0.04, (0.12 - 0.007 * (a.lov || 0))) * Math.min(v.w, v.h);   // 1.0-3-62: muška krouží méně (dřív 0,2)
         if (st.drzi) st.napnuti = Math.min(1, st.napnuti + dt / 600); else st.napnuti = Math.max(0, st.napnuti - dt / 300);
         const drziMs = st.drzi ? performance.now() - st.drziOd : 0;
         const unava = drziMs > 3000 ? Math.min(1.2, (drziMs - 3000) / 2000) : 0;
-        const amp = zakl * (1 - st.napnuti * 0.72 + unava);
-        const u = st.cas / 1000;
+        const amp = zakl * (1 - st.napnuti * 0.85 + unava);
+        const u = st.cas / 1400;                                   // 1.0-3-62 (Pavel): muška se pohybuje o něco pomaleji
         st.poz.x = c.x + amp * Math.sin(u * 1.7) * Math.cos(u * 0.6) + (unava ? (rnd() - 0.5) * 6 * unava : 0);
         st.poz.y = c.y + amp * 0.7 * Math.sin(u * 2.3 + 1);
         const na = naZvireti(), r = 18 + (1 - st.napnuti) * 10, barva = a.side ? (na ? 0xff4a2a : 0xffb08a) : 0xf3e2b8;
@@ -316,6 +316,7 @@
       if (!st.drzi) return;
       st.drzi = false;
       if (st.napnuti < 0.35) { st.napnuti = 0; return; }              // jen ťukl — nic
+      if (!st.a.side) { o.vedle && o.vedle("brzy"); st.napnuti = 0; return; }   // 1.0-3-62: dřív než se natočí bokem se nestřílí
       if (!naZvireti()) { o.vedle && o.vedle(); st.napnuti = 0; return; }
       vystrel();
     }

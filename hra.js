@@ -219,10 +219,12 @@ function spojeniObnov() {
 // klepnutím se zpráva zavře, najetí myší ji podrží. Víc zpráv za sebou jde do fronty, nepřepisují se.
 let toastTimer, toastKonec = 0, toastZacatek = 0;
 const TOAST_FRONTA = [];
-function toastDoba(msg, err) { return Math.max(err ? 7000 : 5000, Math.min(err ? 18000 : 14000, 2000 + String(msg || "").length * 60)); }   // 1.0-3-60: s potvrzením; bez reakce po chvíli zmizí
+function toastDoba(msg, err) { return Math.max(err ? 7000 : 2500, Math.min(err ? 18000 : 6000, 1200 + String(msg || "").length * (err ? 60 : 40))); }   // 1.0-3-63: běžné zprávy krátce, bez potvrzení
 function toast(msg, err = false) {
   const el = $("#toast");
   // právě ukázaná zpráva (méně než 3 s) se nepřepíše — nová počká; starší už přečtená ustoupí hned
+  if (el.dataset.msg === msg && el.classList.contains("show")) return;   // 1.0-3-62: stejná zpráva znovu nevyskočí
+  if (!err && !el.classList.contains("err")) { TOAST_FRONTA.length = 0; toastUkaz(msg, err); return; }   // 1.0-3-62: běžná zpráva nahradí předchozí, nehromadí se
   if (el.classList.contains("show") && Date.now() - toastZacatek < 1500 && Date.now() < toastKonec && TOAST_FRONTA.length < 2 && !TOAST_FRONTA.some((x) => x[0] === msg)) {
     if (el.dataset.msg !== msg) TOAST_FRONTA.push([msg, err]);
     return;
@@ -233,7 +235,7 @@ function toastUkaz(msg, err) {
   const el = $("#toast");
   // 1.0-3-60 (Pavel): lístek na pergamenu s potvrzením, dá se přetáhnout; bez reakce po chvíli sám zmizí
   el.innerHTML = `<div class="ts-chyt" title="${esc(L(["Přetáhni jinam", "Drag to move"]))}"></div><div class="ts-text">${md(msg)}</div>`
-    + `<button type="button" class="ts-ok">${esc(err ? L(["Beru na vědomí", "Noted"]) : L(["Rozumím", "Got it"]))}</button>`;
+    + (err ? `<button type="button" class="ts-ok">${esc(L(["Beru na vědomí", "Noted"]))}</button>` : "");   // 1.0-3-63 (Pavel): potvrzení jen u chyb
   el.dataset.msg = msg; el.className = "toast show" + (err ? " err" : "");
   toastPoloha(el);
   const doba = toastDoba(msg, err);
@@ -258,7 +260,7 @@ function toastPoloha(el) {
 }
 document.addEventListener("DOMContentLoaded", () => {
   const el = $("#toast"); if (!el) return;
-  el.addEventListener("click", (e) => { if (e.target.closest(".ts-ok")) { Zvuk.sfx("stranka"); toastSchovej(); } });
+  el.addEventListener("click", (e) => { if (e.target.closest(".ts-ok") || !el.classList.contains("err")) { if (e.target.closest(".ts-ok")) Zvuk.sfx("stranka"); toastSchovej(); } });   // běžnou zprávu zavře klepnutí kamkoli
   let tah = null;
   el.addEventListener("pointerdown", (e) => {
     if (e.target.closest(".ts-ok") || jeMobil()) return;
@@ -8936,7 +8938,7 @@ function miniStrel(e) {
   if (zam && zv && zam.dataset.kyv) {            // 1.0-1: zaměřovač se chvěje — střílí se, jen když míří na zvíře
     const a = zam.getBoundingClientRect(), b = zv.getBoundingClientRect(), cx = a.left + a.width / 2, cy = a.top + a.height / 2;
     const vnitr = cx > b.left + b.width * 0.22 && cx < b.right - b.width * 0.22 && cy > b.top + b.height * 0.2 && cy < b.bottom - b.height * 0.25;
-    if (!vnitr) { sc.classList.remove("vedle"); void sc.offsetWidth; sc.classList.add("vedle"); toast(L(["Ruka se třese — míříš vedle. Počkej, až zaměřovač sedne na zvíře.", "Your aim is off — wait for the sight to settle on the animal."])); return; }
+    if (!vnitr) { sc.classList.remove("vedle"); void sc.offsetWidth; sc.classList.add("vedle"); lovVedle(L(["Ruka se třese — míříš vedle. Počkej, až zaměřovač sedne na zvíře.", "Your aim is off — wait for the sight to settle on the animal."])); return; }
     cancelAnimationFrame(MINI.kyv);
   }
   if (sc) sc.classList.add("vystrel");
@@ -8985,7 +8987,7 @@ function miniLovSvg() {
   cancelAnimationFrame(MINI.kyv);
   if (zm) {                                      // chvění zaměřovače (Lissajous), s dovedností se zklidní
     zm.dataset.kyv = "1"; const t0 = performance.now(), amp = Math.max(10, 22 - 1.2 * (a.lov || 0));   // 1.0-3-18: lovectví zklidní mušku
-    const krok = (t) => { if (!zm.isConnected) return; const u = (t - t0) / 1000;
+    const krok = (t) => { if (!zm.isConnected) return; const u = (t - t0) / 1400;   // 1.0-3-62: o něco pomalejší
       zm.style.left = (50 + amp * Math.sin(u * 1.7) * Math.cos(u * 0.6)) + "%"; zm.style.top = (50 + amp * 0.7 * Math.sin(u * 2.3 + 1)) + "%";
       MINI.kyv = requestAnimationFrame(krok); };
     MINI.kyv = requestAnimationFrame(krok);
@@ -9015,7 +9017,8 @@ function miniLov() {
         const sc = await window.KSLov.vytvor(host, {
           pozadi: `${IMG_BASE}mini/lov${uzky ? "-m" : ""}.webp`, zvire: (n) => `${IMG_BASE}bytosti/lov-${n}.webp`,
           strel: () => { clearTimeout(MINI.poll); miniAct("ks:hunt:shoot"); },
-          vedle: () => toast(L(["Míříš mimo zvíře — povolil jsi tětivu. Počkej, až muška sedne na tělo.", "Off target — you eased the string."])),
+          vedle: (proc) => lovVedle(proc === "brzy" ? L(["Ještě ne — počkej, až se natočí bokem (muška zčervená).", "Not yet — wait until it turns broadside."])
+            : L(["Mimo zvíře — tětivu jsi povolil. Pusť, až muška sedne na tělo.", "Off target — you eased the string."])),
           sfx: (n) => Zvuk.sfx(n),
         });
         if (LOV3.host !== host) { sc.znic(); return; }
@@ -9031,6 +9034,14 @@ function miniLov() {
   lovHud(a);
   if (LOV3.scena) LOV3.scena.update(a);
   if (a.stage === "aim") miniHlidej(a.side ? 300 : 200); else clearTimeout(MINI.poll);
+}
+// 1.0-3-62 (Pavel: „lov je rozbitý, pořád vyskakují hlášky na potvrzení“): „vedle“ jen jako záblesk nápovědy v okně lovu, žádný lístek
+function lovVedle(text) {
+  const el = MINI.el && MINI.el.querySelector(".lv3-dole .mh-text, .mh-lov .mh-text");
+  if (!el) return;
+  if (!el.dataset.puvodni) el.dataset.puvodni = el.textContent;
+  el.textContent = text; el.classList.remove("lv-vedle"); void el.offsetWidth; el.classList.add("lv-vedle");
+  clearTimeout(lovVedle.t); lovVedle.t = setTimeout(() => { if (el.isConnected) { el.textContent = el.dataset.puvodni; el.classList.remove("lv-vedle"); delete el.dataset.puvodni; } }, 2200);
 }
 function lovHud(a) {
   const q = (s) => MINI.el.querySelector(s);

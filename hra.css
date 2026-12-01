@@ -5083,3 +5083,6 @@ html.mobil .toast{width:calc(100vw - 48px)}
 .vk-d.nula{color:#8a6a3c;font-style:italic}
 .vk-pozn p{margin:6px 0 0;font-size:.92rem;color:#5a3d1e}
 @media (max-width:760px){.vk-r{grid-template-columns:78px 1fr auto;}.vk-r .vk-d{grid-column:2/4;justify-self:end;margin-top:-4px}}
+.mh-text.lv-vedle{color:#ffb08a!important;animation:lvVedle .5s ease}
+@keyframes lvVedle{0%{transform:translateX(0)}20%{transform:translateX(-6px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(3px)}100%{transform:none}}
+.toast:not(.err){cursor:pointer}.toast:not(.err) .ts-chyt{display:none}
