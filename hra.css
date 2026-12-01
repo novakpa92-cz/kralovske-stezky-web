@@ -5303,3 +5303,5 @@ html.mobil .toast{width:calc(100vw - 48px)}
 .hrob-zoom:has(.malovany){overflow:auto}
 .hrob-zoom .hrob.malovany{cursor:zoom-in}
 .hrob-zoom .hrob.malovany.vic{width:calc(2 * min(680px, 96vw));max-width:none;cursor:zoom-out}
+.pv-vysl.pv-krit{border-color:#a8321e;background:rgba(168,50,30,.12)}
+.pv-vysl.pv-krit h3{color:#ff9d8a}
