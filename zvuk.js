@@ -15,6 +15,9 @@ const Zvuk = (() => {
     off_amb: store.get("off_amb", false), off_sfx: store.get("off_sfx", false), off_mus: store.get("off_mus", false),
     ztlumit_mimo: store.get("ztlumit_mimo", true) };   // r27-25: ztlumit mimo hru (volba v nastavení)
   let ac = null, out, busAmb, busSfx, busMus, noiseBuf, base = "zvuk/";
+  // 1.0-3-57: na mobilu (úzká obrazovka nebo šetření dat) lehčí nahrávky hudby a prostředí — mono, asi poloviční velikost
+  const LEHKE = (() => { try { const c = navigator.connection || {}; return innerWidth <= 760 || c.saveData || /(^|-)2g|3g/.test(c.effectiveType || ""); } catch { return false; } })();
+  const lehka = (name) => LEHKE && /^(hudba|prostredi)\//.test(name) ? name.replace(/^(hudba|prostredi)\//, "$1-m/") : name;
   const lvl = (k) => (V["off_" + k] ? 0 : V[k]);
   let want = { amb: [], weather: "", night: false };
   const running = new Map();            // název smyčky → {stop()}
@@ -181,7 +184,8 @@ const Zvuk = (() => {
   const bufs = new Map();                 // název souboru → AudioBuffer | Promise | null (chyba)
   function load(name) {
     if (bufs.has(name)) return bufs.get(name);
-    const p = fetch(base + name + ".mp3").then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+    const stahni = (n) => fetch(base + n + ".mp3").then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); });
+    const p = stahni(lehka(name)).catch((e) => { if (lehka(name) !== name) return stahni(name); throw e; })   // lehká verze chybí → plná
       .then((a) => new Promise((ok, ko) => ac.decodeAudioData(a, ok, ko)))
       .then((b) => { bufs.set(name, b); return b; }).catch(() => { bufs.set(name, null); return null; });
     bufs.set(name, p);
@@ -260,6 +264,29 @@ const Zvuk = (() => {
     kosa() { burst(busSfx, { type: "highpass", f: 2200, a: .06, d: .3, v: .25, fEnd: 4200 }); },
     seti() { const t = now(); for (let i = 0; i < 12; i++) burst(busSfx, { t: t + i * .03 + R() * .03, f: 3000 + R() * 2500, q: 5, d: .015, v: .12 }); },
     kladivo() { const t = now(); [0, .32].forEach((dt) => { burst(busSfx, { t: t + dt, f: 500, q: 2, a: .001, d: .08, v: .6 }); tone(busSfx, { t: t + dt, f: 220, fEnd: 120, d: .1, v: .2 }); }); },
+    // 1.0-3-57: páčení zámku (živá scéna)
+    "zamek-tik"() { burst(busSfx, { f: 5200, q: 6, d: .008, v: .08 }); },
+    "zamek-napeti"() { tone(busSfx, { f: 140, fEnd: 190, type: "sawtooth", a: .05, d: .35, v: .025 }); burst(busSfx, { f: 2600, q: 8, a: .1, d: .25, v: .04 }); },
+    "zamek-cvak"() { const t = now(); burst(busSfx, { t, f: 3800, q: 5, a: .001, d: .018, v: .55 }); metal(busSfx, { t: t + .005, f: 2900, d: .22, v: .05, parts: [1, 2.7] });
+      burst(busSfx, { t: t + .03, f: 420, q: 2, a: .001, d: .05, v: .35 }); },
+    "zamek-skrip"() { burst(busSfx, { type: "highpass", f: 3200, a: .02, d: .22, v: .16, fEnd: 1400 }); burst(busSfx, { t: now() + .05, f: 300, q: 2, a: .001, d: .07, v: .35 }); },
+    "zamek-praskl"() { const t = now(); burst(busSfx, { t, f: 6000, q: 3, a: .0005, d: .02, v: .7 }); metal(busSfx, { t, f: 4100, d: .35, v: .08, parts: [1, 2.3, 3.7] });
+      for (let i = 0; i < 3; i++) burst(busSfx, { t: t + .35 + i * .09, f: 3500 + R() * 1500, q: 6, d: .012, v: .2 / (i + 1) }); },
+    "zamek-otevrit"() { const t = now(); burst(busSfx, { t, type: "lowpass", f: 900, a: .05, d: .45, v: .4, fEnd: 400 }); burst(busSfx, { t: t + .5, f: 160, q: 1.2, a: .001, d: .2, v: .9 });
+      tone(busSfx, { t: t + .5, f: 95, fEnd: 55, d: .3, v: .4 }); metal(busSfx, { t: t + .52, f: 760, d: .9, v: .05 }); },
+    // 1.0-3-57: lov (živá scéna)
+    "lov-tetiva"() { tone(busSfx, { f: 90, fEnd: 140, type: "sawtooth", a: .2, d: .5, v: .02 }); burst(busSfx, { f: 1800, q: 6, a: .3, d: .3, v: .05 }); },
+    "lov-vystrel"() { const t = now(); tone(busSfx, { t, f: 170, fEnd: 120, type: "triangle", a: .001, d: .25, v: .25 }); burst(busSfx, { t, f: 2400, q: 1, a: .001, d: .05, v: .3 });
+      burst(busSfx, { t: t + .03, type: "highpass", f: 1200, a: .03, d: .22, v: .18, fEnd: 3500 }); },
+    "lov-zasah"() { const t = now(); burst(busSfx, { t, f: 220, q: 1.5, a: .001, d: .09, v: .7 }); burst(busSfx, { t: t + .35, type: "lowpass", f: 300, a: .02, d: .4, v: .6 }); },
+    "lov-utek"() { const t = now(); for (let i = 0; i < 10; i++) burst(busSfx, { t: t + i * .08 + R() * .03, type: "highpass", f: 1500 + R() * 2500, a: .005, d: .06, v: .18 }); },
+    "lov-utok"() { const t = now(); burst(busSfx, { t, type: "lowpass", f: 400, a: .05, d: .5, v: .7, fEnd: 180 }); tone(busSfx, { t, f: 110, fEnd: 70, type: "sawtooth", a: .05, d: .5, v: .08 }); },
+    "lov-srdce"() { const t = now(); [0, .22, .9, 1.12].forEach((d) => tone(busSfx, { t: t + d, f: 60, fEnd: 40, a: .005, d: .14, v: .5 })); },
+    "lov-sustot"() { burst(busSfx, { type: "highpass", f: 2500, a: .05, d: .35, v: .08, fEnd: 5000 }); },
+    // 1.0-3-57: rybaření (živá scéna)
+    "ryba-navijeni"() { const t = now(); for (let i = 0; i < 9; i++) burst(busSfx, { t: t + i * .045, f: 3400, q: 7, d: .012, v: .16 }); },
+    "ryba-napeti"() { tone(busSfx, { f: 900, fEnd: 1500, type: "sawtooth", a: .02, d: .45, v: .03 }); burst(busSfx, { type: "highpass", f: 4000, a: .02, d: .3, v: .08 }); },
+    "ryba-prasklo"() { const t = now(); burst(busSfx, { t, f: 5000, q: 2, a: .0005, d: .03, v: .6 }); burst(busSfx, { t: t + .02, type: "highpass", f: 2500, a: .01, d: .4, v: .15, fEnd: 800 }); },
     "zvire-slepice"() { const t = now(); for (let i = 0; i < 4; i++) tone(busSfx, { t: t + i * .12, f: 600, fEnd: 480, type: "square", d: .07, v: .05 }); },
     "zvire-koza"() { tone(busSfx, { f: 420, fEnd: 380, type: "sawtooth", a: .02, d: .5, v: .06 }); },
     "zvire-ovce"() { tone(busSfx, { f: 330, fEnd: 300, type: "sawtooth", a: .03, d: .6, v: .06 }); },
@@ -291,7 +318,9 @@ const Zvuk = (() => {
     const g = ac.createGain(); g.gain.value = 0;
     ac.createMediaElementSource(a).connect(g).connect(busMus);
     a.onended = () => { if (decks[deckIdx] && decks[deckIdx].a === a) playTrack(mctx, true); };
-    a.onerror = () => { /* chybí soubor — hudba prostě nehraje */ };
+    a.onerror = () => {                   // chybí soubor: lehká verze → zkusit plnou, jinak hudba prostě nehraje
+      if (a.src.includes("/hudba-m/")) { a.src = a.src.replace("/hudba-m/", "/hudba/"); if (lvl("mus") > 0 && V.on && !pryc) a.play().catch(() => {}); }
+    };
     return (decks[i] = { a, g });
   }
   function playTrack(ctx, next = false) {
@@ -303,7 +332,7 @@ const Zvuk = (() => {
     const fade = next ? 1.5 : 3, old = decks[deckIdx];
     deckIdx = 1 - deckIdx;
     const d = deck(deckIdx);
-    d.a.src = base + "hudba/" + ctx + "-" + k + ".mp3";
+    d.a.src = base + lehka("hudba/" + ctx + "-" + k) + ".mp3";
     d.a.currentTime = 0;
     d.g.gain.cancelScheduledValues(now()); d.g.gain.setValueAtTime(0, now()); d.g.gain.linearRampToValueAtTime(1, now() + fade);
     if (lvl("mus") > 0 && V.on) { if (pryc) d.pauzaPryc = true; else d.a.play().catch(() => {}); }   // r27-25: mimo hru nehrát
