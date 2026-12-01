@@ -8713,7 +8713,8 @@ function miniZamekSvg() {
 // Bez WebGL nebo při chybě načtení zůstane dřívější kreslený zámek (miniZamekSvg).
 const ZAMEK3 = { scena: null, host: null, nacita: null, nejde: false, otvira: false };
 function nactiSkript(src) {
-  return new Promise((ok, ne) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = ne; document.head.append(s); });
+  const v = document.documentElement.dataset.build;                    // 1.0-3-61: verze z nasazení — žádný starý skript z mezipaměti
+  return new Promise((ok, ne) => { const s = document.createElement("script"); s.src = v ? src + "?v=" + v : src; s.onload = ok; s.onerror = ne; document.head.append(s); });
 }
 function webglJde() {
   try { const c = document.createElement("canvas"); return !!(c.getContext("webgl2") || c.getContext("webgl")); } catch { return false; }
