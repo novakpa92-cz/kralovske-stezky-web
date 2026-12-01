@@ -5165,3 +5165,16 @@ html.mobil .toast{width:calc(100vw - 48px)}
 /* 1.0-3-66: nabídka obchodu při setkání */
 .nab-okno{max-width:440px;text-align:center}
 .nab-okno .nab-tl{justify-content:center;gap:10px;margin-top:12px}
+/* 1.0-3-66: ohniště u brány */
+.oh-radek{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.oh-radek .icon{width:56px;height:56px}
+.oh-radek div{display:flex;flex-direction:column}
+.oh-sipka{font-size:1.6rem;color:var(--gold,#c9a55a);padding:0 6px}
+/* 1.0-3-66: kruh světla odhalí denní mapu přes noční tmu */
+.stage.s-svetlem .mm-odhal{position:absolute;pointer-events:none;z-index:4;opacity:0;transition:opacity .3s;
+  -webkit-mask-image:radial-gradient(circle var(--r) at var(--ox,50%) var(--oy,50%),#000 0,#000 45%,transparent 100%);
+  mask-image:radial-gradient(circle var(--r) at var(--ox,50%) var(--oy,50%),#000 0,#000 45%,transparent 100%)}
+.stage.s-svetlem .mm-odhal img{width:100%;height:100%;display:block;filter:sepia(.18) saturate(1.05) brightness(1.02)}
+.stage.s-svetlem.sviti .mm-odhal{opacity:1}
+.stage.s-svetlem .mm-zare{z-index:5}
+.stage.s-svetlem.sv-louc.sviti .mm-odhal{animation:mmPlamen 1.7s ease-in-out infinite}

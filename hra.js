@@ -736,7 +736,7 @@ async function enterGame() {
 
 const LEVA_RUKA = ["Dýka", "Rondel", "Tesák", "Lovecký tesák", "Krysařův tesák"];        // 1.0-1-6: boj dvěma zbraněmi (game.LEVA_RUKA)
 const PRAVA_S_LEVOU = [...LEVA_RUKA, "Šavle", "Krátký meč", "Sekyrka"];
-const TAB_OF = { odmeny: "mesto", kapsa: "mesto", loupez: "mesto", skopek: "mesto", sazky: "mesto", pesti: "mesto", mesto: "mesto", misto: "mesto", lichvar: "mesto", vykresy: "mesto", mincovna: "mesto", obchod: "mesto", hra: "mesto", vyprava: "vyprava", statek: "mesto", panel: "mesto", povoz: "mesto", domov: "mesto", kohouti: "mesto", hraci: "mesto", aukce: "mesto", souboje: "mesto", hrbitov: "mesto", vydaje: "mesto", obyvatele: "mesto", dar: "mesto", poradi: "mesto", kroniky: "mesto", truhla: "mesto", napoje: "mesto", zverinec: "mesto", dilna: "mesto", erb: "mesto", uloziste: "mesto", domy: "mesto", vareni: "mesto", dilnadoma: "mesto", podnik: "mesto", podnikprace: "mesto", podnikuloziste: "mesto", podnikstav: "mesto", zakazkyhracu: "mesto", stavdomu: "mesto", calounik: "mesto", prodejdomu: "mesto", nemoc: "mesto", dul: "mesto", lekce: "mesto", hero: "hero", bag: "hero", more: "more", pet: "hero", denik: "denik", admin: "admin", prirucka: "more", novy: "novy" };
+const TAB_OF = { ohniste: "mesto", odmeny: "mesto", kapsa: "mesto", loupez: "mesto", skopek: "mesto", sazky: "mesto", pesti: "mesto", mesto: "mesto", misto: "mesto", lichvar: "mesto", vykresy: "mesto", mincovna: "mesto", obchod: "mesto", hra: "mesto", vyprava: "vyprava", statek: "mesto", panel: "mesto", povoz: "mesto", domov: "mesto", kohouti: "mesto", hraci: "mesto", aukce: "mesto", souboje: "mesto", hrbitov: "mesto", vydaje: "mesto", obyvatele: "mesto", dar: "mesto", poradi: "mesto", kroniky: "mesto", truhla: "mesto", napoje: "mesto", zverinec: "mesto", dilna: "mesto", erb: "mesto", uloziste: "mesto", domy: "mesto", vareni: "mesto", dilnadoma: "mesto", podnik: "mesto", podnikprace: "mesto", podnikuloziste: "mesto", podnikstav: "mesto", zakazkyhracu: "mesto", stavdomu: "mesto", calounik: "mesto", prodejdomu: "mesto", nemoc: "mesto", dul: "mesto", lekce: "mesto", hero: "hero", bag: "hero", more: "more", pet: "hero", denik: "denik", admin: "admin", prirucka: "more", novy: "novy" };
 
 const SKY = { "jasno": "☀️", "vedro": "🔥", "déšť": "🌧️", "bouřka": "⛈️", "mlha": "🌫️", "vítr": "💨", "silný vítr": "💨", "sníh": "🌨️", "mráz": "🥶" };
 const SKY_EN = { "jasno": "clear", "vedro": "heat", "déšť": "rain", "bouřka": "storm", "mlha": "fog", "vítr": "wind", "silný vítr": "gale", "sníh": "snow", "mráz": "frost" };
@@ -1358,6 +1358,9 @@ VIEWS.admin = async (view) => {
           <button class="btn primary" data-upoz="1">Poslat hráči</button><button class="btn" data-upoz="vsem">Poslat všem</button></div></div>
         <div class="vl-box"><small>Jméno</small><div class="vl-form"><label>Nové jméno (2–32 znaků) <input id="a-jm" maxlength="32" value="${esc(vy ? vy.name : "")}"></label><button class="btn primary" data-hr="jmeno">Přejmenovat</button></div></div>
         <div class="vl-box"><small>Groše</small><div class="vl-form"><label>Počet (záporný ubere) <input type="number" id="a-gr" value="100"></label><button class="btn primary" data-hr="penize">Připsat</button></div></div>
+        <div class="vl-box"><small>Pověst (teď ${vy ? vy.povest ?? 0 : 0})</small><div class="vl-form"><label>Body (záporné uberou) <input type="number" id="a-pov" value="10"></label>
+          <button class="btn primary" data-hr="povest">Přidat</button><button class="btn" data-hr="povest_nastavit">Nastavit na</button></div>
+          <span>V rozpisu pověsti se ukáže jako „úprava správcem“.</span></div>
         <div class="vl-box adm-it-box"><small>Předmět</small><div class="vl-form"><label>Předmět <input id="a-it" autocomplete="off" placeholder="začni psát…"></label>
           <label>Kusů <input type="number" id="a-it-n" min="1" max="99" value="1"></label><button class="btn primary" data-hr="predmet">Dát</button></div></div>
         <div class="vl-box"><small>Původ</small><div class="vl-form"><label>Původ <select id="a-pv">${Object.entries(r.puvody || {}).map(([k, n]) => `<option value="${k}"${vy && vy.origin === k ? " selected" : ""}>${esc(n)}</option>`).join("")}</select></label><button class="btn primary" data-hr="puvod">Nastavit</button></div></div>
@@ -1426,6 +1429,7 @@ VIEWS.admin = async (view) => {
     if (co === "uroven") data.uroven = $("#a-lv").value;
     if (co === "jmeno") data.jmeno = $("#a-jm").value;   // 1.0-3-46
     if (co === "xp") data.pocet = $("#a-xp").value;
+    if (co === "povest" || co === "povest_nastavit") data.pocet = $("#a-pov").value;   // 1.0-3-66
     if (co === "nemoc") { data.nemoc = $("#a-nem").value; data.stupen = $("#a-nem-st").value; }   // 1.0-3-18
     if (!confirm(`Opravdu upravit hráče ${$("#a-hrac").selectedOptions[0].text.split(" · ")[0]}?`)) return;
     try { msg(await call("admin", { action: "hrac", data })); await call("me", {}, true).catch(() => {}); render(); } catch {}   // 1.0-3-14: i vlastní groše hned
@@ -3929,6 +3933,7 @@ const PLACES = {
       { go: "obchod/Dřevorubec", ic: "🪓", obr: "domov/nahled-brana-drevorubec", n: ["Dřevorubec Matěj", "Matěj the woodcutter"], d: ["Dříví, sekery a louče · lekce dřevorubectví", "Firewood, axes, torches · woodcutting lessons"] },
       { go: "obchod/Rolník", ic: "🌾", obr: "domov/nahled-brana-rolnik", n: ["Rolník Ondřej", "Ondřej the farmer"], d: ["Srpy, sazenice, osivo a hnůj · lekce rolnictví", "Sickles, seed and manure · farming lessons"] },
       { go: "obchod/Starý lovčí", ic: "🥩", obr: "domov/nahled-brana-lovci", n: ["Starý lovčí Hynek", "Hynek the old huntsman"], d: ["Maso, kůže, šípy a návnady · lekce lovectví pro lovčí", "Meat, hides, arrows, bait · hunting lessons"] },   // 1.0-3-29 (Pavel)
+      { go: "ohniste", ic: "🔥", obr: "domov/nahled-brana-ohniste", n: ["Ohniště", "Campfire"], d: ["Opeč si syrové maso — zdarma, jen ať se nepřipálí", "Roast raw meat — free, just don't burn it"] },   // 1.0-3-66 (Pavel)
       { sect: ["Za hradbami", "Outside the walls"] },          // r27-4: vidět jsou vždy, otevřít jdou až po koupi
       ...PODNIK_KARTY.map((o) => ({ ...o, n: { podnikprace: ["Výroba na usedlosti", "Farm crafting"], podnikuloziste: ["Komora usedlosti", "Farm storage"], podnikstav: ["Stav usedlosti", "Farm upkeep"] }[o.go], when: (m) => m.origin === "sedlak" && m.business })),
       { go: "statek", ic: "🌾", obr: "domov/podnik-usedlost", n: ["Usedlost", "Farmstead"], d: ["Statek sedláka: pole, chlév, dvůr a výroba.", "The peasant's farm: fields, barn, yard"],
@@ -4049,7 +4054,7 @@ Zvuk.setBase(document.documentElement.dataset.zvuk || IMG_BASE.replace(/img\/$/,
 const MUSIC_OF = { "mesto-hostinec": "hostinec", "mesto-chram": "kostel", "mesto-pokoj": "" };
 const townMusic = () => (S.me && S.me.night ? "mesto-noc" : "mesto-den");
 // Zvuky prostředí podle místa (k nim se přidá počasí a noc).
-const AMB = { "mesto-mapa": ["birds"], "mesto-hostinec": ["fire", "murmur"], "mesto-kovar": ["fire", "forge"], "mesto-chram": ["church"],
+const AMB = { "domov/nahled-brana-ohniste": ["fire", "birds"], "mesto-mapa": ["birds"], "mesto-hostinec": ["fire", "murmur"], "mesto-kovar": ["fire", "forge"], "mesto-chram": ["church"],
   "mesto-lazebnik": ["water"], "mesto-trziste": ["crowd", "birds"], "mesto-brana": ["birds", "street"], "mesto-dul": ["birds"], "mesto-kolbiste": ["crowd", "birds"],
   "mesto-zverinec": ["birds"], "mesto-paserak": ["fire"], "mesto-dum": ["fire"], "mesto-pokoj": ["fire"], "mesto-zbrojir": ["forge"] };
 /** Oživí všechny .live[data-img] v pohledu (efekty, počasí, noc) a pustí zvuky místa. */
@@ -4179,11 +4184,19 @@ function mestoPochoden(sc) {
   if (!druh || !sc || !sc.el) return;
   const st = sc.el;
   st.classList.add("s-svetlem", "sv-" + druh);
-  st.insertAdjacentHTML("beforeend", `<div class="mm-tma"></div><div class="mm-zare"></div>`);
+  // 1.0-3-66 (Pavel: „světlo má odhalovat oblast mapy, ne jen svítit“): v kruhu světla je vidět denní mapa přes veškerou tmu
+  st.insertAdjacentHTML("beforeend", `<div class="mm-tma"></div><div class="mm-odhal"><img alt="" decoding="async"></div><div class="mm-zare"></div>`);
+  const odh = st.querySelector(".mm-odhal"), oimg = odh.querySelector("img");
   const pohni = (e) => {
     const r = st.getBoundingClientRect(); if (!r.width) return;
     st.style.setProperty("--sx", ((e.clientX - r.left) / r.width * 100).toFixed(2) + "%");
     st.style.setProperty("--sy", ((e.clientY - r.top) / r.height * 100).toFixed(2) + "%");
+    if (sc.bg && sc.bg.currentSrc) {
+      if (oimg.getAttribute("src") !== sc.bg.currentSrc) oimg.src = sc.bg.currentSrc;
+      const b = sc.bg.getBoundingClientRect();
+      Object.assign(odh.style, { left: (b.left - r.left) + "px", top: (b.top - r.top) + "px", width: b.width + "px", height: b.height + "px" });
+      odh.style.setProperty("--ox", (e.clientX - b.left) + "px"); odh.style.setProperty("--oy", (e.clientY - b.top) + "px");
+    }
     st.classList.add("sviti");
     const R = druh === "louc" ? 62 : 52;            // 1.0-3-66 (Pavel): místa a popisky v noci tmavé — rozsvítí je jen světlo
     st.querySelectorAll(".spot").forEach((sp) => { const q = sp.getBoundingClientRect();
@@ -4934,7 +4947,7 @@ async function lichvarKresli(el, mod = "") {
     const dl = (k, v) => `<div><small>${esc(L(k))}</small><b>${v} gr.</b></div>`;
     const U = mod !== "pujcka", P = mod !== "uschova";
     const pozn = [U ? L([`Úschovné ${x.uschovne} % za období. Asi ${x.riziko} % šance za období, že lichvář na čas zmizí i se čtvrtinou úschovy.`, `Fee ${x.uschovne} % per period; about ${x.riziko} % chance he vanishes for a while with a quarter of it.`]) : "",
-      P ? L([`Úrok ${x.urok} % hned při půjčení, splatné do ${x.dny || 2} dnů. Po splatnosti penále 20 %, za den si pacholci vezmou úschovu, groše i cennosti, za dva dny tě zmlátí a týden ti nikdo nepůjčí.`, `Interest ${x.urok} % up front, due in ${x.dny || 2} days. Overdue: 20 % penalty, then seizure, then a beating and a week without loans.`]) : ""].filter(Boolean).join(" ");
+      P ? L([`Úrok ${x.urok} % hned při půjčení, splatné do ${x.dny || 2} dnů. Lichvář není kamarád: po splatnosti penále 30 % a každý den dalších 20 %. Pak chodí pacholci — vezmou úschovu, groše i věci z batohu a zmlátí tě; třetí den i výbavu z těla a 14 dní ti nikdo nepůjčí. Chodí znovu, dokud nezaplatíš.`, `Interest ${x.urok} % up front, due in ${x.dny || 2} days. Overdue: 20 % penalty, then seizure, then a beating and a week without loans.`]) : ""].filter(Boolean).join(" ");
     const prazdny = (jm) => `<div class="bk-radek"><span class="bk-co">${esc(jm)}</span><span class="muted small">${esc(L(["není co", "nothing"]))}</span></div>`;
     const rd = (co, jm, max) => max > 0 ? radek(co, jm, max) : prazdny(jm);
     el.innerHTML = `<div class="bk-t"><p>${esc(L(["Dům u hradeb. Lichvář se neptá, odkud groše máš — ale bere si víc a není jistý.", "The usurer by the walls. He doesn't ask where your coin comes from — but takes more and isn't safe."]))}</p>
@@ -6598,6 +6611,31 @@ VIEWS.lichvar = async (view) => {
   await lichvarKresli(view.querySelector('[data-s="lichvar"]'), mod);
 };
 
+// 1.0-3-66 (Pavel): ohniště u brány — kdokoli si tu opeče syrové maso (bez domu a pece)
+VIEWS.ohniste = async (view) => {
+  const obr = artReady("domov/nahled-brana-ohniste") ? "domov/nahled-brana-ohniste" : "mesto-brana";
+  const kresli = (d, text) => { const box = view.querySelector(".oh-box"); if (!box) return;
+    const n = Math.min(d.syrove, d.max);
+    box.innerHTML = `<div class="oh-radek">${icon("Syrové maso")}<div><b>${esc(L(["Syrové maso", "Raw meat"]))}</b><small class="muted">${esc(L(["máš ", "you have "]) + d.syrove + L([" ks", ""]))}</small></div>
+        <span class="oh-sipka" aria-hidden="true">→</span>${icon("Opečené maso")}<div><b>${esc(L(["Opečené maso", "Roasted meat"]))}</b><small class="muted">${esc(L(["máš ", "you have "]) + d.opecene + L([" ks", ""]))}</small></div></div>
+      <p class="muted small">${esc(L([`Opékání je zdarma. Asi ${d.spaleni} % kusů se připálí na uhel — Vaření tu šanci snižuje. Najednou nejvýš ${d.max} kusů.`, `Free. About ${d.spaleni} % burn; Cooking lowers it.`]))}</p>
+      ${text ? `<p><b>${esc(text)}</b></p>` : ""}
+      <div class="row">${d.syrove ? `<button class="btn primary" data-oh="1">${esc(L(["Opéct 1 kus", "Roast 1"]))}</button>${n > 1 ? `<button class="btn" data-oh="${n}">${esc(L([`Opéct ${n} ks`, `Roast ${n}`]))}</button>` : ""}`
+        : `<span class="muted">${esc(L(["Nemáš syrové maso. Koupíš ho u Starého lovčího, nebo ho přineseš z lovu.", "No raw meat. Buy it from the old huntsman or hunt."]))}</span>`}</div>`;
+    loadIcons(["Syrové maso", "Opečené maso"]);
+    box.querySelectorAll("[data-oh]").forEach((b) => b.onclick = async () => {
+      b.disabled = true;
+      try { const x = await call("ohniste_opect", { kolik: +b.dataset.oh }); if (x.me) S.me = x.me; Zvuk.sfx("klik"); kresli(x, x.text); } catch { b.disabled = false; }
+    });
+  };
+  view.replaceChildren(h(`${sceneHead(obr, L(["Ohniště u brány", "Campfire by the gate"]), L(["Strážný: „Přilož si, ale ať nám nevyhoří brána.“", "Guard: \"Help yourself, just don't burn the gate down.\""]))}
+    <div class="dpanel"><div class="oh-box"><p class="muted">…</p></div></div>
+    <p><button class="btn" id="pback">← ${esc(t("back"))}</button></p>`));
+  mountLive(view);
+  $("#pback").onclick = () => go("misto/brana");
+  try { kresli(await call("ohniste", {})); } catch {}
+};
+
 // 1.0-1-6: mincovna ve Vlašském dvoře — jediný zdroj nových grošů; ražebné podle peněz v oběhu
 VIEWS.mincovna = async (view) => {
   const obr = artReady("domov/nahled-mincovna-razba") ? "domov/nahled-mincovna-razba" : "mesto-mincovna";
@@ -7416,7 +7454,7 @@ function controlsHtml(list, cls = "") {
     : c.t === "select"
     ? `<select class="vsel" data-sel="${esc(c.id)}"><option value="">${esc(c.placeholder || "Vyber…")}</option>${c.options.map((o) =>
       `<option value="${esc(o.value)}">${esc((o.emoji ? o.emoji + " " : "") + o.label)}${o.desc ? " — " + esc(o.desc) : ""}</option>`).join("")}</select>`
-    : `<button class="btn vbtn ${esc(c.style)}" data-cid="${esc(c.id)}"${c.disabled ? " disabled" : ""}>${esc(c.label)}</button>`).join("")}</div>`).join("")}</div>`;
+    : `<button class="btn vbtn ${esc(c.style)}" data-cid="${esc(c.id)}"${c.disabled ? " disabled" : ""}${c.desc ? ` title="${esc(c.desc)}"` : ""}>${esc(c.label)}</button>`).join("")}</div>`).join("")}</div>`;
 }
 
 // r27-5: tlačítka výpravy — hlavní volby (cesty, boj) jako velké karty, pomocné akce jako lišta pod nimi
@@ -7469,7 +7507,7 @@ function raidControlsHtml(list, busy, boj = false, dirs = []) {
       return `<button class="btn vbtn vb vb-cesta${zpet ? " zpet" : ""}" data-cid="${esc(c.id)}"${c.disabled ? " disabled" : ""}><i class="vb-znak">${znak}</i>`
         + `<span>${text(c)}</span>${d != null && !zpet ? `<small class="vb-svet">${esc(L(SVET[d]))}</small>` : ""}</button>`;
     }
-    return `<button class="btn vbtn vb vb-${druh}" data-cid="${esc(c.id)}"${c.disabled ? " disabled" : ""}>${znak ? `<i class="vb-znak">${znak}</i>` : ""}<span>${text(c)}</span>${cena(c.label)}</button>`;
+    return `<button class="btn vbtn vb vb-${druh}" data-cid="${esc(c.id)}"${c.disabled ? " disabled" : ""}${c.desc ? ` title="${esc(c.desc)}"` : ""}>${znak ? `<i class="vb-znak">${znak}</i>` : ""}<span>${text(c)}</span>${cena(c.label)}</button>`;
   };
   const rada = (druh, cls = "") => sk[druh].length ? `<div class="vb-rada vb-r-${druh}${cls}">${sk[druh].map((c) => btn(c, druh)).join("")}</div>` : "";
   return `<div class="vctl vyp-ctl vb-ctl${busy ? " busy" : ""}${boj ? " vb-boj" : ""}">
