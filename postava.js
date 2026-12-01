@@ -291,7 +291,7 @@ const Postava = (() => {
     return t;
   }
   const nacti = (src) => new Promise((ok, chyba) => { const i = new Image(); i.crossOrigin = "anonymous"; i.decoding = "async"; i.onload = () => ok(i); i.onerror = chyba; i.src = src; });
-  async function malovat(id) {
+  async function malovat(id, nutne) {
     const job = fronta.get(id); fronta.delete(id);
     const cv = document.getElementById(id);
     if (!job || !cv) return;
@@ -308,7 +308,7 @@ const Postava = (() => {
     const maskyT = job.list.map((l, i) => i > 0 && l.cls !== "telo" && sez.t.has(jm(l)) ? cesta(l, "-skryva-telo.webp") : null);
     const barvit = job.list.map((l) => l.bar ? l.src.replace(/\.webp$/, "-barva.webp") : null);
     const barveneVlasy = job.list.map((l) => !!(l.filter && l.filter !== "none" && /vlasy|vousy/.test(l.cls || "")));
-    if (job.kx === 1 && job.ky === 1 && !masky.some(Boolean) && !maskyT.some(Boolean) && !barvit.some(Boolean) && !barveneVlasy.some(Boolean) && !job.list.some((l) => l.erb || l.cls === "stin" || l.ukryj)) return;   // nic k úpravě: zůstanou obyčejné vrstvy
+    if (!nutne && job.kx === 1 && job.ky === 1 && !masky.some(Boolean) && !maskyT.some(Boolean) && !barvit.some(Boolean) && !barveneVlasy.some(Boolean) && !job.list.some((l) => l.erb || l.cls === "stin" || l.ukryj)) return;   // nic k úpravě: zůstanou obyčejné vrstvy
     let obr, mobr, tobr;
     try {
       obr = await Promise.all(job.list.map((l) => l.cls === "stin" ? nacti(l.src).catch(() => null) : nacti(l.src)));   // chybějící stín nevadí
@@ -375,6 +375,17 @@ const Postava = (() => {
     hotovo();
   }
 
+  /** 1.0-3-58: celá postava složená do jednoho plátna 1024 × 1536 (pro živé scény, např. souboj). Vrací canvas, nebo null. */
+  async function platno(me, base) {
+    const L = me.looks || {}, id = "fig" + (++fid);
+    const cv = document.createElement("canvas"); cv.width = W; cv.height = H; cv.id = id; cv.hidden = true;
+    const obal = document.createElement("div"); obal.style.cssText = "position:absolute;width:0;height:0;overflow:hidden"; obal.append(document.createElement("i"), cv);
+    document.body.append(obal);
+    fronta.set(id, { list: layers(me, base), kx: STAVBA[L.postava] || 1, ky: VYSKA[L["výška"]] || 1, base });
+    try { await malovat(id, true); } finally { obal.remove(); }
+    return cv.hidden ? null : cv;
+  }
+
   /** HTML figury. base = adresa složky img/ (končí lomítkem). */
   function html(me, base, naRameni) {   // r27-19: naRameni = pták na rameni (html), roste a dýchá s postavou
     const L = me.looks || {};
@@ -397,5 +408,5 @@ const Postava = (() => {
   }
   const escH = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
-  return { html, layers, slug };
+  return { html, layers, slug, platno };
 })();

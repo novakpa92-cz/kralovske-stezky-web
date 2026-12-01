@@ -6946,6 +6946,7 @@ const ENEMY_ART = [[/Setník Benedek/, "boss-setnik-benedek"], [/Rybí oko/, "bo
   [/Krvavý kapitán/, "boss-krvavy-kapitan"], [/Krysař/, "boss-krysar"], [/Odpadlý mnich/, "boss-odpadly-mnich"], [/Polníškůdce/, "boss-polniskudce"],
   [/Přerostlá krysa/, "boss-prerostla-krysa"], [/Kuba|Převozník/, "boss-prevoznik-kuba"], [/Ješek|Purkrabí/, "boss-purkrabi-jesek"],
   [/Rozzuřený medvěd/, "boss-rozzureny-medved"], [/Vlk zabiják/, "boss-vlk-zabijak"], [/Vzteklý vlk/, "boss-vztekly-vlk"],
+  [/smečka — vůdce|vůdce smečky/i, "boss-vztekly-vlk"], [/Vlčí|smečk/i, "nepritel-vlk"],   // 1.0-3-58: vlčí smečka měla obrázek zbojníka
   [/Divočák|Kanec/, "nepritel-divocak"], [/Hlídka/, "nepritel-hlidka"], [/Krysa/, "nepritel-krysa"], [/Lapka/, "nepritel-lapka"],
   [/Medvěd/, "nepritel-medved"], [/Netopýr/, "nepritel-netopyr"], [/Ničema/, "nepritel-nicema"], [/Opilec/, "nepritel-opilec"],
   [/Pacholek/, "nepritel-pacholek"], [/Pašerák/, "nepritel-paserak"], [/Strážný/, "nepritel-strazny"], [/Vlk/, "nepritel-vlk"],
@@ -7089,9 +7090,95 @@ VIEWS.vyprava = async (view) => {
   }, 3000);
 };
 
+// 1.0-3-58 (Pavel: „vzhled souboje a i skupinový“): souboj jako živá scéna (PixiJS) — družina vlevo (skutečné postavy hráčů),
+// nepřátelé vpravo (vůdce + smečka). Dýchají, napřahují se, výpad, zásah s číslem, vykrytí, pád; pod každým jméno, životy a výdrž.
+// Animace se odvodí z rozdílu dvou stavů boje (kdo komu ubral). Pravidla počítá server; bez WebGL zůstává dřívější obraz.
+const BOJ3 = { scena: null, host: null, nejde: false, klic: "", prev: null, obrazy: new Map(), nacita: null };
+const CTYRNOZEC = /vlk|vlč|divoč|kanec|medvěd|krys|netopýr|pes\b|psi|lišk|smečk/i;
+function boj3Konec() {
+  if (BOJ3.scena) BOJ3.scena.znic();
+  if (BOJ3.host) BOJ3.host.remove();
+  BOJ3.scena = null; BOJ3.host = null; BOJ3.klic = ""; BOJ3.prev = null; BOJ3.nacita = null;
+}
+function boj3Obraz(p) {                                   // složená postava člena družiny (podle vzhledu a výbavy), v mezipaměti
+  if (!p.postava || typeof Postava === "undefined" || !Postava.platno) return null;   // Postava je const (není na window)
+  const k = JSON.stringify(p.postava);
+  if (BOJ3.obrazy.has(k)) return BOJ3.obrazy.get(k) || null;
+  BOJ3.obrazy.set(k, null);
+  Postava.platno({ ...p.postava, name: p.name }, IMG_BASE).then((cv) => { BOJ3.obrazy.set(k, cv); if (BOJ3.scena && RAID.st && RAID.st.mission) boj3Data(RAID.st.mission, true); }).catch(() => {});
+  return null;
+}
+function boj3Jmeno(n) { const [a, b] = String(n || "").split(" — "); return b ? b.charAt(0).toUpperCase() + b.slice(1) : a; }
+function boj3Data(m, bezAnimace) {
+  const e = m.enemy, P = BOJ3.prev, akce = [];
+  const prevMem = Object.fromEntries(((P && P.members) || []).map((x) => [x.id, x]));
+  const drzD = new Set(), drzN = new Set();
+  if (P && P.enemy && !bezAnimace) {
+    const kdo = P.turn && prevMem[P.turn] ? "d:" + P.turn : (m.members[0] ? "d:" + m.members[0].id : null);
+    const dE = (P.enemy.health || 0) - (e.health || 0);
+    const novyLog = ((e.log || []).join(" ") !== (P.enemy.log || []).join(" ")) ? (e.log || []).join(" ") : "";
+    if (kdo && dE > 0) { akce.push({ kdo, komu: "n:0", vysledek: "zasah", dmg: dE, hp: e.health, smrt: e.health <= 0, silny: dE >= 10 }); drzN.add(0); }
+    (e.pack || []).forEach((p, i) => {
+      const q = (P.enemy.pack || [])[i];
+      if (kdo && q && q.health != null && p.health != null && q.health > p.health) { akce.push({ kdo, komu: "n:" + (i + 1), vysledek: "zasah", dmg: q.health - p.health, hp: p.health, smrt: p.health <= 0 }); drzN.add(i + 1); }
+    });
+    if (kdo && !akce.length && P.turn && P.turn !== m.turn && novyLog) akce.push({ kdo, komu: "n:0", vysledek: /vykry|kryl/i.test(novyLog) ? "vykryto" : "vedle" });
+    for (const x of m.members) {
+      const q = prevMem[x.id];
+      if (q && q.health > x.health) { akce.push({ kdo: "n:0", komu: "d:" + x.id, vysledek: "zasah", dmg: q.health - x.health, hp: x.health, smrt: x.health <= 0, silny: q.health - x.health >= 10 }); drzD.add(x.id); }
+    }
+  }
+  const obr = (n) => IMG_BASE + n + (innerWidth < 760 ? "-m" : "") + ".webp";
+  const nep = [{ name: boj3Jmeno(e.name), hp: drzN.has(0) ? P.enemy.health : e.health, max: e.max_health, boss: !!e.boss, zamer: e.intent || "",
+    obraz: obr(e.img || ("bytosti/" + enemyArt(e.name))), vyska: CTYRNOZEC.test(e.name) ? (e.boss ? 290 : 250) : (e.boss ? 500 : 470) }]
+    .concat((e.pack || []).map((p, i) => ({ name: boj3Jmeno(p.name), hp: drzN.has(i + 1) ? (P.enemy.pack[i] || {}).health : (p.health ?? 1), max: Math.max(p.health || 1, ((P && P.enemy && (P.enemy.pack || [])[i]) || {}).health || 1, BOJ3.packMax?.[i] || 1),
+      obraz: obr("bytosti/" + enemyArt(p.name)), vyska: CTYRNOZEC.test(p.name) ? 230 : 440 })));
+  BOJ3.packMax = nep.slice(1).map((x) => x.max);
+  const druz = (pred) => m.members.map((x) => ({ id: x.id, name: x.name.split(" ")[0], hp: pred && drzD.has(x.id) ? prevMem[x.id].health : x.health, max: x.max_health,
+    vydrz: x.stamina || null, aktivni: (pred && P ? P.turn : m.turn) === x.id, obraz: boj3Obraz(x) }));
+  const pozadi = (document.querySelector(".vscene .stage img") || {}).src || "";
+  const sc = BOJ3.scena;
+  if (!akce.length) sc.nastav({ pozadi, druzina: druz(false), nepratele: nep });
+  else {                                                     // během výpadů stojí vepředu ten, kdo útočil; pak se přestaví na nový tah
+    sc.nastav({ pozadi, druzina: druz(true), nepratele: nep }).then(() => {
+      const posledni = akce.map((a) => sc.akce(a)).pop();
+      posledni.then(() => { if (BOJ3.scena === sc) sc.nastav({ pozadi, druzina: druz(false), nepratele: nep.map((x, i) => ({ ...x, hp: i === 0 ? e.health : ((e.pack || [])[i - 1] || {}).health ?? x.hp })) }); });
+    });
+  }
+  BOJ3.prev = JSON.parse(JSON.stringify(m));
+}
+function boj3Sync(vs, m) {
+  if (!vs || !m || m.phase !== "combat" || !m.enemy) { boj3Konec(); return; }
+  if (BOJ3.nejde || !webglJde()) { BOJ3.nejde = true; return; }
+  const klic = m.id + "|" + String(m.enemy.name).split(" — ")[0];
+  if (BOJ3.klic && BOJ3.klic !== klic) boj3Konec();       // nový souboj — nová scéna
+  BOJ3.klic = klic;
+  if (!BOJ3.host) { BOJ3.host = document.createElement("div"); BOJ3.host.className = "boj3-scena"; }
+  vs.append(BOJ3.host);                                      // výprava se překresluje — scéna se jen přestěhuje do nového obrazu
+  if (BOJ3.scena) { vs.classList.add("boj3"); boj3Data(m, false); return; }
+  if (BOJ3.nacita) return;
+  const host = BOJ3.host;
+  BOJ3.nacita = (async () => {
+    try {
+      if (!window.PIXI) await nactiSkript("lib/pixi-ks.js");
+      if (!window.KSBoj) await nactiSkript("souboj-scena.js");
+      if (BOJ3.host !== host) return;
+      const sc = await window.KSBoj.vytvor(host, { sfx: (n) => Zvuk.sfx(n) });
+      if (BOJ3.host !== host) { sc.znic(); return; }
+      BOJ3.scena = sc;
+      const st = RAID.st && RAID.st.mission;
+      if (st && st.phase === "combat") { document.querySelector(".vscene")?.classList.add("boj3"); boj3Data(st, true); }
+    } catch (err) {
+      console.warn("Souboj: živá scéna nejde, dřívější obraz", err);
+      BOJ3.nejde = true; boj3Konec();
+    } finally { BOJ3.nacita = null; }
+  })();
+}
+
 function drawRaid(view) {
   const st = RAID.st || {}, m = st.mission;
   const sc = raidScene(m);
+  if (!m || m.phase !== "combat") boj3Konec();
   document.documentElement.classList.toggle("bez-menu", !!m && m.status !== "lobby" && S.tab === "vyprava");   // r27-12: na výpravě a v boji bez spodního menu
   if (!m && !(st.locations || []).length && !RAID.dociti && !st._docteno) {   // r27-22: po návratu z výpravy (odpověď bez seznamu míst) načíst čerstvou přípravu
     RAID.dociti = true;
@@ -7144,6 +7231,7 @@ function drawRaid(view) {
   }
   const s = mountLive(view, { still: m.phase === "combat" });
   if (s && m.under) s.el.classList.add("is-night");
+  boj3Sync(view.querySelector(".vscene"), m);
   Zvuk.scene(m.under ? ["fire"] : ["forest"], { ...(S.me || {}), weather: m.weather || (S.me || {}).weather }, !!m.under);
   Zvuk.music(combat ? (e.boss ? "boss" : "boj") : "vyprava");
   if (RAID.panel) showRaidPanel(RAID.panel);

@@ -4777,3 +4777,9 @@ html.mobil .mesto-zpravy .prvni-den,html.mobil .mesto-zpravy .co-ted{display:non
 
 .mh-ryba.ry3 .ry-cas{width:min(420px,80%)}
 .mh-ryba.ry3 .mh-volba{padding:8px 10px}.mh-ryba.ry3 .mh-volba .ic{font-size:1.4rem}.mh-ryba.ry3 .lv3-dole{gap:5px}
+
+/* 1.0-3-58: souboj jako živá scéna (PixiJS) — staré figury a ukazatele se schovají, nadpis, čas a „Jsi na tahu“ zůstanou */
+.boj3-scena{position:absolute!important;inset:0;z-index:1!important;overflow:hidden;border-radius:inherit}
+.boj3-scena canvas{display:block;position:absolute;inset:0}
+.vscene.boj3 .stage,.vscene.boj3 .vfoe,.vscene.boj3 .vfoehud,.vscene.boj3 .vparty{visibility:hidden}
+.vscene.boj3 .vcas,.vscene.boj3 .vturn{z-index:4!important}
