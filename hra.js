@@ -3823,9 +3823,13 @@ const PLACES = {
       { go: "obchod/Písař", obr: "mesto-pisar", n: ["Písař", "Scribe"], d: ["Mapy, knihy, recepty", "Maps, books, recipes"] },
       { go: "obchod/Vetešník", obr: "mesto-vetesnik", n: ["Vetešník", "Junk dealer"], d: ["Všechno možné, výkup", "Odds and ends"] },
       { go: "obchod/Mlynář", obr: "mesto-mlyn", n: ["Mlynář", "Miller"], d: ["Obilí a mouka", "Grain and flour"] },
-      { panel: "carpenter", obr: "mesto-truhlar", n: ["Truhlář", "Carpenter"], d: ["Nábytek do domu", "Furniture for your home"] },
-      { go: "calounik", obr: "mesto-calounik", n: ["Čalouník", "Tapestry maker"], d: ["Tapety, čalouny a malby stěn", "Wall hangings and paintings"] },
-      { go: "aukce", obr: "mesto-aukce", n: ["Aukce hráčů", "Player auctions"], d: ["Rozklikni dražbu a přihoď", "Open an auction and bid"] },
+      // 1.0-3-66 (Pavel): truhlář a čalouník jen pro majitele domu, aukce od 5. úrovně — jinak zašedlé se zámkem
+      { panel: "carpenter", obr: "mesto-truhlar", n: ["Truhlář", "Carpenter"], d: ["Nábytek do domu", "Furniture for your home"],
+        lock: (m) => !m.house && !m.zk_vse, why: () => ["Truhlář dělá nábytek do domu — nejdřív si na radnici kup chalupu nebo dům.", "Buy a house first."] },
+      { go: "calounik", obr: "mesto-calounik", n: ["Čalouník", "Tapestry maker"], d: ["Tapety, čalouny a malby stěn", "Wall hangings and paintings"],
+        lock: (m) => !m.house && !m.zk_vse, why: () => ["Čalouník zdobí stěny domu — nejdřív si na radnici kup chalupu nebo dům.", "Buy a house first."] },
+      { go: "aukce", obr: "mesto-aukce", n: ["Aukce hráčů", "Player auctions"], d: ["Rozklikni dražbu a přihoď", "Open an auction and bid"],
+        lock: (m) => !!(m.zamky || {}).aukce && !m.zk_vse, why: (m) => [`Aukce hráčů se ti otevře od úrovně ${(m.zamky || {}).aukce}. Zatím máš úroveň ${m.level}.`, `Opens at level ${(m.zamky || {}).aukce}.`] },
       { go: "predat", obr: "mesto-trziste", n: ["Předat hráči", "Give to a player"], d: ["Pošli věc jinému hráči", "Hand an item to another player"] },   // 1.0-3-37
       { go: "kapsa/trziste", obr: "mesto-trziste", n: ["Sáhnout do cizího měšce", "Pick a pocket"], d: ["Jen lapka · v tlačenici na trhu", "Thief only"], when: (m) => m.origin === "lapka" },   // 1.0-3-41
       { go: "obchod/Pašerák", obr: "mesto-paserak", n: ["Pašerák", "Smuggler"], d: ["Jen v noci", "Night only"] }] },
@@ -7628,9 +7632,34 @@ async function setkaniObnov() {
   } else if (o) o.remove();
   if (b) { const z = b.querySelector(".setk-nove"); z.hidden = SETK.otevreno || nove <= 0; z.textContent = nove > 9 ? "9+" : String(Math.max(0, nove)); b.classList.toggle("on", SETK.otevreno); }
 }
+// 1.0-3-66 (Pavel): druhá družina při setkání nabídla obchod — vyskočí pergamen s přijetím / odmítnutím
+const NABIDKA = { videno: new Set() };
+function nabidkaObchodu(n) {
+  const stare = document.getElementById("nab-obchod");
+  if (!n) { if (stare) stare.remove(); return; }
+  if (NABIDKA.videno.has(n.mid) || stare) return;
+  const o = document.createElement("div");
+  o.id = "nab-obchod"; o.className = "rekap-obal";
+  const od = String(n.od || "").replace(/\*\*/g, "");
+  const spoj = n.co === "join";   // 1.0-3-66: i nabídka spojit se do družiny
+  o.innerHTML = `<div class="rekap vyp-pergamen nab-okno"><h2>${esc(spoj ? L(["Spojit se do družiny?", "Join forces?"]) : L(["Nabídka obchodu", "Trade offer"]))}</h2>
+    <p>${esc(spoj ? L([`${od || "Cizí družina"} u místa ${n.misto || ""} se chce přidat — půjdete dál spolu jako jedna družina. Přijmete?`, `${od || "The other party"} wants to join your party. Accept?`])
+      : L([`${od || "Cizí družina"} u místa ${n.misto || ""} nabízí obchod. Přijmete?`, `${od || "The other party"} offers to trade. Accept?`]))}</p>
+    <p class="muted small">${esc(spoj ? L(["Spojená družina má nejvýš 4 lidi a pokračuje jedna z výprav.", "At most 4 people; one of the expeditions continues."])
+      : L(["Když přijmete, každá strana může nabídnout věc za cenu a druhá ji koupí, nebo ne.", "If you accept, each side can offer items for a price."]))}</p>
+    <div class="row nab-tl"><button class="btn primary" data-nab="${spoj ? "join" : "trade"}">${esc(spoj ? L(["👥 Spojit se", "👥 Join"]) : L(["🤝 Přijmout obchod", "🤝 Accept"]))}</button>
+      <button class="btn" data-nab="pass">${esc(L(["Odmítnout", "Decline"]))}</button></div></div>`;
+  document.body.appendChild(o);
+  Zvuk.sfx("stranka");
+  o.querySelectorAll("[data-nab]").forEach((b) => b.onclick = async () => {
+    NABIDKA.videno.add(n.mid); o.remove();
+    await raidClick(`ks:meet:${n.mid}:c-${b.dataset.nab}`, [], b);
+  });
+}
 function drawRaid(view) {
   const st = RAID.st || {}, m = st.mission;
   setkaniIkona(m && m.status === "active" ? m.setkani || "" : "");
+  nabidkaObchodu(m && m.status === "active" ? m.nabidka : null);   // 1.0-3-66
   const sc = raidScene(m);
   if (!m || m.phase !== "combat") boj3Konec();
   document.documentElement.classList.toggle("bez-menu", !!m && m.status !== "lobby" && S.tab === "vyprava");   // r27-12: na výpravě a v boji bez spodního menu

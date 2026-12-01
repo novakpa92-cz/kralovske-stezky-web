@@ -5162,3 +5162,6 @@ html.mobil .toast{width:calc(100vw - 48px)}
 .stage.s-svetlem .pic .spot.osvetleny{filter:sepia(.25) brightness(1.08)}
 .stage.s-svetlem .pic .spot.osvetleny::after{opacity:1}
 .stage.s-svetlem .mm-tma{background:rgba(4,6,16,.22)}
+/* 1.0-3-66: nabídka obchodu při setkání */
+.nab-okno{max-width:440px;text-align:center}
+.nab-okno .nab-tl{justify-content:center;gap:10px;margin-top:12px}
