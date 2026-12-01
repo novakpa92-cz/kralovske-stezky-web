@@ -143,7 +143,7 @@
       const d = ZVIRE[druh] || ZVIRE["Srnec"];
       const dpr = Math.min(2, window.devicePixelRatio || 1), potreba = d.vyska / (d.box[3] - d.box[1]) * 2.2 * dpr * Math.max(app.screen.width / W, app.screen.height / H);
       const tex = PIXI.Texture.from(await nactiObrazek(o.zvire(d.soubor), clamp(potreba, 380, 1536)));
-      if (st.mesh) st.mesh.destroy();
+      if (st.mesh) { const stary = st.mesh; stary.removeFromParent(); requestAnimationFrame(() => stary.destroy()); }   // 1.0-3-64: zničit až po snímku
       const mesh = new PIXI.MeshPlane({ texture: tex, verticesX: 22, verticesY: 22 });
       const tw = tex.width, th = tex.height, sc = d.vyska / ((d.box[3] - d.box[1]) * th);
       mesh.pivot.set(((d.box[0] + d.box[2]) / 2) * tw, d.box[3] * th);
@@ -340,7 +340,7 @@
         if (st.cil) { const g = new PIXI.Graphics(); kresliSip(g, st.cil.x - 30, st.cil.y + 30, st.cil.x + 20, st.cil.y + 60, 0.8); sipky.addChild(g); }
       } else { st.cervena = 1; o.sfx && o.sfx("lov-utok"); if (navigator.vibrate) navigator.vibrate([90, 40, 160]); }
     }
-    function znic() { try { app.destroy(true, { children: true, texture: false }); } catch { /* už pryč */ } }
+    function znic() { const gl0 = app.renderer && app.renderer.gl; try { app.destroy(true, { children: true, texture: false }); } catch { /* už pryč */ } try { const ext = gl0 && gl0.getExtension("WEBGL_lose_context"); if (ext) ext.loseContext(); } catch { /* 1.0-3-64: kontext vrátit prohlížeči hned */ } }
 
     const cv = app.canvas; cv.style.touchAction = "none";
     cv.addEventListener("pointerdown", (e) => { if (e.pointerType !== "mouse" || e.button === 0) { napni(); cv.setPointerCapture(e.pointerId); } });

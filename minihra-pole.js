@@ -141,7 +141,7 @@
         const c = st.castice[i]; c.t += dt;
         c.vy += c.g * dt; c.s.x += c.vx * dt; c.s.y += c.vy * dt; c.s.rotation += dt / 200;
         const z = c.t / c.zivot; c.s.alpha = 1 - z;
-        if (z >= 1) { c.s.destroy(); st.castice.splice(i, 1); }
+        if (z >= 1) { c.s.removeFromParent(); c.s.destroy(); st.castice.splice(i, 1); }
       }
       if (st.konec) { st.konecT += dt; if (st.konecT < 900 && st.sc >= 3 && rnd() < dt / 40) plevy(200 + rnd() * 880, 200, 2, 0.4, 0xffe08a); }
     });
@@ -174,7 +174,7 @@
         default: break;
       }
     }
-    function znic() { host.removeEventListener("pointermove", pohyb); try { app.destroy(true, { children: true, texture: false }); } catch { /* už pryč */ } }
+    function znic() { host.removeEventListener("pointermove", pohyb); const gl0 = app.renderer && app.renderer.gl; try { app.destroy(true, { children: true, texture: false }); } catch { /* už pryč */ } try { const ext = gl0 && gl0.getExtension("WEBGL_lose_context"); if (ext) ext.loseContext(); } catch { /* 1.0-3-64: kontext vrátit prohlížeči hned */ } }
     return { fx, znic, st };
   }
 

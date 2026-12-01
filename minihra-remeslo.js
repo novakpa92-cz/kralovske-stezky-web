@@ -150,7 +150,7 @@
         const z = c.t / c.zivot;
         if (c.druh === "para") { c.s.alpha = Math.sin(Math.min(1, z) * Math.PI) * (kov ? 0.35 : 0.18); c.s.scale.set(c.s.scale.x + dt * 0.0006); }
         else c.s.alpha = 1 - z;
-        if (z >= 1) { c.s.destroy(); st.castice.splice(i, 1); }
+        if (z >= 1) { c.s.removeFromParent(); c.s.destroy(); st.castice.splice(i, 1); }
       }
       if (st.konec) {
         st.konecT += dt;
@@ -260,7 +260,7 @@
         default: break;
       }
     }
-    function znic() { try { app.destroy(true, { children: true, texture: false }); } catch { /* už pryč */ } }
+    function znic() { const gl0 = app.renderer && app.renderer.gl; try { app.destroy(true, { children: true, texture: false }); } catch { /* už pryč */ } try { const ext = gl0 && gl0.getExtension("WEBGL_lose_context"); if (ext) ext.loseContext(); } catch { /* 1.0-3-64: kontext vrátit prohlížeči hned */ } }
     return { fx, znic, st };
   }
 

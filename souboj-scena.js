@@ -264,19 +264,19 @@
             g.arc(s.x, s.y, 120, Math.min(a0, a1), Math.max(a0, a1)).stroke({ width: 10 * (1 - q), color: s.barva, alpha: 0.9 * (1 - q) });
             return true;
           }
-          g.destroy(); return false;
+          g.removeFromParent(); g.destroy(); return false;
         }
         p.vy += 0.0012 * dt; p.s.x += p.vx * dt; p.s.y += p.vy * dt; p.s.alpha = 1 - p.t / p.zivot;
-        if (p.t >= p.zivot) { p.s.destroy(); return false; } return true;
+        if (p.t >= p.zivot) { (p.s.removeFromParent(), p.s.destroy()); return false; } return true;
       });
       st.cisla = st.cisla.filter((c) => {
         c.cas += dt; const q = c.cas / 1100;
         c.t.y = c.y0 - ease(Math.min(1, q)) * 70; c.t.alpha = q < 0.7 ? 1 : 1 - (q - 0.7) / 0.3; c.t.scale.set(q < 0.12 ? 0.6 + q * 4 : 1);
-        if (q >= 1) { c.t.destroy(); return false; } return true;
+        if (q >= 1) { (c.t.removeFromParent(), c.t.destroy()); return false; } return true;
       });
     });
 
-    function znic() { try { app.destroy(true, { children: true, texture: false }); } catch { /* pryč */ } }
+    function znic() { const gl0 = app.renderer && app.renderer.gl; try { app.destroy(true, { children: true, texture: false }); } catch { /* pryč */ } try { const ext = gl0 && gl0.getExtension("WEBGL_lose_context"); if (ext) ext.loseContext(); } catch { /* 1.0-3-64: kontext vrátit prohlížeči hned */ } }
     return { nastav, akce, znic, nastavCil: (k) => { st.cil = k; } };
   }
 

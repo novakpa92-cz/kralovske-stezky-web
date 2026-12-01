@@ -137,7 +137,7 @@
       });
       st.kapky = st.kapky.filter((k) => {
         k.t += dt; k.vy += 0.0014 * dt; k.s.x += k.vx * dt; k.s.y += k.vy * dt; k.s.alpha = 1 - k.t / k.zivot;
-        if (k.t >= k.zivot) { k.s.destroy(); return false; } return true;
+        if (k.t >= k.zivot) { (k.s.removeFromParent(), k.s.destroy()); return false; } return true;
       });
       // splávek
       let px = SPLAVEK.x, py = SPLAVEK.y, nahore = 0; void nahore;
@@ -257,7 +257,7 @@
       if (druh === "ulovek") { cakanec(st.ryba.x, st.ryba.y, 22, 1.4); st.otres = 3; o.sfx && o.sfx("voda"); }
       else { st.otres = 6; o.sfx && o.sfx("ryba-prasklo"); if (navigator.vibrate) navigator.vibrate([80, 40, 120]); }
     }
-    function znic() { try { app.destroy(true, { children: true, texture: false }); } catch { /* už pryč */ } }
+    function znic() { const gl0 = app.renderer && app.renderer.gl; try { app.destroy(true, { children: true, texture: false }); } catch { /* už pryč */ } try { const ext = gl0 && gl0.getExtension("WEBGL_lose_context"); if (ext) ext.loseContext(); } catch { /* 1.0-3-64: kontext vrátit prohlížeči hned */ } }
     app.canvas.addEventListener("pointerdown", () => o.klik && o.klik());
     return { update, zaseknout, konec, znic };
   }

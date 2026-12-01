@@ -386,15 +386,15 @@
       // částice
       st.jiskry = st.jiskry.filter((j) => {
         j.t += dt; j.vy += 0.0012 * dt; j.s.x += j.vx * dt; j.s.y += j.vy * dt; j.s.alpha = 1 - j.t / j.zivot;
-        if (j.t >= j.zivot) { j.s.destroy(); return false; } return true;
+        if (j.t >= j.zivot) { (j.s.removeFromParent(), j.s.destroy()); return false; } return true;
       });
       st.zare = st.zare.filter((z) => {
         z.t += dt; const q = z.t / z.zivot; z.s.alpha = (1 - q) * 0.9; z.s.scale.set(z.vel * (0.6 + q * 0.8));
-        if (q >= 1) { z.s.destroy(); return false; } return true;
+        if (q >= 1) { (z.s.removeFromParent(), z.s.destroy()); return false; } return true;
       });
       st.zlomky = st.zlomky.filter((z) => {
         z.t += dt; z.vy += 0.0016 * dt; z.g.x += z.vx * dt; z.g.y += z.vy * dt; z.g.rotation += z.vr * dt; z.g.alpha = Math.max(0, 1 - z.t / 1300);
-        if (z.t > 1300) { z.g.destroy(); return false; } return true;
+        if (z.t > 1300) { (z.g.removeFromParent(), z.g.destroy()); return false; } return true;
       });
       // server neodpověděl — povolit napětí
       if (st.odeslano && performance.now() - st.ceka > 8000) pust(true);
@@ -492,7 +492,7 @@
       requestAnimationFrame(krok);
     }
 
-    function znic() { try { app.destroy(true, { children: true, texture: true }); } catch { /* už pryč */ } }
+    function znic() { const gl0 = app.renderer && app.renderer.gl; try { app.destroy(true, { children: true, texture: true }); } catch { /* už pryč */ } try { const ext = gl0 && gl0.getExtension("WEBGL_lose_context"); if (ext) ext.loseContext(); } catch { /* 1.0-3-64: kontext vrátit prohlížeči hned */ } }
 
     return {
       update, otevri, znic, napni, povol,
