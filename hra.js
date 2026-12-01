@@ -1358,6 +1358,8 @@ VIEWS.admin = async (view) => {
           <button class="btn primary" data-upoz="1">Poslat hráči</button><button class="btn" data-upoz="vsem">Poslat všem</button></div></div>
         <div class="vl-box"><small>Jméno</small><div class="vl-form"><label>Nové jméno (2–32 znaků) <input id="a-jm" maxlength="32" value="${esc(vy ? vy.name : "")}"></label><button class="btn primary" data-hr="jmeno">Přejmenovat</button></div></div>
         <div class="vl-box"><small>Groše</small><div class="vl-form"><label>Počet (záporný ubere) <input type="number" id="a-gr" value="100"></label><button class="btn primary" data-hr="penize">Připsat</button></div></div>
+        <div class="vl-box"><small>Zaseknutá výprava${vy && vy.vyprava ? " — " + esc(vy.vyprava) : ""}</small><div class="vl-form"><button class="btn primary" data-hr="uvolnit"${vy && vy.vyprava ? "" : " disabled"}>Vrátit do města</button></div>
+          <span>Ukončí jeho výpravu návratem do města (bez ztrát z pádu, nález si nechá). V družině ho jen odebere, ostatní pokračují.</span></div>
         <div class="vl-box"><small>Pověst (teď ${vy ? vy.povest ?? 0 : 0})</small><div class="vl-form"><label>Body (záporné uberou) <input type="number" id="a-pov" value="10"></label>
           <button class="btn primary" data-hr="povest">Přidat</button><button class="btn" data-hr="povest_nastavit">Nastavit na</button></div>
           <span>V rozpisu pověsti se ukáže jako „úprava správcem“.</span></div>
