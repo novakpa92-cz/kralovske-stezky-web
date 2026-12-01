@@ -3730,7 +3730,7 @@ input[type=range]{accent-color:#a3241b}
 /* 1.0-1: vztah obchodníka v hlavičce obchodu */
 .obchod-stav .ob-vztah{display:flex;flex-direction:column;align-items:center;gap:2px;margin:0 auto;min-width:170px;text-align:center}
 .ob-vztah small{font-size:.68rem;letter-spacing:.12em;text-transform:uppercase;color:#a89068}
-.ob-vztah b{font-size:1rem;color:#e9d8ae}.ob-vztah.spojenec b,.ob-vztah.prizen b{color:#b9dc8e}.ob-vztah.neduvera b{color:#f0c890}.ob-vztah.nepritel b{color:#f0a8a0}
+.ob-vztah b{font-size:1rem;color:#e9d8ae}.ob-vztah.spojenec b,.ob-vztah.prizen b{color:#b9dc8e}.ob-vztah.znamy b{color:#d8e0a8}.ob-vztah.neduvera b{color:#f0c890}.ob-vztah.nepritel b{color:#f0a8a0}
 .ob-vztah em{font-style:normal;font-size:.74rem;color:#c9b38a}
 .ob-vztah .li-body{width:140px;margin:2px 0}
 
@@ -4729,7 +4729,11 @@ html.mobil .prvni-den .pd-krok{margin:0 0 6px}
 html.mobil .co-ted.m-kratce{padding:6px 10px;margin:0 0 10px}
 html.mobil .co-ted.m-kratce .sect{display:none}
 html.mobil .co-ted.m-kratce .co-ted-radek:nth-of-type(n+3){display:none}
-html.mobil .mesto-zpravy .prvni-den,html.mobil .mesto-zpravy .co-ted{display:none}
+html.mobil .mesto-zpravy .prvni-den{display:none}
+/* 1.0-3-59: na mobilu v Kronice jen týdenní úkoly (Co teď a svátek jsou nad mapou) */
+html.mobil .mesto-zpravy .co-ted>.sect,html.mobil .mesto-zpravy .co-ted>.co-ted-radek,html.mobil .mesto-zpravy .co-ted>.svatek{display:none}
+html.mobil .mesto-zpravy .co-ted:not(:has(.tyden,.stavba-pruh)){display:none}
+html.mobil .mesto-zpravy .co-ted .tyden{margin-top:0;border-top:0;padding-top:0}
 
 /* 1.0-3-57: páčení jako živá scéna (PixiJS) */
 .mh-zamek.zk3{padding:14px 16px 12px;gap:6px}
@@ -4783,3 +4787,262 @@ html.mobil .mesto-zpravy .prvni-den,html.mobil .mesto-zpravy .co-ted{display:non
 .boj3-scena canvas{display:block;position:absolute;inset:0}
 .vscene.boj3 .stage,.vscene.boj3 .vfoe,.vscene.boj3 .vfoehud,.vscene.boj3 .vparty{visibility:hidden}
 .vscene.boj3 .vcas,.vscene.boj3 .vturn{z-index:4!important}
+
+/* 1.0-3-59: týdenní úkoly ve stejné kartě jako „Co teď dělat“ */
+.co-ted .tyden{margin-top:6px}
+.co-ted .co-ted-radek+.tyden{border-top:1px solid #8a6a3c66;padding-top:10px;margin-top:8px}
+.tyden .sect{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.tyden .sect small{font:600 .78rem var(--sans,inherit);opacity:.7;text-transform:none;letter-spacing:0}
+.ty-radek{display:flex;align-items:center;gap:10px;padding:7px 2px}
+.ty-radek .ic{width:1.6em;text-align:center;font-size:1.05rem}
+.ty-text{flex:1;min-width:0;font-size:.92rem;line-height:1.25}
+.ty-bar{display:block;height:5px;margin-top:5px;border-radius:3px;background:#1a110b;border:1px solid #8a6a3c55;overflow:hidden}
+.ty-bar b{display:block;height:100%;background:linear-gradient(90deg,#b8862e,#f2c94c)}
+.ty-cislo{font:700 .85rem var(--serif);color:#e9d28f;min-width:2.8em;text-align:right}
+.ty-radek.hotovo{opacity:.62}.ty-radek.hotovo .ic{color:#9fd27a}.ty-radek.hotovo .ty-bar b{background:#7fae5a}
+.ty-vymen{background:transparent;border:1px solid #8a6a3c66;border-radius:50%;width:26px;height:26px;color:#c9a55a;cursor:var(--k-klik,pointer);padding:0;line-height:1}
+.ty-vymen:hover{background:#ffffff10}
+.ty-odmena{margin:6px 0 0;font-size:.78rem;opacity:.72;font-style:italic}
+
+/* 1.0-3-59: společná stavba města — proužek na mapě a okno */
+.mesto-mapa{position:relative}
+.stavba-pruh{position:absolute;left:12px;top:12px;z-index:5;display:flex;align-items:center;gap:8px;max-width:min(320px,70%);padding:6px 12px 6px 8px;border-radius:12px;
+  border:1px solid #c9a55a;background:#1a110bdd;color:#f3e6c8;font:inherit;cursor:var(--k-klik,pointer);box-shadow:0 4px 14px #0008;text-align:left}
+.stavba-pruh:hover{background:#2a1c10ee}
+.stavba-pruh .ic{font-size:1.2rem}
+.stavba-pruh .sp-text{flex:1;min-width:0}.stavba-pruh .sp-text b{display:block;font:700 .85rem var(--serif);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stavba-pruh .sp-pct{font:700 .85rem var(--serif);color:#f2c94c}
+.stavba-panel{max-width:560px;width:min(560px,94vw);max-height:88vh;overflow:auto}
+.stavba-panel h3{margin:2px 0 4px;font-family:var(--serif)}
+.stavba-panel .sect{display:flex;justify-content:space-between;align-items:baseline;margin-top:12px}
+.stavba-panel .sect small{opacity:.7;text-transform:none;letter-spacing:0;font-size:.78rem}
+.sp-velky{display:flex;align-items:center;gap:10px;margin:8px 0}.sp-velky .ty-bar{flex:1;height:12px;margin:0}.sp-velky span{font:700 .85rem var(--serif);white-space:nowrap}
+.sp-bonus{margin:4px 0 0;font-size:.9rem}
+.sp-dary{flex-wrap:wrap;gap:8px}
+.sp-veci{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;margin-top:6px}
+.sp-vec{display:flex;justify-content:space-between;gap:6px;padding:6px 10px;border-radius:8px;border:1px solid #8a6a3c88;background:#2a1c10;color:inherit;font:inherit;font-size:.85rem;cursor:var(--k-klik,pointer);text-align:left}
+.sp-vec b{color:#f2c94c}
+.sp-darci{margin:6px 0 0;padding-left:20px}.sp-darci li{display:flex;justify-content:space-between;max-width:320px}.sp-darci span{opacity:.75}
+.sp-hotove{margin-top:10px}.sp-hotove p{margin:6px 0}
+@media (max-width:760px){.stavba-pruh{top:8px;left:8px;padding:5px 10px 5px 6px}}
+
+/* 1.0-3-59: svátky — řádek v kartě „Co teď dělat“ a výzdoba náměstí */
+.svatek{display:flex;align-items:center;gap:10px;padding:8px 10px;margin:-2px -4px 8px;border-radius:10px;background:linear-gradient(90deg,#3a1d10cc,#2a1c10aa);border:1px solid #c9a55a88}
+.svatek .ic{font-size:1.5rem}
+.sv-text{flex:1;min-width:0}.sv-text b{display:block;font:700 1rem var(--serif);color:#ffe0a0}.sv-text small{display:block;font-size:.78rem;opacity:.8;line-height:1.25}
+.sv-hotovo{font-size:.8rem;color:#9fd27a;white-space:nowrap}
+.townmap.vyzdoba-snih::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:3;
+  background-image:radial-gradient(2px 2px at 20px 30px,#fff,transparent),radial-gradient(2.5px 2.5px at 120px 80px,#fffd,transparent),radial-gradient(1.6px 1.6px at 200px 150px,#fff,transparent),
+    radial-gradient(2px 2px at 60px 200px,#fffc,transparent),radial-gradient(3px 3px at 260px 40px,#fffa,transparent),radial-gradient(1.8px 1.8px at 300px 230px,#fff,transparent);
+  background-size:320px 260px;animation:snezi 14s linear infinite;opacity:.85}
+.townmap.vyzdoba-snih::before{content:"";position:absolute;inset:0;pointer-events:none;z-index:2;background:radial-gradient(ellipse at 50% 30%,#ffd08a22,transparent 60%),linear-gradient(#dfe8ff14,#0000 40%)}
+@keyframes snezi{from{background-position:0 0,0 0,0 0,0 0,0 0,0 0}to{background-position:40px 260px,-30px 260px,20px 260px,-10px 260px,30px 260px,-20px 260px}}
+@media (prefers-reduced-motion:reduce){.townmap.vyzdoba-snih::after{animation:none}}
+/* 1.0-3-59 (Pavel: přehledné, nezahlcené): hustší řádky v kartě na náměstí */
+.co-ted .co-ted-radek{padding:6px 2px;font-size:.92rem;line-height:1.25}
+.co-ted .ty-radek{padding:5px 2px}
+.rk-odp{display:block;font-size:.7rem;color:#9fd27a;font-style:normal}
+/* 1.0-3-59: týdenní žebříčky v kronice */
+.zebricky .zb-radek{display:flex;align-items:center;gap:8px;padding:4px 0;font-size:.9rem}
+.zebricky .zb-radek .ic{width:1.5em;text-align:center}.zebricky .zb-radek b{margin-left:auto;font-family:var(--serif)}.zebricky .zb-radek small{opacity:.7;min-width:2em;text-align:right}
+
+/* 1.0-3-59: živá mapa výpravy — mlha, cesty, figurka družiny */
+.mmapa.zive{container-type:inline-size}
+.mm-svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
+.mm-mlha{fill:#d6c290;opacity:.97}
+.mm-mlha-mraky{opacity:.55;mix-blend-mode:multiply}
+.mm-svg line.znama{stroke:#4a2c12;stroke-width:2.6;stroke-dasharray:7 7;opacity:.9}
+.mm-svg line.prosla{stroke:#7a1f14;stroke-width:3.2;stroke-linecap:round;opacity:.85}
+.mmapa.zive .mm-misto{z-index:2}
+.mm-misto.nezname b{opacity:.7;font-style:italic}
+.mm-figurka{position:absolute;z-index:3;width:30px;height:40px;transform:translate(-50%,-92%);pointer-events:none;
+  background:radial-gradient(circle at 50% 34%,#f6d98a 0 22%,#9a6a20 23% 30%,transparent 31%),linear-gradient(#0000 55%,#0000 55%);
+  filter:drop-shadow(0 3px 3px #000b)}
+.mm-figurka::before{content:"";position:absolute;left:50%;top:6px;width:3px;height:32px;margin-left:-1.5px;background:#3a2410;border-radius:2px}
+.mm-figurka::after{content:"";position:absolute;left:50%;top:6px;width:16px;height:12px;background:#8a1f14;clip-path:polygon(0 0,100% 15%,70% 50%,100% 85%,0 100%);border:0}
+.mm-figurka{background:radial-gradient(ellipse at 50% 96%,#000a 0 30%,transparent 32%)}
+.mm-figurka.jde{animation:mmJde 1.6s cubic-bezier(.45,.05,.3,1) both}
+@keyframes mmJde{from{translate:var(--od-x) var(--od-y)}to{translate:0 0}}
+.mm-figurka.jde::after{animation:mmVlajka .4s ease-in-out 4 alternate}
+@keyframes mmVlajka{from{transform:skewY(-6deg)}to{transform:skewY(6deg)}}
+@media (prefers-reduced-motion:reduce){.mm-figurka.jde{animation:none}}
+
+/* 1.0-3-59: na mobilu stavba v Kronice (na mapě by se odrolovala), na mapě jen na počítači */
+html.mobil .mesto-mapa .stavba-pruh{display:none}
+.stavba-pruh.v-karte{position:static;max-width:none;width:100%;margin:0 0 10px;box-shadow:none}
+html.mobil .mesto-zpravy .co-ted>.stavba-pruh.v-karte{display:flex}
+
+/* 1.0-3-59 přehlednost: jeden pás Postavy (Přehled · Schopnosti · Dovednosti · Účinky · Výbava · Mazlíček) */
+.pp-pas{display:flex;gap:0;margin:0 0 12px;border:1px solid #8a6a3c;border-radius:4px;background:#1a120b;overflow-x:auto;scrollbar-width:none;box-shadow:0 4px 14px #0008}
+.pp-pas::-webkit-scrollbar{display:none}
+.pp-pas button{flex:1 0 auto;display:flex;align-items:center;justify-content:center;gap:6px;border:0;border-right:1px solid #8a6a3c55;background:none;color:#c9ad7a;padding:10px 16px;font-family:Cinzel,serif;font-size:13px;letter-spacing:.08em;text-transform:uppercase;cursor:var(--k-klik);white-space:nowrap}
+.pp-pas button:last-child{border-right:0}
+.pp-pas button:hover{color:#f1e2bd;background:#2a1d10}
+.pp-pas button.on{color:#2b1d12;background:linear-gradient(#e9cf8f,#c9a55a);font-weight:700}
+.pp-pas button:nth-last-child(2){border-left:2px solid #8a6a3c}   /* Výbava a Mazlíček odděleně od karet postavy */
+.pp-zn{display:inline-block;min-width:18px;padding:1px 5px;border-radius:9px;background:#b8321f;color:#fff3dc;font:700 11px/16px Georgia,serif;font-style:normal;letter-spacing:0;text-transform:none;text-align:center;box-shadow:0 0 6px #e0533f88}
+.pp-zn.tichy{background:#6b5030;box-shadow:none}
+.pp-zn.tichy.zle{background:#7a1f14}
+.pp-zn.vl{margin-left:8px;font-size:10px}
+/* mobil: vše vidět najednou ve dvou řádcích (žádné schované položky za okrajem) */
+html.mobil .pp-pas{display:flex;flex-wrap:wrap;margin:0 0 8px;border-radius:3px;overflow:visible}
+html.mobil .pp-pas button{padding:9px 2px;font-size:clamp(8px,2.5vw,10.5px);letter-spacing:.02em;gap:3px;border-bottom:1px solid #8a6a3c55;min-width:0}
+html.mobil .pp-pas button{flex:1 0 25%;max-width:25%}
+html.mobil .pp-pas button:nth-child(n+5){flex-basis:33.34%;max-width:33.34%;border-bottom:0}
+html.mobil .pp-pas button:nth-child(4),html.mobil .pp-pas button:last-child{border-right:0}
+html.mobil .pp-pas button:nth-last-child(2){border-left:0}
+html.mobil .pp-pas .pp-zn{min-width:14px;padding:0 3px;font-size:9px;line-height:14px}
+html .hero-karty nav.hk-zalozky[hidden]{display:none!important}
+main[data-tab="hero"] .hh-cas{display:none}   /* datum a čas jsou v horní liště */
+
+/* 1.0-3-59 přehlednost náměstí (PC): týden sbalený, vyhláška proužek, sloupec max. výšky mapy */
+html:not(.mobil) .mesto-zpravy{overflow-y:auto;scrollbar-width:thin;scrollbar-color:#8a6a3c transparent}
+.tyden.sbaleny{display:flex;align-items:center;gap:8px;width:100%;margin-top:8px;padding:9px 6px 4px;border:0;border-top:1px solid #8a6a3c44;background:none;color:inherit;font:inherit;text-align:left;cursor:var(--k-klik)}
+.tyden.sbaleny:hover b{color:#f1e2bd}
+.tyden.sbaleny b{font-family:Cinzel,serif;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:#d8bd85;font-weight:600}
+.tyden.sbaleny small{margin-left:auto;color:#bfa577}
+.tyden.sbaleny .sipka,.ty-sbal{color:#c9a55a}
+.ty-tecky{display:flex;gap:4px}
+.ty-tecky i{width:9px;height:9px;border-radius:50%;border:1px solid #c9a55a;background:transparent}
+.ty-tecky i.pul{background:linear-gradient(90deg,#c9a55a 50%,transparent 50%)}
+.ty-tecky i.ok{background:#c9a55a}
+.ty-sbal{border:0;background:none;cursor:var(--k-klik);font-size:12px;padding:0 6px 0 0}
+details.vyhlaska.kratka{padding:0}
+details.vyhlaska.kratka>summary{display:flex;align-items:center;gap:10px;list-style:none;cursor:var(--k-klik);padding:10px 14px}
+details.vyhlaska.kratka>summary::-webkit-details-marker{display:none}
+details.vyhlaska.kratka .vy-t{display:flex;flex-direction:column;min-width:0}
+details.vyhlaska.kratka .vy-t small{font-family:Cinzel,serif;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:#c9a55a}
+details.vyhlaska.kratka .vy-t b{font-size:16px;color:#f1e2bd}
+details.vyhlaska.kratka .pozn{margin:0 0 0 auto;white-space:nowrap;font-size:12px}
+details.vyhlaska.kratka>.dtext{padding:0 14px 12px}
+
+/* 1.0-3-59 Deník v 5 kapitolách */
+.dk-zalozky .dk-kr{display:none}
+.dk-pod{margin-left:auto;display:flex;border:1px solid #8a6a3c;border-radius:4px;overflow:hidden}
+.dk-pod button{border:0;background:#1a120b;color:#c9ad7a;padding:8px 16px;font-family:Cinzel,serif;font-size:12px;letter-spacing:.08em;text-transform:uppercase;cursor:var(--k-klik)}
+.dk-pod button+button{border-left:1px solid #8a6a3c}
+.dk-pod button.on{background:linear-gradient(#e9cf8f,#c9a55a);color:#2b1d12;font-weight:700}
+html.mobil .dk-zalozky.dk-5,.denik-kniha .dk-zalozky.dk-5{}
+@media (max-width:760px){
+  .dk-zalozky.dk-5{display:flex!important;grid-template-columns:none!important;gap:3px!important}
+  .dk-zalozky.dk-5 button{flex:1 1 0!important;min-width:0;padding:9px 2px!important;font-size:clamp(9px,2.7vw,12px)!important;flex-direction:column;gap:1px!important}
+  .dk-zalozky.dk-5 .dk-dl{display:none}.dk-zalozky.dk-5 .dk-kr{display:inline}
+  .dk-hlava{flex-wrap:wrap}.dk-pod{margin:6px 0 0;width:100%}.dk-pod button{flex:1;padding:8px 4px;font-size:11px}
+}
+html.mobil .dk-zalozky.dk-5{display:flex!important;grid-template-columns:none!important;gap:3px!important}
+html.mobil .dk-zalozky.dk-5 button{flex:1 1 0!important;min-width:0;padding:9px 2px!important;font-size:clamp(9px,2.7vw,12px)!important;flex-direction:column;gap:1px!important}
+html.mobil .dk-zalozky.dk-5 .dk-dl{display:none}html.mobil .dk-zalozky.dk-5 .dk-kr{display:inline}
+html.mobil .dk-hlava{flex-wrap:wrap}html.mobil .dk-pod{margin:6px 0 0;width:100%}html.mobil .dk-pod button{flex:1;padding:8px 4px;font-size:11px}
+.mmapa.zive .mm-titul{z-index:2}
+.svatek .sv-ok{font:600 11px Georgia,serif;color:#c9a55a;margin-left:4px}
+/* 1.0-3-59: mobil — hlavička deníku na jeden řádek (pečeť a podtitul jen na počítači) */
+html.mobil .denik-kniha:not(.ostatni-kniha) .dk-hlava .pecet,html.mobil .denik-kniha:not(.ostatni-kniha) .dk-hlava small{display:none}
+html.mobil .denik-kniha:not(.ostatni-kniha) .dk-hlava{padding:0 0 8px;margin-bottom:8px}
+html.mobil .denik-kniha:not(.ostatni-kniha) .dk-hlava h2{font-size:26px}
+
+/* 1.0-3-59 jednotné Zpět vlevo nahoře */
+#view.ma-zpet-hore{position:relative}
+#view .zpet-skryty{display:none!important}
+.zpet-hore{position:absolute;left:24px;top:50%;transform:translateY(-50%);z-index:8;display:inline-flex;align-items:center;gap:6px;padding:7px 16px 7px 12px;border:1px solid #c9a55a;border-radius:3px;
+  background:#1a120b;color:#f1e2bd;font-family:Cinzel,serif;font-size:12px;letter-spacing:.1em;text-transform:uppercase;cursor:var(--k-klik);box-shadow:0 3px 10px #000a}
+.zpet-hore:hover{background:#2a1d10;border-color:#e9cf8f}
+html.mobil .zpet-hore{position:sticky;top:6px;left:auto;transform:none;margin:0 0 8px;display:flex;width:max-content}
+.tabs .zpet-hore{text-decoration:none;min-width:0;flex-direction:row}
+.zpet-hore{text-decoration:none}
+.mm-svg line.neznama{stroke-width:2.6;stroke-dasharray:7 7;stroke-linecap:round}
+.mm-svg line.neznama{stroke:#4a2c12;stroke-dasharray:6 5}
+.mm-svg line.neznama{stroke:#3b230e;stroke-width:3.2;stroke-dasharray:8 6}
+
+/* 1.0-3-59 (Pavel): popisky na mapě města méně výrazné, zvýrazní se až pod myší */
+@media (hover:hover){
+  .townmap .spot span{background:#f3e6c366!important;border-color:transparent!important;box-shadow:none!important;color:#3a1a0c!important;opacity:.8;
+    text-shadow:0 0 3px #f3e6c3,0 0 6px #f3e6c3;transition:opacity .18s,background .18s,transform .18s,color .18s}
+  .townmap .spot:hover span,.townmap .spot:focus-visible span,.townmap .spot.pulz span{opacity:1;background:#f3e6c3f5!important;color:#5a1510!important;box-shadow:0 2px 8px #0006!important;border-color:#8a6a3c!important}
+  .townmap .spot.zamceno span{background:#3a2c1c66!important;color:#e6d4ac!important;text-shadow:0 0 3px #000}
+  .townmap .spot.zamceno:hover span{background:#3a2c1cee!important}
+}
+
+/* 1.0-3-59 zámky podle úrovně */
+.spot .spot-ur{margin-left:6px;padding:0 5px;border-radius:2px;background:#7a1f14;color:#f3e6c3;font:700 10px/16px Georgia,serif;letter-spacing:0;vertical-align:1px}
+.vyh-pov{margin:-4px 0 8px;font-size:.88rem;color:#6b5030;font-style:italic}
+.vyh-pov.malo,.vyh-pov.malo b{color:#a3140e}
+.vp-volba.zamcena{opacity:.55;filter:grayscale(.7);cursor:default;pointer-events:none}
+.vp-volba.zamcena small{color:#ff9a84}
+.pr-lvl{flex-basis:100%;margin:0 0 6px;color:#a3140e;font-weight:700;font-size:.9rem}
+.pn-dl.nad-ur img{filter:grayscale(.85) brightness(.75)}
+.pn-dl.nad-ur::after{content:"🔒";position:absolute;left:3px;top:2px;font-size:11px}
+.dv-ted{display:block;margin-top:3px;font-size:.72rem;line-height:1.2;color:#6b5030;font-style:italic}
+.zakazka-box{margin:0 0 10px;border:1px solid #c9a55a;border-radius:4px;background:#2a1d10}
+.zakazka-box>summary{cursor:var(--k-klik);padding:10px 12px;color:#f1e2bd;font-weight:700;list-style:none}
+.zakazka-box>summary::-webkit-details-marker{display:none}
+.mistr-radek.zakazka{border-color:#c9a55a}
+
+/* 1.0-3-59 živá scéna řemeslné minihry (kovárna, vaření) */
+.mp.mp-pixi{position:relative;min-height:min(78vh,640px);justify-content:flex-start;padding:12px 10px;border-radius:8px;overflow:hidden;background:#0b0704}
+.mp.mp-pixi>.mp-platno{position:absolute;inset:0;width:100%!important;height:100%!important;z-index:0}
+.mp.mp-pixi>*:not(.mp-platno){position:relative;z-index:1}
+.mp.mp-pixi .mp-nazev{text-shadow:0 2px 6px #000}
+.mp.mp-pixi .mp-pokyn{color:#f1e2bd;text-shadow:0 1px 4px #000;background:#0008;padding:4px 10px;border-radius:4px}
+.mp.mp-pixi .mp-scena{margin-top:6px}
+.mp.mp-pixi .mp-ovl{margin-top:auto;background:#0009;padding:8px 12px;border-radius:6px}
+.mp.mp-pixi .mp-scena.terce{flex:1;justify-content:flex-end}
+.mp.mp-pixi .mp-scena.terce .mp-plocha{height:min(46vh,360px)}
+.mp.mp-pixi .mp-plocha{background:transparent!important;border-color:#c9a55a55;height:min(42vh,320px)}
+.mp.mp-pixi .mp-pruh,.mp.mp-pixi .mp-teplo,.mp.mp-pixi .mp-otacky{box-shadow:0 0 0 1px #000a,0 4px 12px #000a}
+.mp.mp-pixi .mp-kolo-obal .mp-kolo,.mp.mp-pixi .mp-zar,.mp.mp-pixi .mp-naklon-plocha .mp-cepel{opacity:0}
+.mp.mp-pixi .mp-naklon-plocha{background:transparent!important}
+
+/* 1.0-3-59 čtení knih */
+.kniha-obal{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;background:#000b;padding:16px}
+.kniha-obal .kniha{width:min(680px,100%);max-height:92vh;display:flex;flex-direction:column;gap:10px;padding:26px 30px 18px}
+.kn-text{overflow-y:auto;min-height:min(52vh,420px);font-size:1.05rem;line-height:1.6}
+.kn-text h1{font-family:var(--gotic);font-size:2rem;margin:.2em 0}
+.kn-pozn{padding:8px 12px;border-left:3px solid #7a1f14;background:#7a1f1414}
+.kn-pozn p{margin:2px 0}
+.kn-dole{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;border-top:1px solid #8a6a3c55;padding-top:10px}
+.kn-str{font-size:.85rem;color:#6b5030}
+.kniha-obal .kniha b,.kniha-obal .kniha strong{color:#7a1f14}.kniha-obal .kniha .kn-text p{color:#2b1d12}.kniha-obal .kniha .kn-text em{color:#5a4128}
+.pv-vyhody.spatna b{color:#c0392b}
+/* 1.0-3-59: PC s nízkou obrazovkou (768 px) — tlačítka výpravy těsněji, ať se vejdou bez posouvání */
+@media (min-width:1101px) and (max-height:820px){
+  html:not(.mobil) .vyp-akce{gap:6px!important}
+  html:not(.mobil) .vyp-akce button{min-height:0!important;padding-top:7px!important;padding-bottom:7px!important}
+  html:not(.mobil) .vyp-akce>*{gap:6px!important}
+}
+/* 1.0-3-59: ilustrace v knihách */
+.kniha-obal .kniha .kn-obr{margin:0 auto 12px;max-width:min(360px,70%);filter:drop-shadow(0 3px 6px rgba(60,30,10,.35))}
+.kniha-obal .kniha .kn-obr img{display:block;width:100%;height:auto;border-radius:2px}
+@media (min-width:900px){.kniha-obal .kniha .kn-obr{max-width:250px}}
+.kniha-obal .kniha{box-sizing:border-box;max-height:calc(100dvh - 32px)!important}.kniha-obal .kn-text{flex:1 1 auto;min-height:0;overflow-y:auto}.kniha-obal .kn-dole{flex:none}
+.ob-vztah .ob-souper{color:#9b3a22;font-style:normal;font-size:.82em}
+/* 1.0-3-59: příručka ve hře jako ilustrovaný pergamen (stejně jako PDF) */
+.pr2-hlava{display:flex;gap:18px;align-items:flex-start;max-height:none;overflow:visible;border-radius:0}
+.pr2-hlava picture{flex:0 0 min(230px,38%)}
+.pr2-hlava picture img{width:100%;height:auto!important;aspect-ratio:1;object-fit:cover;filter:drop-shadow(0 3px 6px rgba(60,30,10,.35))}
+.pr2-uvod{position:static;flex:1;background:none;padding:4px 0 0;color:#2e1d10}
+.pr2-uvod small{letter-spacing:.3em;text-transform:uppercase;color:#8a5a2a;font-size:.72rem}
+.pr2-uvod h3{font-family:var(--gotic);font-size:2.4rem;color:#6b1a10;margin:2px 0 10px;line-height:1}
+.pr2-uvod p{font-family:"EB Garamond",Georgia,serif;font-size:1.2rem;line-height:1.45;color:#2e1d10}
+.pr2-uvod p::first-letter{font-family:var(--gotic);float:left;font-size:3.3em;line-height:.8;padding:4px 6px 0 0;color:#8a1a10}
+.pr2-ozd{text-align:center;color:#8a5a2a;letter-spacing:.5em;margin:4px 0 12px}
+.pr2-karty{gap:14px 18px}
+.pr2-karta{background:none;border:0;border-radius:0;padding:0;align-items:center;gap:12px}
+.pr2-karta b{font-family:var(--gotic);font-weight:500;font-size:1.3rem;color:#6b1a10;line-height:1.05;margin-bottom:3px}
+.pr2-karta p{font-family:"EB Garamond",Georgia,serif;font-size:1.02rem;line-height:1.38;color:#2e1d10}
+.pr2-obr{flex:0 0 86px;width:86px;height:86px;border-radius:0;background:none;filter:drop-shadow(0 2px 4px rgba(60,30,10,.3))}
+@media (max-width:760px){.pr2-hlava{flex-direction:column-reverse;align-items:center}.pr2-hlava picture{flex:none;width:62%}
+  .pr2-uvod h3{font-size:2rem}.pr2-obr{flex-basis:72px;width:72px;height:72px}}
+.pr2 .pr2-uvod h3{text-transform:none!important;letter-spacing:0!important}
+.pr2 .pr2-karty{grid-template-columns:repeat(auto-fill,minmax(320px,1fr))}
+.pr2 .pr2-karta{align-items:flex-start}
+/* 1.0-3-59 (Pavel): vše zamčené zašedlé jednotně — jako zamčená kapitola dobrodružství (průhlednost .55, plná šeď) */
+.opt.zamceno,.opt.obr-karta.zamceno,.vp-volba.zamcena,.zver-karta.zamceno,.zvire.zamceno,.vyh-list.zamceno,.schop-karta.zamceno,
+.dov-karta.zamceno,.dovednost.zamceno,.schopnosti li.zamceno,.pet-sch.zamceno,.mesto-mista .chip.zamceno,html.mobil .m-misto.zamceno,
+.pn-dl.nad-ur,.ob-radek.nad-ur{opacity:.55!important;filter:grayscale(1)!important}
+.opt.obr-karta.zamceno .ok-obr img,.zver-karta.zamceno .zk-obr img,.pn-dl.nad-ur img,.dpanel .zamceno .nk-obr img{filter:none!important}
+.spot.zamceno span{opacity:.55!important;filter:grayscale(1)!important}
+.vp-volba.zamcena small{color:inherit}
+.item.nad-ur{opacity:.55;filter:grayscale(1)}
+/* 1.0-3-59: sklizeň jako minihra (okno přes statek) */
+.pole-obal{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;background:#000c;padding:14px}
+.pole-okno{width:min(980px,100%);max-height:calc(100dvh - 28px);overflow:auto;background:#1a120b;border:1px solid #8a6a3c;border-radius:6px;padding:12px}

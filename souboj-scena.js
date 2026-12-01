@@ -168,9 +168,17 @@
     app.ticker.add((tk) => {
       const dt = Math.min(50, tk.deltaMS); st.cas += dt;
       const w = app.screen.width, h = app.screen.height, nasirku = w / h > 1.15;
-      const z = Math.min(w / (nasirku ? 1380 : 1160), h / 720);
+      // 1.0-3-59 (Pavel): na mobilu kamera blíž na dvojici, která se právě bije (kdo je na tahu × jeho cíl)
+      const uzky = w < 600;
+      const z = uzky ? Math.min(w / 980, h / 640) : Math.min(w / (nasirku ? 1380 : 1160), h / 720);
+      let stred = 840;
+      if (uzky) {
+        const a = st.fig.get(st.naTahu) || [...st.fig.values()].find((f) => f.strana === "d"), b = st.fig.get(st.cil) || [...st.fig.values()].find((f) => f.strana === "n");
+        if (a && b) stred = clamp((a.x + b.x) / 2, 380 / 1, 1300);
+      }
+      st.kamX = (st.kamX ?? stred) + (stred - (st.kamX ?? stred)) * Math.min(1, dt / 500);
       const ot = st.otres * (rnd() - 0.5); st.otres = Math.max(0, st.otres - dt * 0.03);
-      svet.scale.set(z); svet.position.set(w / 2 - 840 * z + ot, h * 0.84 - ZEM * z + ot * 0.4);
+      svet.scale.set(z); svet.position.set(w / 2 - st.kamX * z + ot, h * (uzky ? 0.86 : 0.84) - ZEM * z + ot * 0.4);
       if (pozadi.texture && pozadi.texture.width > 1) {
         const k = Math.max(w / pozadi.texture.width, h / pozadi.texture.height) * 1.04;
         pozadi.scale.set(k); pozadi.position.set(w / 2 + ot * 0.3, h / 2 + ot * 0.2);
