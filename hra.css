@@ -5107,3 +5107,50 @@ html.mobil .toast{width:calc(100vw - 48px)}
 .odm-form input{padding:8px 10px;font:inherit}
 .odm-list{list-style:none;padding:0;margin:6px 0;display:flex;flex-direction:column;gap:6px}.odm-list li{display:flex;flex-wrap:wrap;gap:6px;align-items:baseline}
 .odm-list small{flex-basis:100%;color:var(--muted)}
+/* 1.0-3-65 (Pavel): ukazatel šípů / šipek při lovu */
+.lv-sipy{display:inline-flex;align-items:center;gap:.3em;padding:.1em .55em;border-radius:999px;background:rgba(40,24,10,.55);border:1px solid #c9a55a;color:#f3e2b8}
+.lv-sipy b{font-size:1.1em}
+.lv-sipy small{opacity:.75}
+.lv-sipy.malo{border-color:#d0573c;color:#ffb39f;animation:lvSipyMalo 1.4s ease-in-out infinite}
+@keyframes lvSipyMalo{50%{background:rgba(120,30,20,.6)}}
+@media (max-width:520px){.lv-sipy small{display:none}}
+/* 1.0-3-65 (Pavel): okna na výpravě (lov, rozhlédnutí…) na pergamenu */
+.vmodal .panel.vp-okno{max-width:520px}
+.vp-okno .vtext h1,.vp-okno .vtext h2,.vp-okno .vtext h3{font:700 1.3rem var(--serif);color:#5a1510;margin:0 0 .5em;padding-bottom:.35em;border-bottom:1px solid #8a6a3c66}
+.vp-okno .vtext small,.vp-okno .vtext .sub{color:#6a5030}
+.vp-okno #vclose{background:#5a1510;color:#f4e6c4;border-color:#3a0d08}
+/* 1.0-3-65 (Pavel): louč / lucerna osvětluje noční mapu města kolem kurzoru */
+.stage.s-svetlem{--sx:50%;--sy:50%;--r:150px}
+.stage.s-svetlem.sv-lucerna{--r:125px}
+.stage.s-svetlem .mm-tma,.stage.s-svetlem .mm-zare{position:absolute;inset:0;pointer-events:none;z-index:4}
+.stage.s-svetlem .mm-tma{background:rgba(4,6,16,.42);transition:opacity .5s}
+.stage.s-svetlem.sviti .mm-tma{-webkit-mask-image:radial-gradient(circle var(--r) at var(--sx) var(--sy),transparent 0,rgba(0,0,0,.25) 45%,#000 100%);
+  mask-image:radial-gradient(circle var(--r) at var(--sx) var(--sy),transparent 0,rgba(0,0,0,.25) 45%,#000 100%)}
+.stage.s-svetlem.sviti.is-night .night{-webkit-mask-image:radial-gradient(circle var(--r) at var(--sx) var(--sy),transparent 0,rgba(0,0,0,.35) 50%,#000 100%);
+  mask-image:radial-gradient(circle var(--r) at var(--sx) var(--sy),transparent 0,rgba(0,0,0,.35) 50%,#000 100%)}
+.stage.s-svetlem .mm-zare{opacity:0;mix-blend-mode:screen;transition:opacity .4s;
+  background:radial-gradient(circle var(--r) at var(--sx) var(--sy),rgba(255,170,80,.34) 0,rgba(255,140,60,.14) 45%,transparent 80%)}
+.stage.s-svetlem.sviti .mm-zare{opacity:1}
+.stage.s-svetlem.sv-louc.sviti .mm-zare{animation:mmPlamen 1.7s ease-in-out infinite}
+.stage.s-svetlem.sv-lucerna .mm-zare{background:radial-gradient(circle var(--r) at var(--sx) var(--sy),rgba(255,214,140,.30) 0,rgba(255,190,110,.12) 45%,transparent 80%)}
+@keyframes mmPlamen{0%,100%{opacity:1}23%{opacity:.82}41%{opacity:.95}67%{opacity:.78}83%{opacity:.92}}
+.stage.s-svetlem .pic .spot{z-index:5}
+/* 1.0-3-65 (Pavel): chat dvou družin, které se potkaly na výpravě */
+#setk-ikona{position:fixed;right:18px;bottom:22px;z-index:60;display:flex;align-items:center;gap:6px;padding:10px 16px;border-radius:999px;
+  border:1px solid #8a6a3c;background:linear-gradient(160deg,#f4e6c4,#d8bd85);color:#3a1610;font:700 1rem var(--serif);box-shadow:0 6px 18px #000a;cursor:pointer;
+  animation:setkPrijde .5s ease-out}
+#setk-ikona span{font-size:1.3rem}
+#setk-ikona.on{background:linear-gradient(160deg,#7a1f14,#5a1510);color:#f4e6c4}
+#setk-ikona .setk-nove{position:absolute;top:-6px;right:-4px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:#b3261e;color:#fff;
+  font:700 .75rem/20px sans-serif;text-align:center;font-style:normal}
+@keyframes setkPrijde{from{transform:translateY(20px) scale(.8);opacity:0}}
+#setk-okno{position:fixed;right:18px;bottom:78px;z-index:61;width:min(380px,calc(100vw - 24px));max-height:min(60vh,480px);display:flex;flex-direction:column;padding:16px 16px 12px}
+#setk-okno .setk-telo{display:flex;flex-direction:column;min-height:0;flex:1}
+#setk-okno .chat{background:none;border:0;padding:0;display:flex;flex-direction:column;min-height:0;flex:1}
+#setk-okno .chat-h{color:#5a1510;font:700 1.15rem var(--serif);border-bottom:1px solid #8a6a3c66;padding-bottom:6px;margin-bottom:6px}
+#setk-okno .chat-h small{display:block;color:#6a5030;font-weight:400;font-size:.75rem}
+#setk-okno .chat-list{max-height:none;flex:1;overflow:auto;min-height:120px;color:#2e1d0e}
+#setk-okno .chat-list b,#setk-okno .chat-list strong{color:#5a1510}
+#setk-okno .chat-form input{background:#fffaf0cc;border:1px solid #8a6a3c;color:#2e1d10}
+#setk-okno .setk-zavri{position:absolute;top:6px;right:8px;background:none;border:0;font-size:1.5rem;color:#5a1510;cursor:pointer;z-index:1}
+@media (max-width:760px){#setk-ikona{bottom:84px;right:12px}#setk-okno{bottom:140px;right:12px}}

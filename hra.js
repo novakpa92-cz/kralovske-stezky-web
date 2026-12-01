@@ -573,6 +573,7 @@ const VYZ = { st: { prichozi: [], odchozi: [] }, t: 0, busy: false, tik: null };
 async function vyzvyNacti() {
   if (!S.token || !S.me || !S.me.has_character || document.visibilityState !== "visible" || VYZ.busy) return;
   try { const r = await call("vyzvy", {}, true); VYZ.st = { prichozi: r.prichozi || [], odchozi: r.odchozi || [] }; VYZ.t = Date.now();
+    if (r.vyprava) vypravaTab(r.vyprava);   // 1.0-3-65
     if (r.zmena && r.zmena !== VYZ.zmena) {   // 1.0-3-14: správce změnil postavu (groše, předmět…) → načíst profil bez obnovení stránky
       const prvni = VYZ.zmena == null; VYZ.zmena = r.zmena;
       if (!prvni) { await call("me", {}, true).catch(() => {}); if (!document.querySelector(".rekap-obal, .vmodal input:focus, input:focus, textarea:focus")) render(); }
@@ -766,6 +767,8 @@ function go(route, zHistorie = false) {
   if (tab === "hra") S.inn = null;
   if (["hra", "kohouti", "sazky", "pesti", "skopek"].includes(tab) || (tab === "misto" && S.arg.startsWith("hostinec"))) predNactiHostinec();   // 1.0-3-57
   if (tab === "vyprava") { RAID.st = null; RAID.panel = null; }                 // hostinec vždy načíst čerstvý (mohl hrát na Discordu)
+  vypravaTab();   // 1.0-3-65: záložka Výprava už při volbě výpravy
+  if (tab !== "vyprava" && typeof setkaniIkona === "function") setkaniIkona("");   // 1.0-3-65: chat setkání jen na výpravě
   { const vb = document.querySelector('.tabs [data-tab="vyprava"]'), cil = TAB_OF[tab] === "vyprava" && (!vb || vb.hidden) ? "mesto" : TAB_OF[tab];   // 1.0-3-64
     document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === cil)); }
   if (location.hash !== "#" + r) { if (zpet) history.replaceState(null, "", "#" + r); else history.pushState(null, "", "#" + r); }
@@ -826,6 +829,19 @@ async function zalozitPostavu(view) {
   };
 }
 
+// 1.0-3-64 (Pavel): připravená nebo probíhající výprava má vlastní záložku (vlevo od Města).
+// 1.0-3-65: stav se bere i z dotazu každých 10 s a z načtení výpravy — dřív se záložka ukázala až s opožděným profilem
+function vypravaTab(st) {
+  if (!S.me) return;
+  if (st) { S.me.on_raid = !!st.on_raid; S.me.v_lobby = !!st.v_lobby; }
+  const vb = document.querySelector('.tabs [data-tab="vyprava"]');
+  if (!vb) return;
+  const ma = !!(S.me.has_character && (S.me.on_raid || S.me.v_lobby || TAB_OF[S.tab] === "vyprava"));   // 1.0-3-65 (Pavel): už při volbě výpravy na bráně
+  if (vb.hidden === !ma) return;
+  vb.hidden = !ma;
+  const cil = TAB_OF[S.tab] || S.tab;
+  document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === (cil === "vyprava" && !ma ? "mesto" : cil)));
+}
 function render() {
   if (typeof zavriList === "function") zavriList();
   document.documentElement.classList.remove("bez-menu");   // r27-12: spodní menu se skryje jen na probíhající výpravě
@@ -833,8 +849,7 @@ function render() {
   if (!S.me) { view.innerHTML = ""; return; }
   { const nb = document.querySelector('[data-tab="novy"]'); if (nb) nb.hidden = !!S.me.has_character;   // r27-6: záložka jen bez postavy
     document.querySelectorAll('.tabs button[data-tab]:not([data-tab="novy"]):not([data-tab="more"]):not([data-tab="admin"]):not([data-slouceno]):not([data-podminka])').forEach((b) => { b.hidden = !S.me.has_character; });
-    const vb = document.querySelector('.tabs [data-tab="vyprava"]');   // 1.0-3-64 (Pavel): připravená nebo probíhající výprava má vlastní záložku
-    if (vb) vb.hidden = !(S.me.has_character && (S.me.on_raid || S.me.v_lobby)); }
+    vypravaTab(); }
   if (S.me.has_character && S.tab === "novy") { go("mesto"); return; }
   if (!S.me.has_character && S.tab !== "more" && S.tab !== "admin") {
     if (S.tab !== "novy") { S.tab = "novy"; document.querySelectorAll(".tabs button[data-tab]").forEach((b) => b.classList.toggle("on", b.dataset.tab === "novy")); }
@@ -2072,10 +2087,10 @@ function onlineHtml(lidi) {
   return `<div class="chat-online"><b>● ${esc(L(["Ve hře", "Online"]))} ${lidi.length}</b><ul>${jm}</ul></div>`;
 }
 function chatHtml(room, msgs, online) {
-  const hospoda = room === "hostinec", druzina = room.startsWith("kampan:");   // 1.0-3: domluva skupiny v dobrodružství
-  return `<div class="chat${hospoda ? " hospoda" : ""}${druzina ? " druzina" : ""}" data-room="${esc(room)}"><div class="chat-h">${esc(hospoda ? L(["Hospodské řeči", "Tavern talk"]) : druzina ? L(["Domluva skupiny", "Party talk"]) : L(["Pokřik z hlediště", "Shouts from the stands"]))}<small>${esc(L(["zprávy po hodině zmizí", "messages vanish after an hour"]))}</small></div>
+  const hospoda = room === "hostinec", setk = room.startsWith("setkani:"), druzina = room.startsWith("kampan:") || setk;   // 1.0-3-65: setkání na výpravě   // 1.0-3: domluva skupiny v dobrodružství
+  return `<div class="chat${hospoda ? " hospoda" : ""}${druzina ? " druzina" : ""}" data-room="${esc(room)}"><div class="chat-h">${esc(hospoda ? L(["Hospodské řeči", "Tavern talk"]) : setk ? L(["Rozhovor u cesty", "Talk on the road"]) : druzina ? L(["Domluva skupiny", "Party talk"]) : L(["Pokřik z hlediště", "Shouts from the stands"]))}<small>${esc(L(["zprávy po hodině zmizí", "messages vanish after an hour"]))}</small></div>
     ${hospoda ? `<div class="chat-telo"><ul class="chat-list">${chatListHtml(room, msgs)}</ul>${onlineHtml(online)}</div>` : `<ul class="chat-list">${chatListHtml(room, msgs)}</ul>`}
-    <form class="chat-form"><input maxlength="200" placeholder="${esc(hospoda ? L(["Řekni něco ke stolu…", "Say something…"]) : druzina ? L(["Domluvte se — kdo co vidí, kdo kam jde…", "Talk to your party…"]) : L(["Fanděj, hecuj, sázej…", "Cheer, jeer, bet…"]))}" value="${esc(CHAT.draft[room] || "")}"><button class="btn small primary">${esc(hospoda ? L(["Říct", "Say"]) : druzina ? L(["Říct", "Say"]) : L(["Zakřičet", "Shout"]))}</button></form></div>`;
+    <form class="chat-form"><input maxlength="200" placeholder="${esc(hospoda ? L(["Řekni něco ke stolu…", "Say something…"]) : setk ? L(["Promluv na druhou družinu…", "Talk to the other party…"]) : druzina ? L(["Domluvte se — kdo co vidí, kdo kam jde…", "Talk to your party…"]) : L(["Fanděj, hecuj, sázej…", "Cheer, jeer, bet…"]))}" value="${esc(CHAT.draft[room] || "")}"><button class="btn small primary">${esc(hospoda ? L(["Říct", "Say"]) : druzina ? L(["Říct", "Say"]) : L(["Zakřičet", "Shout"]))}</button></form></div>`;
 }
 // hospodské řeči: obnova každé 4 s, jen dokud je hráč v lokálu
 const HOSPODA = { timer: null };
@@ -4147,6 +4162,31 @@ function tydenniHtml() {
 // r27-4: podniky na mapě (místo → původ, jméno); zamčené, dokud si je hráč toho původu nekoupí
 const PODNIK_MISTA = { kovar: ["kovar", ["Kovárnu", "smithy", "Kovárna"]], apatyka: ["apatykar", ["Apatyku", "apothecary", "Apatyka"]], dilna: ["lovci", ["Střelmistrovu dílnu", "bowyer's workshop", "Střelmistrova dílna"]] };
 const PODNIK_ZAMEK = Object.fromEntries(Object.entries(PODNIK_MISTA).map(([id, [o]]) => [id, () => !(S.me.origin === o && S.me.business)]));
+// 1.0-3-65 (Pavel): když má hráč v noci nasazenou louč nebo lucernu se svící, kurzor (na telefonu prst) osvětluje noční mapu města
+function mestoSviti() {
+  const m = S.me || {}, sv = m.svetlo || {}, eq = m.equipped || [];
+  if (!m.night) return "";
+  if (sv.louc || eq.some((e) => e && e.id === "Louč")) return "louc";
+  if (sv.lucerna && (sv.palivo || 0) > 0) return "lucerna";
+  return "";
+}
+function mestoPochoden(sc) {
+  const druh = mestoSviti();
+  if (!druh || !sc || !sc.el) return;
+  const st = sc.el;
+  st.classList.add("s-svetlem", "sv-" + druh);
+  st.insertAdjacentHTML("beforeend", `<div class="mm-tma"></div><div class="mm-zare"></div>`);
+  const pohni = (e) => {
+    const r = st.getBoundingClientRect(); if (!r.width) return;
+    st.style.setProperty("--sx", ((e.clientX - r.left) / r.width * 100).toFixed(2) + "%");
+    st.style.setProperty("--sy", ((e.clientY - r.top) / r.height * 100).toFixed(2) + "%");
+    st.classList.add("sviti");
+  };
+  const host = st.parentElement || st;
+  host.addEventListener("pointermove", pohni, { passive: true });
+  host.addEventListener("pointerdown", pohni, { passive: true });
+  host.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") st.classList.remove("sviti"); });
+}
 VIEWS.mesto = (view) => {
   const MP = store.get("mestoPohled") || "mapa";   // r27-12: telefon — Mapa nebo Místa (každé na jednu obrazovku)
   view.replaceChildren(h(`
@@ -4156,6 +4196,7 @@ VIEWS.mesto = (view) => {
     <div class="mesto-plocha${jeMobil() ? " m-pohled-" + MP : ""}"><div class="mesto-mapa"><div class="townmap live" data-img="mesto-mapa"></div>${stavbaPruh()}</div>
       <aside class="mesto-zpravy">${prvniDenHtml()}${coTedHtml()}${zpravyHtml(S.me) || `<div class="zpravy"><section class="kronika"><div class="sect">${esc(L(["Kronika událostí", "Chronicle of events"]))}</div><p class="muted">${esc(L(["Ve městě je zatím klid.", "All quiet in town."]))}</p></section></div>`}</aside></div>`));
   const sc = mountLive(view, { still: true, contain: true });
+  mestoPochoden(sc);   // 1.0-3-65 (Pavel): v noci s loučí nebo rozsvícenou lucernou kurzor osvětluje mapu
   view.querySelector(".townmap").style.setProperty("--maska", `url('${IMG_BASE}${innerWidth <= 760 ? "mesto-mapa-m" : "mesto-mapa"}.webp')`);
   // r27-4: dům a kovárna jsou zamčené, dokud si je hráč nekoupí na radnici
   const ZUR = S.me.zamky || {};   // 1.0-3-59 (Pavel): místa podle úrovně {místo: od úrovně}
@@ -4397,7 +4438,9 @@ function vysledekKarta(box, content) {
 /** Odpověď ze serveru: okno (text, obrázek, tlačítka), nebo formulář. */
 function showPanelResult(r, key = "") {
   const box = $("#dpanel"); if (!box) return;
-  if (r.mission && r.mission.status === "active" && !S.me.on_raid) { toast(L(["Výprava začala — jdeš na bránu.", "The expedition has started."])); presmeruj("vyprava"); return; }
+  const zacala = r.mission && r.mission.status === "active" && !S.me.on_raid;
+  if (r.mission && (r.mission.status === "lobby" || r.mission.status === "active")) vypravaTab({ on_raid: r.mission.status === "active", v_lobby: r.mission.status === "lobby" });   // 1.0-3-65
+  if (zacala) { toast(L(["Výprava začala — jdeš na bránu.", "The expedition has started."])); presmeruj("vyprava"); return; }
   if (r.modal) { showForm(r.modal, key); return; }
   if (r.panel && /^#\s*🧾\s*Výdaje/.test(r.panel.content || "")) { presmeruj("vydaje"); return; }
   if (r.panel && /^#\s*\S*\s*Domy na prodej/.test(r.panel.content || "")) { presmeruj("domy"); return; }   // 1.0-1: domy jako karty s náhledem   // r27-6: výdaje mají vlastní zobrazení
@@ -4884,12 +4927,15 @@ async function lichvarKresli(el, mod = "") {
     const dl = (k, v) => `<div><small>${esc(L(k))}</small><b>${v} gr.</b></div>`;
     const U = mod !== "pujcka", P = mod !== "uschova";
     const pozn = [U ? L([`Úschovné ${x.uschovne} % za období. Asi ${x.riziko} % šance za období, že lichvář na čas zmizí i se čtvrtinou úschovy.`, `Fee ${x.uschovne} % per period; about ${x.riziko} % chance he vanishes for a while with a quarter of it.`]) : "",
-      P ? L([`Úrok z půjčky ${x.urok} % za období. Dvě období bez splátky — pacholci si pro dluh přijdou sami.`, `Interest ${x.urok} % per period. Two periods unpaid and his thugs come for it.`]) : ""].filter(Boolean).join(" ");
+      P ? L([`Úrok ${x.urok} % hned při půjčení, splatné do ${x.dny || 2} dnů. Po splatnosti penále 20 %, za den si pacholci vezmou úschovu, groše i cennosti, za dva dny tě zmlátí a týden ti nikdo nepůjčí.`, `Interest ${x.urok} % up front, due in ${x.dny || 2} days. Overdue: 20 % penalty, then seizure, then a beating and a week without loans.`]) : ""].filter(Boolean).join(" ");
     const prazdny = (jm) => `<div class="bk-radek"><span class="bk-co">${esc(jm)}</span><span class="muted small">${esc(L(["není co", "nothing"]))}</span></div>`;
     const rd = (co, jm, max) => max > 0 ? radek(co, jm, max) : prazdny(jm);
     el.innerHTML = `<div class="bk-t"><p>${esc(L(["Dům u hradeb. Lichvář se neptá, odkud groše máš — ale bere si víc a není jistý.", "The usurer by the walls. He doesn't ask where your coin comes from — but takes more and isn't safe."]))}</p>
       ${x.odmita ? `<p class="vz-odmita">${esc(x.odmita)}</p>` : ""}
       <div class="bk-dlazdice">${dl(["U sebe", "On hand"], x.coins)}${U ? dl(["V úschově", "Kept"], x.uschova) : ""}${P ? dl(["Dluh", "Debt"], x.dluh) + dl(["Půjčí až", "Lends up to"], x.limit) : ""}</div>
+      ${P && x.dluh && x.splatnost ? `<p class="${x.splatnost.po_splatnosti ? "vz-odmita" : "muted small"}">${esc(x.splatnost.po_splatnosti ? L(["⚠️ Dluh je po splatnosti!", "⚠️ The debt is overdue!"])
+        : L(["Splatit do ", "Due in "]) + (x.splatnost.zbyva_h >= 24 ? Math.floor(x.splatnost.zbyva_h / 24) + " d " + Math.floor(x.splatnost.zbyva_h % 24) + " h" : Math.floor(x.splatnost.zbyva_h) + " h " + Math.round(x.splatnost.zbyva_h % 1 * 60) + " min"))}</p>` : ""}
+      ${P && !x.dluh && x.proc_ne ? `<p class="vz-odmita">${esc(x.proc_ne)}</p>` : ""}
       <p class="muted small">${esc(pozn)}</p>
       ${text ? `<p><b>${esc(text)}</b></p>` : ""}</div>
       <div class="bk-b">${U ? rd("vlozit", L(["Uložit", "Deposit"]), x.coins) + rd("vybrat", L(["Vybrat", "Withdraw"]), x.uschova) : ""}
@@ -7433,6 +7479,7 @@ function bar(v, max, cls) {
 async function raidLoad(quiet = true) {
   try {
     const r = await call("raid", {}, quiet);
+    if (r && "mission" in r) vypravaTab({ on_raid: !!r.mission && r.mission.status === "active", v_lobby: !!r.mission && r.mission.status === "lobby" });   // 1.0-3-65
     if (r && r.vzkazy && r.vzkazy.length) vzkazyUkaz(r.vzkazy);   // 1.0-3-22: oznámení o pádu na výpravě hned
     return r;
   } catch { return null; }
@@ -7450,6 +7497,8 @@ VIEWS.vyprava = async (view) => {
     if (S.tab !== "vyprava") { clearInterval(RAID.timer); return; }
     if (document.visibilityState !== "visible" || RAID.busy) return;
     const r = await raidLoad();
+    if (r && !r.mission && RAID.st && RAID.st.mission && RAID.st.mission.status !== "lobby" && !r.kampan_zpet && !r.loupez_zpet) {   // 1.0-3-65 (Pavel): po skončení výpravy záložka zmizí — zpět do města
+      clearInterval(RAID.timer); RAID.st = null; go("mesto"); return; }
     if (r && JSON.stringify(r.mission) !== JSON.stringify(RAID.st && RAID.st.mission)) { animateDiff(RAID.st, r); RAID.st = r; drawRaid($("#view")); }
   }, 3000);
 };
@@ -7513,7 +7562,7 @@ function boj3Data(m, bezAnimace) {
 }
 function boj3Sync(vs, m) {
   if (!vs || !m || m.phase !== "combat" || !m.enemy) { boj3Konec(); return; }
-  if (BOJ3.nejde || !webglJde()) { BOJ3.nejde = true; return; }
+  if (nejdeTed(BOJ3) || !webglJde()) { BOJ3.nejde = BOJ3.nejde || Date.now(); return; }
   const klic = m.id + "|" + String(m.enemy.name).split(" — ")[0];
   if (BOJ3.klic && BOJ3.klic !== klic) boj3Konec();       // nový souboj — nová scéna
   BOJ3.klic = klic;
@@ -7530,18 +7579,55 @@ function boj3Sync(vs, m) {
       const sc = await window.KSBoj.vytvor(host, { sfx: (n) => Zvuk.sfx(n) });
       if (BOJ3.host !== host) { sc.znic(); return; }
       BOJ3.scena = sc;
-      ztrataGrafiky(host, () => { BOJ3.nejde = true; boj3Konec(); drawRaid($("#view")); });   // 1.0-3-64: místo černé plochy dřívější obraz
+      ztrataGrafiky(host, () => { BOJ3.nejde = Date.now(); boj3Konec(); drawRaid($("#view")); });   // 1.0-3-64: místo černé plochy dřívější obraz
       const st = RAID.st && RAID.st.mission;
       if (st && st.phase === "combat") { document.querySelector(".vscene")?.classList.add("boj3"); boj3Data(st, true); }
     } catch (err) {
       console.warn("Souboj: živá scéna nejde, dřívější obraz", err);
-      BOJ3.nejde = true; boj3Konec();
+      BOJ3.nejde = Date.now(); boj3Konec();
     } finally { BOJ3.nacita = null; }
   })();
 }
 
+// 1.0-3-65 (Pavel): když se na výpravě potkají dvě družiny, objeví se ikonka chatu — rozhovor platí, dokud stojíte na stejném místě
+const SETK = { room: "", otevreno: false, timer: null, videno: {}, pocet: 0 };
+function setkaniIkona(room) {
+  if (!room || S.tab !== "vyprava") {
+    clearInterval(SETK.timer); SETK.timer = null; SETK.room = ""; SETK.otevreno = false;
+    document.getElementById("setk-ikona")?.remove(); document.getElementById("setk-okno")?.remove(); return;
+  }
+  if (SETK.room !== room) { SETK.room = room; SETK.otevreno = false; document.getElementById("setk-okno")?.remove(); }
+  let b = document.getElementById("setk-ikona");
+  if (!b) {
+    b = document.createElement("button"); b.id = "setk-ikona"; b.type = "button";
+    b.title = L(["Promluvit s družinou, kterou jste potkali", "Talk to the party you met"]);
+    b.innerHTML = `<span aria-hidden="true">💬</span><b>${esc(L(["Mluvit", "Talk"]))}</b><i class="setk-nove" hidden></i>`;
+    b.onclick = () => { SETK.otevreno = !SETK.otevreno; Zvuk.sfx("klik"); setkaniObnov(); };
+    document.body.appendChild(b);
+    Zvuk.sfx("stranka");
+  }
+  if (!SETK.timer) { SETK.timer = setInterval(() => { if (document.visibilityState === "visible") setkaniObnov(); }, 4000); setkaniObnov(); }
+}
+async function setkaniObnov() {
+  const room = SETK.room; if (!room) return;
+  if (S.tab !== "vyprava") { setkaniIkona(""); return; }
+  let r; try { r = await call("chat", { room }, true); } catch { return; }
+  if (room !== SETK.room) return;
+  const msgs = r.chat || [], b = document.getElementById("setk-ikona");
+  const nove = msgs.length - (SETK.videno[room] || 0);
+  let o = document.getElementById("setk-okno");
+  if (SETK.otevreno) {
+    SETK.videno[room] = msgs.length;
+    if (!o) { o = document.createElement("div"); o.id = "setk-okno"; o.className = "vyp-pergamen setk-okno"; document.body.appendChild(o); }
+    const box = o.querySelector(".setk-telo") || (o.innerHTML = `<button type="button" class="setk-zavri" aria-label="${esc(L(["Zavřít", "Close"]))}">×</button><div class="setk-telo"></div>`, o.querySelector(".setk-telo"));
+    o.querySelector(".setk-zavri").onclick = () => { SETK.otevreno = false; o.remove(); };
+    if (chatRebuild(box, chatHtml(room, msgs), { [room]: msgs })) wireChat(box, setkaniObnov);
+  } else if (o) o.remove();
+  if (b) { const z = b.querySelector(".setk-nove"); z.hidden = SETK.otevreno || nove <= 0; z.textContent = nove > 9 ? "9+" : String(Math.max(0, nove)); b.classList.toggle("on", SETK.otevreno); }
+}
 function drawRaid(view) {
   const st = RAID.st || {}, m = st.mission;
+  setkaniIkona(m && m.status === "active" ? m.setkani || "" : "");
   const sc = raidScene(m);
   if (!m || m.phase !== "combat") boj3Konec();
   document.documentElement.classList.toggle("bez-menu", !!m && m.status !== "lobby" && S.tab === "vyprava");   // r27-12: na výpravě a v boji bez spodního menu
@@ -8226,7 +8312,7 @@ function showRaidPanel(p) {
     return;
   }
   // r27-22: Rozhlédnout se (a jiné panely s obrázkem) — náhled mapy přímo v okně, klepnutím na celou obrazovku
-  box.innerHTML = `<div class="vmodal"><div class="panel${p.image || p.mapa ? " s-mapou" : ""}">${dmd(p.content)}${p.mapa ? `<div class="vmapa-nahled mm-nahled" title="${esc(L(["Klepni pro celou obrazovku", "Tap for full screen"]))}">${malovanaMapa(p.mapa)}</div>` : p.image ? `<img class="vmapa-nahled" src="${p.image}" alt="${esc(L(["Mapa oblasti", "Area map"]))}" title="${esc(L(["Klepni pro celou obrazovku", "Tap for full screen"]))}">` : ""}${controlsHtml(p.controls)}
+  box.innerHTML = `<div class="vmodal"><div class="panel vyp-pergamen vp-okno${p.image || p.mapa ? " s-mapou" : ""}"><div class="vtext">${dmd(p.content)}</div>${p.mapa ? `<div class="vmapa-nahled mm-nahled" title="${esc(L(["Klepni pro celou obrazovku", "Tap for full screen"]))}">${malovanaMapa(p.mapa)}</div>` : p.image ? `<img class="vmapa-nahled" src="${p.image}" alt="${esc(L(["Mapa oblasti", "Area map"]))}" title="${esc(L(["Klepni pro celou obrazovku", "Tap for full screen"]))}">` : ""}${controlsHtml(p.controls)}
     <div class="row" style="margin-top:10px"><button class="btn small" id="vclose">${esc(L(["Zavřít", "Close"]))}</button></div></div></div>`;
   $("#vclose").onclick = () => { RAID.panel = null; box.innerHTML = ""; };
   const mp = box.querySelector(".vmapa-nahled");
@@ -8824,23 +8910,35 @@ addEventListener("error", (e) => {
   if (!/pixi-ks\.js/.test(e.filename || "") || PIXI_SELHALO) return;
   PIXI_SELHALO = true;
   console.warn("PixiJS selhalo — kreslené verze scén", e.message);
-  try { LOV3.nejde = true; lovZnic(); RYBA3.nejde = true; rybaZnic(); ZAMEK3.nejde = true; zamekZnic(); BOJ3.nejde = true; boj3Konec(); } catch { /* nic */ }
+  try { LOV3.nejde = Date.now(); lovZnic(); RYBA3.nejde = Date.now(); rybaZnic(); ZAMEK3.nejde = Date.now(); zamekZnic(); BOJ3.nejde = Date.now(); boj3Konec(); } catch { /* nic */ }
   try { if (MINI.el && MINI.kind) miniSync(MINI.st, MINI.panel, MINI.ctx); else if (S.tab === "vyprava") drawRaid($("#view")); } catch { /* nic */ }
 });
 // 1.0-3-64: když prohlížeč (hlavně v mobilu) scéně sebere grafiku, scéna by zčernala — přepne se na kreslenou verzi
 function ztrataGrafiky(host, nahrada) {
   const cv = host && host.querySelector("canvas"); if (!cv) return;
-  cv.addEventListener("webglcontextlost", (e) => { e.preventDefault(); console.warn("Scéna ztratila grafiku — kreslená verze"); setTimeout(nahrada, 0); }, { once: true });
+  // 1.0-3-65 (Pavel: lov u hráčky ve staré kreslené verzi): ztrátu grafiky vyvolá i naše vlastní uklizení scény (znic → loseContext).
+  // Dřív to hru přepnulo na kreslené verze napořád — teď se počítá jen ztráta u scény, která je pořád na obrazovce.
+  cv.addEventListener("webglcontextlost", (e) => { e.preventDefault(); setTimeout(() => {
+    if (!cv.isConnected || !host.isConnected) return;
+    console.warn("Scéna ztratila grafiku — kreslená verze"); nahrada(); }, 0); }, { once: true });
 }
-function webglJde() {
-  try { const c = document.createElement("canvas"); return !!(c.getContext("webgl2") || c.getContext("webgl")); } catch { return false; }
+// 1.0-3-65 (Pavel: „občas nový systém, občas starý“): kreslená náhrada už neplatí napořád — po 2 minutách se živá scéna zkusí znovu
+const NEJDE_NA = 120000;
+function nejdeTed(o) { if (!o.nejde) return false; if (Date.now() - o.nejde > NEJDE_NA) { o.nejde = false; PIXI_SELHALO = false; return false; } return true; }
+let WEBGL_JDE = null;
+function webglJde() {   // 1.0-3-65: zkouší se jednou a zkušební kontext se hned uvolní (dřív každé volání zabralo další kontext)
+  if (WEBGL_JDE !== null) return WEBGL_JDE;
+  try { const c = document.createElement("canvas"), gl = c.getContext("webgl2") || c.getContext("webgl"); WEBGL_JDE = !!gl;
+    try { const x = gl && gl.getExtension("WEBGL_lose_context"); if (x) x.loseContext(); } catch { /* nic */ }
+  } catch { WEBGL_JDE = false; }
+  return WEBGL_JDE;
 }
 function zamekZnic() {
   if (ZAMEK3.scena) ZAMEK3.scena.znic();
   ZAMEK3.scena = null; ZAMEK3.host = null;
 }
 function miniZamek() {
-  if (ZAMEK3.nejde || !webglJde()) { ZAMEK3.nejde = true; miniZamekSvg(); return; }
+  if (nejdeTed(ZAMEK3) || !webglJde()) { ZAMEK3.nejde = ZAMEK3.nejde || Date.now(); miniZamekSvg(); return; }
   const Z = MINI.st.lock;
   if (!ZAMEK3.host || !MINI.el.contains(ZAMEK3.host)) {
     zamekZnic();
@@ -8882,7 +8980,7 @@ function miniZamek() {
         if (MINI.st && MINI.st.lock) sc.update(MINI.st.lock);
       } catch (err) {
         console.warn("Páčení: živá scéna nejde, kreslený zámek", err);
-        ZAMEK3.nejde = true; zamekZnic(); if (MINI.el && MINI.kind === "lock") miniZamekSvg();
+        ZAMEK3.nejde = Date.now(); zamekZnic(); if (MINI.el && MINI.kind === "lock") miniZamekSvg();
       }
     })();
   }
@@ -8984,13 +9082,13 @@ function rybaZajisti() {
       sc.update(MINI.st && MINI.st.fish, rybaFaze());
     } catch (err) {
       console.warn("Rybaření: živá scéna nejde, kreslené rybaření", err);
-      RYBA3.nejde = true; rybaZnic(); if (MINI.el) { if (MINI.kind === "fishpre") miniNavnadaSvg(); else if (MINI.kind === "fish") miniRybaSvg(); }
+      RYBA3.nejde = Date.now(); rybaZnic(); if (MINI.el) { if (MINI.kind === "fishpre") miniNavnadaSvg(); else if (MINI.kind === "fish") miniRybaSvg(); }
     }
   })();
   return true;
 }
 function miniNavnada() {
-  if (RYBA3.nejde || !webglJde()) { RYBA3.nejde = true; miniNavnadaSvg(); return; }
+  if (nejdeTed(RYBA3) || !webglJde()) { RYBA3.nejde = RYBA3.nejde || Date.now(); miniNavnadaSvg(); return; }
   rybaZajisti();
   const q = (s) => MINI.el.querySelector(s), c = (MINI.panel.controls || []).filter((x) => x.id.startsWith("ks:fish:cast:"));
   q("[data-nazev]").textContent = L(["Rybaření", "Fishing"]); q("[data-cisla]").innerHTML = "";
@@ -9004,7 +9102,7 @@ function miniNavnada() {
   if (RYBA3.scena) RYBA3.scena.update(null, "pre");
 }
 function miniRyba() {
-  if (RYBA3.nejde || !webglJde()) { RYBA3.nejde = true; miniRybaSvg(); return; }
+  if (nejdeTed(RYBA3) || !webglJde()) { RYBA3.nejde = RYBA3.nejde || Date.now(); miniRybaSvg(); return; }
   rybaZajisti();
   const f = MINI.st.fish, P = MINI.prev && MINI.prev.fish, q = (s) => MINI.el.querySelector(s), dole = q("[data-dole]");
   if (RYBA3.scena) RYBA3.scena.update(f, rybaFaze());
@@ -9084,14 +9182,14 @@ function miniLovSvg() {
   }
   if (a.stage === "aim" && a.side && !(P && P.side)) { if (navigator.vibrate) navigator.vibrate(80); }
   { const ted = MINI.el.querySelector(".mh-lov");   // r27-22: při míření se nepřekresluje celé okno (blikalo) — jen když se změní stav
-    const klic = [a.stage, a.side ? 1 : 0, a.animal, a.alert || 0].join("|");
+    const klic = [a.stage, a.side ? 1 : 0, a.animal, a.alert || 0, (a.strelivo || {}).k].join("|");
     if (ted && ted.dataset.klic === klic) { if (a.stage === "aim") miniHlidej(a.side ? 300 : 200); return; } }
-  MINI.el.innerHTML = `<div class="mh mh-lov" data-klic="${esc([a.stage, a.side ? 1 : 0, a.animal, a.alert || 0].join("|"))}">${miniBg("lov")}
+  MINI.el.innerHTML = `<div class="mh mh-lov" data-klic="${esc([a.stage, a.side ? 1 : 0, a.animal, a.alert || 0, (a.strelivo || {}).k].join("|"))}">${miniBg("lov")}
     <div class="lv-scena ${a.stage}"><img class="lv-zvire ${stav}" src="${img}" alt="">${a.stage === "freeze" ? `<i class="lv-pozor">!</i>` : ""}
       ${a.stage === "aim" ? `<i class="lv-zamer${a.side ? " cerveny" : ""}"></i>` : ""}<i class="lv-listi"></i></div>
     <header class="mh-hlava"><h2>${esc(L(["Lov", "Hunt"]) + " · " + a.animal)}</h2>
       <div class="mh-cisla"><span class="lv-vitr" title="${esc(L(["Vítr ", "Wind "]) + a.wind)}"><i style="--r:${vitr}deg">➤</i> ${esc(a.wind || "")}</span>
-      ${a.alert ? `<span title="${esc(L(["Zvíře je ostražité", "The animal is wary"]))}">👂 ${a.alert}</span>` : ""}</div></header>
+      ${a.alert ? `<span title="${esc(L(["Zvíře je ostražité", "The animal is wary"]))}">👂 ${a.alert}</span>` : ""}${lovSipy(a)}</div></header>
     ${dole}</div>`;
   MINI.el.querySelectorAll("[data-cid]").forEach((b) => b.onclick = () => miniAct(b.dataset.cid, b));
   const s = MINI.el.querySelector("[data-strel]"); if (s) s.onclick = miniStrel;
@@ -9101,8 +9199,14 @@ function miniLovSvg() {
   cancelAnimationFrame(MINI.kyv);
   if (zm) {                                      // chvění zaměřovače (Lissajous), s dovedností se zklidní
     zm.dataset.kyv = "1"; const t0 = performance.now(), amp = Math.max(10, 22 - 1.2 * (a.lov || 0));   // 1.0-3-18: lovectví zklidní mušku
+    // 1.0-3-65 (Pavel: „v telefonu se terč nedostane na siluetu“): muška krouží kolem zvířete, ne kolem středu obrazu
+    const sc = zm.closest(".lv-scena"), zv = sc && sc.querySelector(".lv-zvire");
+    let stred = [50, 50], stredT = 0;
     const krok = (t) => { if (!zm.isConnected) return; const u = (t - t0) / 1400;   // 1.0-3-62: o něco pomalejší
-      zm.style.left = (50 + amp * Math.sin(u * 1.7) * Math.cos(u * 0.6)) + "%"; zm.style.top = (50 + amp * 0.7 * Math.sin(u * 2.3 + 1)) + "%";
+      if (zv && sc && t - stredT > 300) { stredT = t; const A = sc.getBoundingClientRect(), B = zv.getBoundingClientRect();
+        if (A.width && B.width) stred = [100 * (B.left + B.width / 2 - A.left) / A.width, 100 * (B.top + B.height * 0.48 - A.top) / A.height]; }
+      const ax = Math.min(amp, 14) * (sc && sc.clientWidth < 500 ? 0.75 : 1);
+      zm.style.left = (stred[0] + ax * Math.sin(u * 1.7) * Math.cos(u * 0.6)) + "%"; zm.style.top = (stred[1] + ax * 0.6 * Math.sin(u * 2.3 + 1)) + "%";
       MINI.kyv = requestAnimationFrame(krok); };
     MINI.kyv = requestAnimationFrame(krok);
   }
@@ -9113,7 +9217,7 @@ function miniLovSvg() {
 const LOV3 = { scena: null, host: null, nejde: false, konci: false, klic: "" };
 function lovZnic() { if (LOV3.scena) LOV3.scena.znic(); LOV3.scena = null; LOV3.host = null; LOV3.klic = ""; }
 function miniLov() {
-  if (LOV3.nejde || !webglJde()) { LOV3.nejde = true; miniLovSvg(); return; }
+  if (nejdeTed(LOV3) || !webglJde()) { LOV3.nejde = LOV3.nejde || Date.now(); miniLovSvg(); return; }
   const a = MINI.st.hunt;
   if (!LOV3.host || !MINI.el.contains(LOV3.host)) {
     lovZnic();
@@ -9137,12 +9241,12 @@ function miniLov() {
         });
         if (LOV3.host !== host) { sc.znic(); return; }
         LOV3.scena = sc;
-        ztrataGrafiky(host, () => { LOV3.nejde = true; lovZnic(); if (MINI.el && MINI.kind === "hunt") miniLovSvg(); });   // 1.0-3-64
+        ztrataGrafiky(host, () => { LOV3.nejde = Date.now(); lovZnic(); if (MINI.el && MINI.kind === "hunt") miniLovSvg(); });   // 1.0-3-64
         host.querySelector(".zk3-nacita")?.remove();
         if (MINI.st && MINI.st.hunt) await sc.update(MINI.st.hunt);
       } catch (err) {
         console.warn("Lov: živá scéna nejde, kreslený lov", err);
-        LOV3.nejde = true; lovZnic(); if (MINI.el && MINI.kind === "hunt") miniLovSvg();
+        LOV3.nejde = Date.now(); lovZnic(); if (MINI.el && MINI.kind === "hunt") miniLovSvg();
       }
     })();
   }
@@ -9158,16 +9262,29 @@ function lovVedle(text) {
   el.textContent = text; el.classList.remove("lv-vedle"); void el.offsetWidth; el.classList.add("lv-vedle");
   clearTimeout(lovVedle.t); lovVedle.t = setTimeout(() => { if (el.isConnected) { el.textContent = el.dataset.puvodni; el.classList.remove("lv-vedle"); delete el.dataset.puvodni; } }, 2200);
 }
+// 1.0-3-65 (Pavel): kolik zbývá šípů / šipek — v hlavičce lovu, při posledních kusech zčervená
+function lovSipy(a) {
+  const st = a.strelivo; if (!st) return "";
+  const ic = /šipk/i.test(st.n) ? "➶" : /kámen/i.test(st.n) ? "🪨" : /kul/i.test(st.n) ? "💥" : "🏹";
+  return `<span class="lv-sipy${st.k <= 3 ? " malo" : ""}" title="${esc(st.n)}">${ic} <b>${st.k}</b> <small>${esc(st.n)}</small></span>`;
+}
 function lovHud(a) {
   const q = (s) => MINI.el.querySelector(s);
   const vitr = { "od severu": 90, "od jihu": 270, "od východu": 180, "od západu": 0 }[a.wind] ?? 0;   // šipka ukazuje, kam vítr fouká
   q("[data-nazev]").textContent = L(["Lov", "Hunt"]) + " · " + a.animal;
   q("[data-cisla]").innerHTML = `<span class="lv-vitr" title="${esc(L(["Vítr ", "Wind "]) + (a.wind || ""))}"><i style="--r:${vitr}deg">➤</i> ${esc(a.wind || "")}</span>`
-    + (a.alert ? `<span title="${esc(L(["Zvíře je ostražité", "The animal is wary"]))}">👂 ${a.alert}</span>` : "");
-  const klic = [a.stage, a.side ? 1 : 0, (a.paths || []).length, (a.opts || []).length].join("|");
-  if (LOV3.klic === klic) return;
-  LOV3.klic = klic;
+    + (a.alert ? `<span title="${esc(L(["Zvíře je ostražité", "The animal is wary"]))}">👂 ${a.alert}</span>` : "") + lovSipy(a);
+  const klic = [a.stage, (a.paths || []).length, (a.opts || []).length].join("|");
   const dole = q("[data-dole]");
+  if (LOV3.klic === klic) {
+    // 1.0-3-65 (Pavel: „natahování se bije s výstřelem“): když se zvíře natočí bokem, tlačítko se NEPŘEKRESLUJE —
+    // dřív vzniklo nové, staré (které hráč držel) zmizelo a puštění šlo do prázdna; mění se jen barva a text
+    const b = dole.querySelector("[data-luk]"), t = dole.querySelector(".mh-text");
+    if (b) { b.classList.toggle("danger", !!a.side); b.classList.toggle("primary", !a.side); }
+    if (t && !t.dataset.puvodni) { t.classList.toggle("lv3-ted", !!a.side); t.textContent = a.side ? L(["Stojí bokem — teď!", "Broadside — now!"]) : L(["Natáhni luk a čekej, až se natočí bokem.", "Draw and wait for it to turn broadside."]); }
+    return;
+  }
+  LOV3.klic = klic;
   if (a.stage === "approach") {
     dole.innerHTML = `<p class="mh-text">${esc(L(["Zvíře tě zatím necítí. Kudy se připlížíš? Jdi proti větru a potichu.", "Which way do you sneak? Upwind and quietly."]))}</p>
       <div class="mh-volby tri">${a.paths.map((p, i) => {
@@ -9185,8 +9302,11 @@ function lovHud(a) {
       <p class="mh-leg">${esc(L(["Podržením natáhneš luk a zadržíš dech — muška se zklidní, ale jen na pár vteřin. Pusť, když muška sedí na těle. Moc brzy zvíře vyplaší.",
         "Hold to draw and hold your breath; release when the sight is on the body."]))}</p>`;
     const b = dole.querySelector("[data-luk]");
-    b.addEventListener("pointerdown", (e) => { e.preventDefault(); if (LOV3.scena) LOV3.scena.napni(); });
-    ["pointerup", "pointercancel", "pointerleave"].forEach((k) => b.addEventListener(k, () => { if (LOV3.scena) LOV3.scena.pust(); }));
+    // 1.0-3-65: tlačítko si prst/myš „podrží“ (pointer capture) — sklouznutí z tlačítka už nevystřelí; zrušení dotyku tětivu jen povolí
+    b.addEventListener("pointerdown", (e) => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch { /* starší prohlížeč */ } if (LOV3.scena) LOV3.scena.napni(); });
+    b.addEventListener("pointerup", () => { if (LOV3.scena) LOV3.scena.pust(); });
+    b.addEventListener("pointercancel", () => { if (LOV3.scena) LOV3.scena.povol && LOV3.scena.povol(); });
+    b.addEventListener("click", (e) => e.preventDefault());
     b.addEventListener("contextmenu", (e) => e.preventDefault());
   }
   dole.querySelectorAll("[data-cid]").forEach((b) => b.onclick = () => miniAct(b.dataset.cid, b));

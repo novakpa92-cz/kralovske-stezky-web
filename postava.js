@@ -112,7 +112,9 @@ const Postava = (() => {
     // 1.0-2-2 (Pavel 27. 11.): v dlouhém zavřeném plášti je ruka pod pláštěm — pěst se nekreslí, zbraň jde přes plášť a u ruky měkce mizí pod látku
     const dlouhyPlast = DLOUHY_PLAST.has(PLAST[eq["plášť"]]);
     const zaPlastem = [];
-    const vRuce = (zbr, pst) => { if (dlouhyPlast) { zaPlastem.push(Object.assign(zbr, { ukryj: pst.src, plast: P("plast-muz-" + PLAST[eq["plášť"]]) })); return [zbr]; }
+    // 1.0-3-65 (Pavel: „meč přes popruh batohu“): zbraň z rozparku pláště jde pod řemen brašny (řemen je přes hruď navrchu)
+    const brasnaSrc = me.gear?.batoh && BATOH_HOTOVY ? P((me.gear.batoh === "Velký batoh" ? "batoh-velky" : "batoh") + (fem ? "-zena" : "")) : "";
+    const vRuce = (zbr, pst) => { if (dlouhyPlast) { zaPlastem.push(Object.assign(zbr, { ukryj: pst.src, plast: P("plast-muz-" + PLAST[eq["plášť"]]), remen: brasnaSrc })); return [zbr]; }
       if (st) zaPlastem.push(zbr, pst);                            // se štítem: zbraň i pěst přes štít
       return [zbr, pst]; };
     if (pravaZb) out.push({ src: P("ruka-dlan-prava-" + sx), cls: "dlan" }, ...vRuce({ src: P("zbran-ruka-" + zbSlug + "-" + sx + (sStitem ? "-stit" : "")), cls: "zbran" },
@@ -251,7 +253,17 @@ const Postava = (() => {
     for (let r = 0; r < 2; r++) tg.drawImage(m, -4, -4, W + 8, H + 8);   // trochu přes okraj, ať nezůstane lem
     tg.restore();
   }
-  function bezUchopu(zbr, pst, pl) {
+  function bezUchopu(zbr, pst, pl, remen) {
+    const t0 = bezUchopu0(zbr, pst, pl);
+    if (!remen) return t0;
+    // 1.0-3-65: kde je vidět řemen brašny (mimo plášť), zbraň zmizí pod ním
+    const r = document.createElement("canvas"); r.width = W; r.height = H;
+    const rg = r.getContext("2d"); rg.drawImage(remen, 0, 0, W, H);
+    if (pl) { rg.globalCompositeOperation = "destination-out"; rg.drawImage(pl, 0, 0, W, H); }
+    const tg = t0.getContext("2d"); tg.save(); tg.globalCompositeOperation = "destination-out"; tg.drawImage(r, 0, 0); tg.restore();
+    return t0;
+  }
+  function bezUchopu0(zbr, pst, pl) {
     const m = document.createElement("canvas"); m.width = 128; m.height = 192;
     const mg = m.getContext("2d"); mg.drawImage(pst, 0, 0, 128, 192);
     const d = mg.getImageData(0, 0, 128, 192).data; let sx = 0, sy = 0, n = 0;
@@ -317,6 +329,7 @@ const Postava = (() => {
       var vobr = await Promise.all(job.list.map((l) => l.maskIn ? nacti(l.maskIn).catch(() => null) : null));
       var uobr = await Promise.all(job.list.map((l) => l.ukryj ? nacti(l.ukryj).catch(() => null) : null));
       var pobr = await Promise.all(job.list.map((l) => l.plast ? nacti(l.plast).catch(() => null) : null));
+      var robr = await Promise.all(job.list.map((l) => l.remen ? nacti(l.remen).catch(() => null) : null));   // 1.0-3-65
       var bobr = await Promise.all(barvit.map((m) => m ? nacti(m).catch(() => null) : null));
       var jasy = barvit.some(Boolean) ? (await barvyJson(job.base)).vrstvy || {} : {};
     } catch (e) { return; }
@@ -338,7 +351,13 @@ const Postava = (() => {
         return;
       }
       const g = l.cls === "zada" ? zg : i === 0 || l.cls === "telo" ? o : so;   // záda zvlášť (pod vším), tělo dole, oblečení zvlášť
-      if (mobr[i]) { g.save(); g.globalCompositeOperation = "destination-out"; g.drawImage(mobr[i], 0, 0, W, H); g.restore(); }
+      if (mobr[i]) {
+        let mk = mobr[i];
+        // 1.0-3-65 (Pavel: „plášť u ramen useknutý“): maska helmy (schová vlasy pod čepicí, u kožené čepice až k ramenům) nesmí smazat plášť
+        const pi = /^helma/.test(l.cls || "") ? job.list.findIndex((x, j) => j < i && x.cls === "plast") : -1;
+        if (pi >= 0 && obr[pi]) { const c = document.createElement("canvas"); c.width = W; c.height = H; const cg = c.getContext("2d");
+          cg.drawImage(mk, 0, 0, W, H); cg.globalCompositeOperation = "destination-out"; cg.drawImage(obr[pi], 0, 0, W, H); mk = c; }
+        g.save(); g.globalCompositeOperation = "destination-out"; g.drawImage(mk, 0, 0, W, H); g.restore(); }
       g.save();
       const m = /inset\(([\d.]+)%/.exec(l.clip || "");
       if (m) { g.beginPath(); g.rect(0, H * m[1] / 100, W, H); g.clip(); }
@@ -348,7 +367,7 @@ const Postava = (() => {
         const tg = t.getContext("2d"); tg.filter = g.filter; tg.drawImage(obr[i], 0, 0, W, H);
         tg.filter = "none"; tg.globalCompositeOperation = "destination-in"; tg.drawImage(vobr[i], 0, 0, W, H);
         g.filter = "none"; g.drawImage(t, 0, 0);
-      } else if (uobr[i]) g.drawImage(bezUchopu(obr[i], uobr[i], pobr[i]), 0, 0, W, H);   // 1.0-2-2: zbraň pod pláštěm, vidět jen co plášť nezakryje
+      } else if (uobr[i]) g.drawImage(bezUchopu(obr[i], uobr[i], pobr[i], robr[i]), 0, 0, W, H);   // 1.0-2-2: zbraň pod pláštěm, vidět jen co plášť nezakryje
       else g.drawImage(obr[i], 0, 0, W, H);
       g.restore();
     });

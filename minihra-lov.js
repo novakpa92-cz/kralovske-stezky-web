@@ -347,7 +347,8 @@
     cv.addEventListener("pointerup", pust);
     cv.addEventListener("pointercancel", () => { st.drzi = false; });
 
-    return { update, napni, pust, konec, znic, strilel: () => st.strelil };
+    function povol() { st.drzi = false; }                          // 1.0-3-65: zrušený dotyk — tětiva se povolí bez výstřelu
+    return { update, napni, pust, povol, konec, znic, strilel: () => st.strelil };
   }
 
   window.KSLov = { vytvor };
