@@ -5046,3 +5046,40 @@ html.mobil .zpet-hore{position:sticky;top:6px;left:auto;transform:none;margin:0 
 /* 1.0-3-59: sklizeň jako minihra (okno přes statek) */
 .pole-obal{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;background:#000c;padding:14px}
 .pole-okno{width:min(980px,100%);max-height:calc(100dvh - 28px);overflow:auto;background:#1a120b;border:1px solid #8a6a3c;border-radius:6px;padding:12px}
+/* 1.0-3-60 (Pavel): lístek uprostřed obrazovky (přetažený zůstane, kam ho hráč dal) */
+.toast,html.mobil .toast{top:50%;bottom:auto;left:50%;right:auto;transform:translate(-50%,calc(-50% + 12px));
+  max-width:min(440px,calc(100vw - 32px));text-align:left;font-size:1rem;transition:opacity .2s,transform .2s}
+.toast.show,html.mobil .toast.show{transform:translate(-50%,-50%)}
+/* 1.0-3-60 (Pavel): hláška jako lístek na pergamenu s potvrzením — přesouvatelná, bez reakce zmizí */
+.toast,html.mobil .toast{background:linear-gradient(160deg,#f3e3bd 0%,#e6cf9c 60%,#d9bd84 100%)!important;color:#2e1d10!important;border:1px solid #8a6a3c!important;
+  border-radius:3px!important;box-shadow:0 8px 22px #000b,inset 0 0 18px #a8834a55!important;font-family:"EB Garamond",Georgia,serif!important;
+  display:flex;flex-direction:column;gap:6px;padding:8px 12px 10px!important;cursor:default}
+.toast.err,html.mobil .toast.err{border-color:#7a1f14!important;box-shadow:0 8px 22px #000b,inset 0 0 0 2px #7a1f1455,inset 0 0 18px #a8834a55!important}
+.toast .ts-chyt{height:6px;margin:-2px -6px 0;border-radius:3px;cursor:grab;background:repeating-linear-gradient(90deg,#8a6a3c66 0 6px,transparent 6px 10px)}
+.toast.tahnu{cursor:grabbing;transition:none!important}.toast.tahnu .ts-chyt{cursor:grabbing}
+.toast .ts-text{line-height:1.35}.toast .ts-text b,.toast .ts-text strong{color:#7a1f14}
+.toast .ts-ok{align-self:flex-end;font:600 .85rem "EB Garamond",Georgia,serif;color:#f3e3bd;background:#7a1f14;border:1px solid #4a120c;border-radius:2px;padding:3px 12px;cursor:pointer}
+.toast .ts-ok:hover{background:#8e2a1c}
+.toast.posunuty,.toast.posunuty.show{transform:none!important}
+html.mobil .toast .ts-chyt{display:none}
+html.mobil .toast{width:calc(100vw - 48px)}
+/* 1.0-3-60: výsledek (odpočinek a podobné) jako karta na pergamenu */
+.vk-karta{background:linear-gradient(160deg,#f3e3bd 0%,#e8d3a3 60%,#dcc18a 100%);color:#2e1d10;border:1px solid #8a6a3c;border-radius:3px;
+  box-shadow:inset 0 0 22px #a8834a55,0 6px 18px #0008;padding:14px 18px 12px;font-family:"EB Garamond",Georgia,serif}
+.vk-karta h3{font-family:var(--gotic);color:#6b1a10;font-size:1.6rem;margin:0 0 6px;text-transform:none;letter-spacing:0}
+.vk-uvod p{margin:0 0 6px;font-style:italic;font-size:1.05rem;color:#3d2814}
+.vk-uvod p:first-child::first-letter{font-family:var(--gotic);color:#8a1a10;font-size:1.6em;font-style:normal}
+.vk-radky{display:grid;gap:7px;margin:10px 0 6px;border-top:1px solid #8a6a3c55;padding-top:10px}
+.vk-r{display:grid;grid-template-columns:110px 1fr auto 92px;align-items:center;gap:10px;font-size:1rem}
+.vk-n{color:#5a3d1e;font-weight:600}
+.vk-bar{height:9px;border-radius:5px;background:#5a3d1e22;box-shadow:inset 0 1px 2px #0003;overflow:hidden}
+.vk-bar i{display:block;height:100%;border-radius:5px}
+.vk-bar.zivot i{background:linear-gradient(90deg,#8e1f14,#c0392b)}.vk-bar.vydrz i{background:linear-gradient(90deg,#7a5a14,#c9a240)}
+.vk-bar.potreba i{background:linear-gradient(90deg,#8a6a2a,#b8862f)}.vk-bar.zizen i{background:linear-gradient(90deg,#24506e,#3a7fae)}
+.vk-bar.prazdny{background:none;box-shadow:none}
+.vk-h{text-align:right;color:#5a3d1e;font-variant-numeric:tabular-nums}.vk-h b{color:#2e1d10;font-size:1.08rem}
+.vk-d{justify-self:end;font-size:.85rem;padding:1px 7px;border-radius:9px;white-space:nowrap}
+.vk-d.plus{background:#3f6b2a22;color:#2f5a1c;border:1px solid #3f6b2a55}.vk-d.minus{background:#8e1f1422;color:#8e1f14;border:1px solid #8e1f1455}
+.vk-d.nula{color:#8a6a3c;font-style:italic}
+.vk-pozn p{margin:6px 0 0;font-size:.92rem;color:#5a3d1e}
+@media (max-width:760px){.vk-r{grid-template-columns:78px 1fr auto;}.vk-r .vk-d{grid-column:2/4;justify-self:end;margin-top:-4px}}

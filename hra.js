@@ -219,11 +219,11 @@ function spojeniObnov() {
 // klepnutím se zpráva zavře, najetí myší ji podrží. Víc zpráv za sebou jde do fronty, nepřepisují se.
 let toastTimer, toastKonec = 0, toastZacatek = 0;
 const TOAST_FRONTA = [];
-function toastDoba(msg) { return Math.max(5000, Math.min(20000, 1500 + String(msg || "").length * 65)); }
+function toastDoba(msg, err) { return Math.max(err ? 7000 : 5000, Math.min(err ? 18000 : 14000, 2000 + String(msg || "").length * 60)); }   // 1.0-3-60: s potvrzením; bez reakce po chvíli zmizí
 function toast(msg, err = false) {
   const el = $("#toast");
   // právě ukázaná zpráva (méně než 3 s) se nepřepíše — nová počká; starší už přečtená ustoupí hned
-  if (el.classList.contains("show") && Date.now() - toastZacatek < 3000 && Date.now() < toastKonec && TOAST_FRONTA.length < 6 && !TOAST_FRONTA.some((x) => x[0] === msg)) {
+  if (el.classList.contains("show") && Date.now() - toastZacatek < 1500 && Date.now() < toastKonec && TOAST_FRONTA.length < 2 && !TOAST_FRONTA.some((x) => x[0] === msg)) {
     if (el.dataset.msg !== msg) TOAST_FRONTA.push([msg, err]);
     return;
   }
@@ -231,8 +231,12 @@ function toast(msg, err = false) {
 }
 function toastUkaz(msg, err) {
   const el = $("#toast");
-  el.innerHTML = md(msg); el.dataset.msg = msg; el.className = "toast show" + (err ? " err" : "");
-  const doba = toastDoba(msg);
+  // 1.0-3-60 (Pavel): lístek na pergamenu s potvrzením, dá se přetáhnout; bez reakce po chvíli sám zmizí
+  el.innerHTML = `<div class="ts-chyt" title="${esc(L(["Přetáhni jinam", "Drag to move"]))}"></div><div class="ts-text">${md(msg)}</div>`
+    + `<button type="button" class="ts-ok">${esc(err ? L(["Beru na vědomí", "Noted"]) : L(["Rozumím", "Got it"]))}</button>`;
+  el.dataset.msg = msg; el.className = "toast show" + (err ? " err" : "");
+  toastPoloha(el);
+  const doba = toastDoba(msg, err);
   toastKonec = Date.now() + doba; toastZacatek = Date.now();
   clearTimeout(toastTimer);
   toastTimer = setTimeout(toastSchovej, doba);
@@ -242,11 +246,34 @@ function toastSchovej() {
   clearTimeout(toastTimer);
   el.className = "toast" + (el.classList.contains("err") ? " err" : "");
   const dalsi = TOAST_FRONTA.shift();
-  if (dalsi) setTimeout(() => toastUkaz(dalsi[0], dalsi[1]), 350);
+  if (dalsi) setTimeout(() => toastUkaz(dalsi[0], dalsi[1]), 200);
+}
+// 1.0-3-60: přesouvatelný lístek — poloha se pamatuje (jen pohodlí, v úložišti prohlížeče)
+function toastPoloha(el) {
+  let p = null; try { p = JSON.parse(localStorage.getItem("ks-toast-poloha") || "null"); } catch { p = null; }
+  if (p && !jeMobil()) {
+    const x = Math.max(8, Math.min(innerWidth - 120, p.x)), y = Math.max(8, Math.min(innerHeight - 60, p.y));
+    el.style.left = x + "px"; el.style.top = y + "px"; el.style.right = "auto"; el.classList.add("posunuty");
+  } else { el.style.left = el.style.top = el.style.right = ""; el.classList.remove("posunuty"); }
 }
 document.addEventListener("DOMContentLoaded", () => {
   const el = $("#toast"); if (!el) return;
-  el.addEventListener("click", toastSchovej);
+  el.addEventListener("click", (e) => { if (e.target.closest(".ts-ok")) { Zvuk.sfx("stranka"); toastSchovej(); } });
+  let tah = null;
+  el.addEventListener("pointerdown", (e) => {
+    if (e.target.closest(".ts-ok") || jeMobil()) return;
+    const r = el.getBoundingClientRect(); tah = { dx: e.clientX - r.left, dy: e.clientY - r.top, id: e.pointerId };
+    el.setPointerCapture(e.pointerId); el.classList.add("tahnu"); clearTimeout(toastTimer); e.preventDefault();
+  });
+  el.addEventListener("pointermove", (e) => {
+    if (!tah) return;
+    const x = Math.max(4, Math.min(innerWidth - el.offsetWidth - 4, e.clientX - tah.dx)), y = Math.max(4, Math.min(innerHeight - el.offsetHeight - 4, e.clientY - tah.dy));
+    el.style.left = x + "px"; el.style.top = y + "px"; el.style.right = "auto"; el.classList.add("posunuty");
+  });
+  const pust = () => { if (!tah) return; tah = null; el.classList.remove("tahnu");
+    try { localStorage.setItem("ks-toast-poloha", JSON.stringify({ x: parseFloat(el.style.left), y: parseFloat(el.style.top) })); } catch { /* bez úložiště */ }
+    toastTimer = setTimeout(toastSchovej, 4000); };
+  el.addEventListener("pointerup", pust); el.addEventListener("pointercancel", pust);
   el.addEventListener("mouseenter", () => clearTimeout(toastTimer));
   el.addEventListener("mouseleave", () => { if (el.classList.contains("show")) toastTimer = setTimeout(toastSchovej, 2500); });
 });
@@ -864,12 +891,14 @@ function postavaPas(view) {
 const ZPET_HORE = { obs: null };
 function zpetTlacitka(view) {
   return [...view.querySelectorAll("button, a")].filter((b) => !b.classList.contains("zpet-hore") && jeZpet(b)
-    && !b.closest(".zl-nav, dialog, .modal, .okno, .mh, .minihra, .dk-listovani, .rekap-obal, .vyp-pergamen, .vscene"));
+    && !b.closest(".zl-nav, dialog, .modal, .okno, .mh, .minihra, .dk-listovani, .rekap-obal, .vyp-pergamen, .vscene, .vyp-akce, .vyp, [data-cid]")
+    && !(b.dataset.cid || "").includes(":go"));                // 1.0-3-60: cesta „↩️ Zpět na rozcestí“ na výpravě není tlačítko Zpět ze stránky
 }
 function zpetHore(view) {
   document.querySelectorAll(".zpet-hore").forEach((x) => x.remove());
   const HLAVNI = ["mesto", "vyprava", "hero", "bag", "pet", "denik", "more", "admin", "novy", "prirucka"];
-  const smi = S.me && S.me.has_character && (TAB_OF[S.tab] || "mesto") === "mesto" && (!HLAVNI.includes(S.tab) || (S.tab === "vyprava" && !S.me.on_raid));
+  const naVyprave = S.me && (S.me.on_raid || !!view.querySelector(".vyp-akce, .vyp.v2"));   // 1.0-3-60: profil se po startu výpravy může opozdit
+  const smi = S.me && S.me.has_character && (TAB_OF[S.tab] || "mesto") === "mesto" && (!HLAVNI.includes(S.tab) || (S.tab === "vyprava" && !naVyprave));
   view.classList.toggle("ma-zpet-hore", !!smi);
   if (!smi) return;
   const oznac = () => zpetTlacitka(view).forEach((b) => { b.classList.add("zpet-skryty"); const p = b.parentElement;
@@ -4271,6 +4300,43 @@ const cleanControls = (list) => (list || []).map((c) => c.t === "select"
   ? { ...c, placeholder: noEmoji(c.placeholder), options: c.options.map((o) => ({ ...o, emoji: "", label: noEmoji(o.label), desc: noEmoji(o.desc) })) }
   : { ...c, label: noEmoji(c.label) });   // vícenásobný výběr si emoji nechá jen u kostek (⚀–⚅ nejsou emoji)
 
+// 1.0-3-60 (Pavel: „zprávy v tomhle stylu uprav a udělej hezčí“): řádky „Název **a → b** / max“ a „Hlad **x** · Žízeň **y**“
+// se ukážou jako karta na pergamenu — ukazatel, hodnota a změna (+ zeleně, − červeně); ostatní věty jako úvod a poznámka.
+const VK_STAT = /^\s*(?:[^\p{L}\d\s]+\s*)?([\p{L} ]+?)\s+\*\*(\d+)\s*→\s*(\d+)\*\*(?:\s*\/\s*(\d+))?\s*$/u;
+const VK_POTREBY = /^\s*(?:[^\p{L}\d\s]+\s*)?Hlad\s+\*\*(\d+)\*\*\s*·\s*(?:[^\p{L}\d\s]+\s*)?Žízeň\s+\*\*(\d+)\*\*\s*(?:—\s*(.*))?$/u;
+function vysledekKarta(box, content) {
+  const radky = String(content || "").split("\n");
+  const stat = radky.map((x) => VK_STAT.exec(x));
+  if (stat.filter(Boolean).length < 2) return;
+  const dt = box.querySelector(".dtext"); if (!dt) return;
+  const nadpis = (radky.find((x) => /^#\s/.test(x)) || "").replace(/^#+\s*/, "");
+  const uvod = [], pozn = []; let rows = "";
+  const bar = (v, max, druh) => `<span class="vk-bar ${druh}"><i style="width:${Math.max(0, Math.min(100, 100 * v / Math.max(1, max)))}%"></i></span>`;
+  const zmena = (d, jedn = "") => d ? `<span class="vk-d ${d > 0 ? "plus" : "minus"}">${d > 0 ? "+" : "−"}${Math.abs(d)}${jedn}</span>` : `<span class="vk-d nula">beze změny</span>`;
+  radky.forEach((x, i) => {
+    if (/^#/.test(x) || !x.trim()) return;
+    const m = stat[i];
+    if (m) {
+      const [, n, a, b, mx] = m, pred = +a, po = +b, jm = n.trim(), grose = /groš/i.test(jm);
+      rows += `<div class="vk-r"><span class="vk-n">${esc(jm)}</span>${mx ? bar(po, +mx, /život/i.test(jm) ? "zivot" : "vydrz") : `<span class="vk-bar prazdny"></span>`}
+        <span class="vk-h"><b>${po}</b>${mx ? ` / ${mx}` : grose ? " gr." : ""}</span>${zmena(po - pred, grose ? " gr." : "")}</div>`;
+      return;
+    }
+    const pt = VK_POTREBY.exec(x);
+    if (pt) {
+      rows += `<div class="vk-r"><span class="vk-n">${esc(L(["Hlad", "Hunger"]))}</span>${bar(+pt[1], 100, "potreba")}<span class="vk-h"><b>${pt[1]}</b> / 100</span><span></span></div>
+        <div class="vk-r"><span class="vk-n">${esc(L(["Žízeň", "Thirst"]))}</span>${bar(+pt[2], 100, "zizen")}<span class="vk-h"><b>${pt[2]}</b> / 100</span><span></span></div>`;
+      if (pt[3]) pozn.push(pt[3]);
+      return;
+    }
+    (rows ? pozn : uvod).push(x.replace(/^>\s*/, ""));
+  });
+  dt.innerHTML = `<div class="vk-karta">${nadpis ? `<h3>${esc(noEmoji(nadpis.replace(/\*\*/g, "")).trim())}</h3>` : ""}
+    ${uvod.length ? `<div class="vk-uvod">${uvod.map((x) => `<p>${dmdInline(noEmoji(x))}</p>`).join("")}</div>` : ""}
+    <div class="vk-radky">${rows}</div>
+    ${pozn.length ? `<div class="vk-pozn">${pozn.map((x) => `<p>${dmdInline(noEmoji(x).replace(/^-#\s*/, ""))}</p>`).join("")}</div>` : ""}</div>`;
+}
+
 /** Odpověď ze serveru: okno (text, obrázek, tlačítka), nebo formulář. */
 function showPanelResult(r, key = "") {
   const box = $("#dpanel"); if (!box) return;
@@ -4305,6 +4371,7 @@ function showPanelResult(r, key = "") {
   if (/^#\s*\S*\s*Žebříček kolbiště/m.test(p.content || "")) zebricekKolbiste(box);   // r27-6: přehledný žebříček
   { const h3 = box.querySelector(".dtext > h3:first-child"), cap2 = document.querySelector(".scene-cap h2");   // r27-6: nadpis už je v obrázku nahoře
     if (h3 && cap2 && h3.textContent.trim() === cap2.textContent.trim()) h3.remove(); }
+  vysledekKarta(box, p.content);   // 1.0-3-60 (Pavel): výsledky „Životy 19 → 19 / 19“ jako pergamenová karta s ukazateli
   nahledyNabidky(box);   // r27-5: domy a podniky na prodej s obrázkem
   bankaRozvrzeni(box);   // r27-5: banka přehledně — dlaždice se stavem, účet a půjčka zvlášť
   sekceKarty(box);   // r27-5: víc nadpisů v jednom okně = úvod nahoře a oddíly jako karty vedle sebe
@@ -7798,7 +7865,7 @@ async function raidClick(id, values = [], el = null) {
     animateDiff(before, RAID.st);
     drawRaid($("#view"));
     miniSync(r.mini, r.panel, "raid");   // r27-6: minihry (páčení, rybaření, lov) v kresleném okně
-    if (!r.mission && before && before.mission && !before.mission.kampan) toast(L(["Výprava skončila. Kořist a zkušenosti máš u sebe.", "The expedition is over."]));
+    // 1.0-3-60 (Pavel): lístek „Výprava skončila…“ pryč — totéž říká okno Návrat do města, lístek ho jen zakrýval
   } catch { RAID.st = await raidLoad(); drawRaid($("#view")); }
   finally { RAID.busy = false; }
 }
@@ -8019,7 +8086,7 @@ function ukazRekap(r) {
     ${r.uvod ? `<p class="rk-uvod">${esc(noEmoji(r.uvod).replace(/\*\*/g, ""))}</p>` : ""}
     ${(r.druzina || []).length > 1 ? `<p class="rk-druzina">${esc(L(["Družina: ", "Party: "]) + r.druzina.join(", "))}</p>` : ""}
     <div class="rk-zisk"><span><i>${esc(String(r.grose || 0))}</i>${esc(L(["grošů", "groschen"]))}</span><span><i>${esc(String(r.zk || 0))}</i>${esc(L(["zkušeností", "XP"]))}${r.odpocinek ? `<small class="rk-odp" title="${esc(L(["První dvě výpravy dne dávají o polovinu víc zkušeností.", "First two runs of the day give +50% XP."]))}">${esc(L(["odpočatý +50 %", "rested +50%"]))}</small>` : ""}</span>${(r.loot || []).length ? `<span><i>${r.loot.length}</i>${esc(L(["věcí", "items"]))}</span>` : ""}</div>
-    ${sez(L(["Odnášíš", "Loot"]), r.loot)}${sez(L(["Nosič odnesl domů", "Porter took home"]), r.nosic)}${sez(L(["Nevešlo se — leží u brány (Brána → Kořist u brány, do 10 minut)", "Didn't fit — at the gate"]), r["nevešlo"], " pozor")}
+    ${sez(L(["Odnášíš", "Loot"]), r.loot)}${sez(L(["Nosič odnesl domů", "Porter took home"]), r.nosic)}${sez(L(["U brány (nevešlo se, 10 min)", "At the gate (10 min)"]), r["nevešlo"], " pozor")}
     ${sez(L(["Ztráty", "Lost"]), r.ztraty, " pozor")}${sez(L(["Zakázky ke splnění", "Quests done"]), r.zakazky)}${r.poklad ? sez(L(["Mapa pokladu", "Treasure map"]), [r.poklad]) : ""}
     ${sez(L(["Nové úrovně", "Levels"]), r.urovne)}${sez(L(["Odznaky", "Badges"]), r.odznaky)}${sez(L(["Mazlíček", "Pet"]), r.mazlicek)}
     ${r.poplatek ? `<div class="rk-r pozor"><b>${esc(L(["Ošetření u apatykáře", "Treatment"]))}</b><span>−${r.poplatek} gr.</span></div>` : ""}
