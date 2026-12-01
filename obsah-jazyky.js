@@ -20,7 +20,7 @@ const OBSAH_SLOVNIK = {
     "zatím": "zatiaľ", "znovu": "znova", "zpět": "späť", "že": "že", "dnes": "dnes", "zítra": "zajtra", "včera": "včera", "hned": "hneď", "dost": "dosť",
     "nejdřív": "najprv", "nejvýš": "najviac", "příště": "nabudúce", "právě": "práve", "pořád": "stále", "jinak": "inak", "kdykoli": "kedykoľvek",
     "něco": "niečo", "někdo": "niekto", "nějaký": "nejaký", "každý": "každý", "každé": "každé", "každou": "každú", "jeden": "jeden", "jedna": "jedna",
-    "dva": "dva", "dvě": "dve", "tři": "tri", "čtyři": "štyri", "pět": "päť", "první": "prvý", "druhý": "druhý", "poslední": "posledný", "další": "ďalší",
+    "dva": "dva", "dvě": "dve", "tři": "tri", "čtyři": "štyri", "pět": "päť", "první": "prvý", "druhý": "druhý", "další": "ďalší",
     "dál": "ďalej", "dále": "ďalej", "hodně": "veľa", "málo": "málo", "trochu": "trochu", "velký": "veľký", "velká": "veľká", "malý": "malý", "malá": "malá",
     "nový": "nový", "nová": "nová", "starý": "starý", "stará": "stará", "dobrý": "dobrý", "špatný": "zlý", "těžký": "ťažký", "těžká": "ťažká", "lehký": "ľahký", "lehká": "ľahká",
     "střední": "stredná", "dlouhý": "dlhý", "krátký": "krátky", "silný": "silný", "rychlý": "rýchly", "volný": "voľný", "plný": "plný", "prázdný": "prázdny",

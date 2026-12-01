@@ -718,7 +718,6 @@ const jeZpet = (b) => b && !b.closest(".zl-nav") && (b.id === "back" || b.id ===
 document.addEventListener("click", (e) => { if (jeZpet(e.target.closest("button, a, .sz-karta, [data-go]"))) NAV.klik = performance.now(); }, true);
 // přesměrování z mezikroku (panel → vlastní stránka): mezikrok se do historie nezapíše, ať Zpět nevede zpátky na přesměrování
 function presmeruj(route) { if (NAV.cur && /^panel\//.test(NAV.cur)) NAV.cur = NAV.stack.pop() || ""; go(route); }
-function goZpet(fallback) { NAV.klik = performance.now(); go(fallback); }
 function go(route, zHistorie = false) {
   let zpet = zHistorie;
   if (!zHistorie && NAV.klik && performance.now() - NAV.klik < 400) {   // klik na Zpět: o krok zpátky, pevný cíl jen když není kam
@@ -1369,7 +1368,6 @@ VIEWS.admin = async (view) => {
 
 // r27-4: příručka hráče — kniha s kapitolami (jako příručka na serveru), hledání v textu
 const PRIR = { k: 0, data: null, q: "" };
-const RIMSKE = (n) => ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII", "XIII", "XIV", "XV", "XVI"][n] || String(n + 1);
 /** r27-6: text kapitoly → přehledné bloky. Řádek „ikona **Pojem** — výklad“ je karta pojmu; dlouhý výklad s „·“ se rozpadne
  *  na odrážky; „• …“ je seznam; „-# …“ poznámka; ostatní odstavec. */
 function prirKrasne(text) {
@@ -1447,25 +1445,6 @@ const barvaStitek = (barva, hx) => barva ? ` <span class="barva-kus" title="${es
 
 // --- batoh
 // r27-41: Zdroj světla — lucerna (palivo: svíce) nebo louč (svítí míň, dohoří za výpravu)
-function svetloPanel(m) {
-  const SV = m.svetlo || {}, eq = m.equipped || [];
-  const luc = eq.find((e) => e.slot === "světlo"), louc = eq.find((e) => e.slot === "štít" && e.id === "Louč");
-  const vlozit = Object.entries(SV.svice || {}).map(([n, q]) => `<button class="btn small" data-use="${esc(n)}"${q && SV.palivo + (SV.svice_vydrz[n] || 0) <= SV.max ? "" : " disabled"}>${esc("+ " + n.split(" ")[0].toLowerCase() + " (" + q + ")")}</button>`).join("");   // r27-42: kratší, ať se světlo vejde do jednoho řádku
-  let obsah = "";
-  if (luc) obsah += `<div class="item eq svetlo">${icon(luc.id)}<div><div class="nm">${esc(luc.name)} <span class="muted small">${esc(L(["· svítí nejlíp", "· brightest"]))}</span></div>
-      <div class="palivo"><i style="width:${Math.min(100, 100 * SV.palivo / (SV.max || 5))}%"></i><span>${esc(SV.palivo ? L(["palivo ", "fuel "]) + SV.palivo + " / " + SV.max : L(["prázdná — vlož svíci", "empty — insert a candle"]))}</span></div>
-      <div class="acts">${vlozit}<button class="btn small" data-unequip="${esc(luc.slot)}">${esc(t("unequip"))}</button></div></div></div>`;
-  if (louc) obsah += `<div class="item eq svetlo">${icon(louc.id)}<div><div class="nm">${esc(louc.name)}${SV.louci > 1 ? ` <span class="muted">× ${SV.louci}</span>` : ""}</div>
-      <div class="meta">${esc(L(["v ruce místo štítu · svítí míň (v podzemí −1) · dohoří za jednu výpravu · palivo nepotřebuje", "in hand · dimmer · burns out in one run"]))}</div>
-      <div class="acts"><button class="btn small" data-unequip="štít">${esc(t("unequip"))}</button></div></div></div>`;
-  const muze = (m.inventory || []).filter((i) => (i.id === "Lucerna" && !luc) || (i.id === "Louč" && !louc && !luc));
-  if (!luc && !louc) obsah = `<div class="empty">${esc(L(["Nesvítíš si. V noci a v podzemí bez světla hůř zasahuješ i hledáš.", "No light source."]))}</div>`;
-  obsah += muze.map((i) => `<div class="item svetlo-muze">${icon(i.id)}<div><div class="nm">${esc(i.name)}</div>
-      <div class="meta">${esc(i.id === "Lucerna" ? L(["v batohu · palivo na ", "in pack · fuel "]) + SV.palivo + L([" výprav · svítí nejlíp", " runs"]) : L(["v batohu · svítí míň, dohoří za výpravu · drží se v ruce místo štítu", "in pack · dimmer, held instead of a shield"]))}</div>
-      <div class="acts">${i.id === "Lucerna" ? vlozit : ""}<button class="btn small primary" data-equip="${esc(i.id)}">${esc(t("equip"))}</button></div></div></div>`).join("");
-  if (!luc && !louc && !muze.length) obsah += `<p class="muted small">${esc(L(["Lucernu (svítí nejlíp, palivo jsou svíce) prodává zbrojíř nebo písař, louče dřevorubec u brány a vetešník.", "Buy a lantern or torches."]))}</p>`;
-  return `<div class="panel svetlo-panel"><div class="spread"><h3>${esc(L(["Zdroj světla", "Light source"]))}</h3></div><div class="items">${obsah}</div></div>`;
-}
 // 1.0-3-40 (Pavel): zdroj světla pod batohem — nasazení, palivo (svíce) a sundání na jednom řádku; z panenky pryč
 function svetloRadek(m) {
   const SV = m.svetlo || {}, eq = m.equipped || [];
@@ -1500,41 +1479,13 @@ function druhVeci(i) {
   return "jine";
 }
 // volná místa jedním řádkem (ne deset prázdných řádků pod sebou)
-const volnaMista = (n) => n > 0 ? `<div class="item volno souhrn"><span class="icon prazdne"></span><div class="muted">${esc(n === 1 ? L(["1 volné místo", "1 free slot"]) : n < 5 ? L([n + " volná místa", n + " free slots"]) : L([n + " volných míst", n + " free slots"]))}</div></div>` : "";
-const filtruj = (k, seznam, row) => BF[k] === "vse" ? seznam : seznam.filter((x) => druhVeci(row[x[0]]) === BF[k]);
 function filtrVeci(k, seznam, row) {
   if (!seznam.length) return "";
   const pocet = (d) => mist(d === "vse" ? seznam : seznam.filter((x) => druhVeci(row[x[0]]) === d));
   return `<div class="bf-filtr">${BF_DRUH.filter(([d]) => pocet(d)).map(([d, jm]) => `<button type="button" class="chip${BF[k] === d ? " on" : ""}" data-bf="${k}:${d}">${esc(L(jm))} <small>${pocet(d)}</small></button>`).join("")}</div>`;
 }
 // r27-42: opasek po pouzdrech — každé místo na opasku je záložka (Pouzdro 1, 2, 3…) s jednou věcí
-function opasekZalozky(N, vec, prazdne, blok) {
-  const max = Math.max(N.belt_max || 0, N.belt.length);
-  if (!max) return blok(L(["Na opasku", "On the belt"]), "", `<div class="empty">${esc(L(["Nemáš opasek — kup ho u krejčího nebo vetešníka.", "No belt yet."]))}</div>`);
-  const z = Math.min(S.opasekZal || 0, max - 1);
-  const x = N.belt[z];
-  const chips = Array.from({ length: max }, (_, i) => { const v = N.belt[i];
-    return `<button type="button" class="chip${i === z ? " on" : ""}${v ? " ma" : ""}" data-opz="${i}">${esc(L(["Pouzdro ", "Holster "]) + (i + 1))}${v ? `<small>${esc((v[0] || "").split(" ")[0])}</small>` : ""}</button>`; }).join("");
-  return `<div class="panel opasek-panel"><div class="spread"><h3>${esc(L(["Na opasku", "On the belt"]) + (N.belt_name ? " · " + N.belt_name : ""))}</h3><span class="pill">${N.belt.length} / ${N.belt_max}</span></div>
-    <div class="vyb-zal opz" style="grid-template-columns:repeat(${max},1fr)">${chips}</div>
-    <div class="items">${x ? vec(x, true) : prazdne(1)}</div></div>`;
-}
 // r27-42: Vybaveno po záložkách — Zbraň · Štít · Oblečení · Zbroj · Helma · Plášť; u každé to, co máš na sobě, a co z batohu jde nasadit
-const VYB_SLOTY = [["zbraň", ["Zbraň", "Weapon"]], ["štít", ["Štít", "Shield"]], ["oděv", ["Oblečení", "Clothes"]], ["zbroj", ["Zbroj", "Armour"]], ["hlava", ["Helma", "Helmet"]], ["plášť", ["Plášť", "Cloak"]]];
-function vybavenoZalozky(m, N, row, eqBez, vec) {
-  const Z = S.vybZal || "zbraň";
-  const na = (sl) => eqBez.find((e) => e.slot === sl);
-  const e = na(Z);
-  const nosene = e ? `<div class="item eq">${icon(e.id)}
-      <div><div class="nm">${esc(e.name)}${e.enh ? ` <span class="muted">+${e.enh}</span>` : ""}${barvaStitek(e.color_name, e.color)}</div><div class="meta">${esc(e.slot_name)}</div>${statyHtml(e)}${opotrebeni(e)}</div>
-      <div class="acts"><button class="btn small" data-unequip="${esc(e.slot)}">${esc(t("unequip"))}</button></div></div>`
-    : `<div class="empty">${esc(L([{ "zbraň": "Bojuješ pěstmi.", "oděv": "Jen obyčejný oděv." }[Z] || "Nic nemáš nasazeno.", "Nothing equipped."]))}</div>`;
-  const vBatohu = [...N.belt, ...N.pockets, ...N.backpack].filter((x) => row[x[0]] && row[x[0]].equip && row[x[0]].slot === Z && x[0] !== "Louč");
-  return `<div class="panel vyb-panel"><div class="spread"><h3>${esc(t("equipped"))}</h3></div>
-    <div class="vyb-zal">${VYB_SLOTY.map(([sl, jm]) => `<button type="button" class="chip${sl === Z ? " on" : ""}${na(sl) ? " ma" : ""}" data-vyb="${esc(sl)}">${esc(L(jm))}</button>`).join("")}</div>
-    <div class="items">${nosene}
-      ${vBatohu.length ? `<div class="sect vyb-sect">${esc(L(["V batohu — můžeš nasadit", "In your pack — can equip"]))}</div>${vBatohu.map((x) => vec(x)).join("")}` : ""}</div></div>`;
-}
 // 1.0-1: Batoh jako „panenka“ — postava s výbavou kolem, opasek, kapsy a batoh jako mřížky, vpravo (v mobilu zespodu) detail vybrané věci. Vše na jedné obrazovce.
 /** 1.0-1-14: kolik míst zabírá seznam — kusy téže věci (lišící se jen zušlechtěním) leží na jednom místě. */
 // 1.0-3-17: řádek s počtem 1 a stavem (index 6) u zbraně/zbroje/helmy/štítu je samostatný kus = samostatné místo
@@ -2904,7 +2855,6 @@ function petPc(view, Z, A, obr) {
   const Zs = Z.filter((z) => !z.druhy || z === A).concat(Z.filter((z) => z.druhy && z !== A));
   const V = Z.find((z) => z.kind === PETV.kind) || A;
   const s = (V.rank || 0), RANKY = ["nezkušený", "učenlivý", "ostřílený", "zkušený"];
-  const sSebou = V.active || V.druhy;
   const ne = V === A || V.druhy ? "" : petNeSpolu(A.kind, V.kind);
   const pruh = (n, v, c, obracene) => `<div class="pp-bar"><span>${esc(n)}</span><div class="track"><div class="fill ${c}${(obracene ? v > 80 : v < 20) ? " nizko" : ""}" style="width:${v}%"></div></div><b>${v}</b></div>`;
   const ihelp = (t) => `<button type="button" class="pet-i" data-pethelp="${esc(t)}" title="${esc(t)}">ⓘ</button>`;
@@ -2971,7 +2921,6 @@ function petPc(view, Z, A, obr) {
 VIEWS.pet = (view) => {
   const Z = S.me.zvirata || [], A = Z.find((z) => z.active) || Z[0];
   const obr = (z) => IMG("bytosti/zvire-" + (ZVIRE_SLUG[z.kind] || Postava.slug(z.kind)) + "-" + z.stage);
-  const PRAH = [7, 21];
   if (A && !jeMobil() && innerWidth >= 1100) return petPc(view, Z, A, obr);
   if (!A) {
     view.replaceChildren(h(`<div class="panel pet-zadny"><h2>${esc(L(["Zatím nemáš žádné zvíře", "No companion yet"]))}</h2>
@@ -5246,7 +5195,6 @@ function hDarts(T_, mine) {
 // --- souboj: malované kolbiště, obě postavy složené z vrstev jako v kartě postavy, tahy v čistých tlačítkách
 function hDuel(T_, mine, r) {
   const ctl = (r.panel.controls || []).filter((c) => !/:(quit|timeout):/.test(c.id));
-  const hpKey = T_.mefig.hp + ":" + T_.foefig.hp;
   const hitMe = HRACI.duelHp && HRACI.duelHp.gid === T_.gid && T_.mefig.hp < HRACI.duelHp.me;
   const hitFoe = HRACI.duelHp && HRACI.duelHp.gid === T_.gid && T_.foefig.hp < HRACI.duelHp.foe;
   const dmgMe = hitMe ? HRACI.duelHp.me - T_.mefig.hp : 0, dmgFoe = hitFoe ? HRACI.duelHp.foe - T_.foefig.hp : 0;
@@ -6008,8 +5956,6 @@ VIEWS.podnik = (view) => {
   view.querySelectorAll("[data-go]").forEach((b) => b.onclick = () => { Zvuk.sfx("klik"); go(b.dataset.go); });
   $("#pback").onclick = () => go(podnikZpet());
 };
-const PODNIK_MINI = { kovar: [["Rozpal výheň", "Heat the forge"], ["Úder ", "Blow "]], lovci: [["Vyber dřevo", "Choose the wood"], ["Tah nožem ", "Stroke "]],
-  apatykar: [["Odměř byliny", "Measure the herbs"], ["Míchání ", "Stir "]], lapka: [["Připrav nářadí", "Ready your tools"], ["Tah ", "Stroke "]], sedlak: [["Připrav dílo", "Get ready"], ["Krok ", "Step "]] };
 const PZAL = { z: "vyroba", smes: [] };
 const ICON_SRC = (id) => `${IMG_BASE}predmety/ikony/${Postava.slug(id)}.webp`;
 VIEWS.podnikprace = async (view) => {

@@ -431,4 +431,3 @@ function kpMiniPo(box, M) {
   krok();
 }
 
-function kpJeAdmin() { const el = document.querySelector('.tabs [data-tab="admin"]'); return !!el && !el.hidden; }

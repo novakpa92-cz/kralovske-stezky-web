@@ -901,6 +901,7 @@ main.kniha .panel .btn.primary{color:#1e140a}
 .body10 i{height:8px;border-radius:2px;background:#8a6a3c40}
 .body10 i.on{background:linear-gradient(90deg,#8a5a1c,#c9a55a)}
 @media (max-width:760px){.bojstaty{grid-template-columns:repeat(2,1fr)}.hero-pet{width:calc(38% * var(--vel,1))}}
+@media (max-width:1000px){.pet-staty .bojstaty{grid-template-columns:repeat(2,minmax(0,1fr))}}   /* 1.0-3-54: na tabletu staty mazlíčka přetékaly do strany */
 .hero-fig>.hero-pet{bottom:0}
 .hero-pet img{display:block;margin-bottom:-8%}
 .hero-pet figcaption{position:absolute;left:50%;transform:translateX(-50%);bottom:4%;white-space:nowrap}

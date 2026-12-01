@@ -41,7 +41,6 @@ const Postava = (() => {
   const VNITR_STIN = new Set(["bascinet", "krouzkova-kukla", "havirska", "batvat"]);   // 1.0-2-2 (Pavel): v otvoru helmy u spánků stín
   const PLAST_ZADA = new Set(["s-kapi-a-lemem"]);   // 1.0-2-2 (Pavel): mezi tělem a pláštěm nesmí prosvítat pozadí
   const PLAST_BEZ_HELMY = new Set(["s-kapi-a-lemem"]);              // 1.0-1-15: plášť bez masky „helma pod pláštěm“
-  const SVETLO = { "Louč": "louc", "Lucerna": "lucerna" };
   const VLASY = { "Krátké": "kratke", "Střední": "stredni", "Dlouhé": "dlouhe", "Ofina": "ofina", "Kudrnaté": "kudrnate", "Copánek": "copanek", "Tonzura": "tonzura" };
   const VOUSY = { "Strniště": "strniste", "Knírek": "knirek", "Bradka": "bradka", "Knír s bradkou": "knir-s-bradkou", "Plnovous": "plnovous",
     "Dlouhý vous": "dlouhy", "Rozdvojený vous": "rozdvojeny" };
