@@ -5120,8 +5120,8 @@ html.mobil .toast{width:calc(100vw - 48px)}
 .vp-okno .vtext small,.vp-okno .vtext .sub{color:#6a5030}
 .vp-okno #vclose{background:#5a1510;color:#f4e6c4;border-color:#3a0d08}
 /* 1.0-3-65 (Pavel): louč / lucerna osvětluje noční mapu města kolem kurzoru */
-.stage.s-svetlem{--sx:50%;--sy:50%;--r:150px}
-.stage.s-svetlem.sv-lucerna{--r:125px}
+.stage.s-svetlem{--sx:50%;--sy:50%;--r:62px}   /* 1.0-3-66 (Pavel): menší kruh světla */
+.stage.s-svetlem.sv-lucerna{--r:52px}
 .stage.s-svetlem .mm-tma,.stage.s-svetlem .mm-zare{position:absolute;inset:0;pointer-events:none;z-index:4}
 .stage.s-svetlem .mm-tma{background:rgba(4,6,16,.42);transition:opacity .5s}
 .stage.s-svetlem.sviti .mm-tma{-webkit-mask-image:radial-gradient(circle var(--r) at var(--sx) var(--sy),transparent 0,rgba(0,0,0,.25) 45%,#000 100%);

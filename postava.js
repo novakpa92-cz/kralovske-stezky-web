@@ -122,7 +122,9 @@ const Postava = (() => {
     if (levaZb || st || louc || levaDyka) out.push({ src: P("ruka-dlan-leva-" + sx), cls: "dlan" });
     if (levaDyka) out.push(...vRuce({ src: P("zbran-leva-" + levaDyka + "-" + sx), cls: "zbran" }, pest("leva", "-p20")));
     if (levaZb) out.push(...vRuce({ src: P("zbran-ruka-" + zbSlug + "-" + sx), cls: "zbran" }, pest("leva")));
-    if (louc && !dlouhyPlast) out.push(...vRuce({ src: P("svetlo-louc-ruka-" + sx), cls: "svetlo ohen" }, pest("leva")));   // 1.0-3-15 (Pavel): louč za pláštěm vůbec není vidět
+    // 1.0-3-65 (Pavel: „pochodeň do popředí“): v kratším plášti drží louč ruka před pláštěm — kreslí se až po něm
+    const loucVrstvy = louc && !dlouhyPlast ? vRuce({ src: P("svetlo-louc-ruka-" + sx), cls: "svetlo ohen" }, pest("leva")) : [];
+    if (loucVrstvy.length && !PLAST[eq["plášť"]]) out.push(...loucVrstvy);   // 1.0-3-15 (Pavel): louč za pláštěm vůbec není vidět
     zaPlastem.forEach((l) => out.splice(out.indexOf(l), 1));        // přesune se až za plášť
     const helm = HELMA[eq.hlava];
     const hair = L.vlasy === "Bez vlasů" ? null : (VLASY[L.vlasy] || "kratke");   // r27-6: tělo je holé, vlasy nese jen vrstva účesu
@@ -142,6 +144,7 @@ const Postava = (() => {
     if (kape) vlasy();
     if (kape) helma();                                             // r27-3: v kápi je helma pod pláštěm, jinak přes něj (plášť má výřez krku)
     if (PLAST[eq["plášť"]]) out.push({ src: P("plast-muz-" + PLAST[eq["plášť"]]), cls: "plast", bar: bar["plášť"] });
+    if (loucVrstvy.length && PLAST[eq["plášť"]]) out.push(...loucVrstvy.filter((l) => !zaPlastem.includes(l)));   // louč a pěst přes plášť
     if (kape) out.push({ src: P("plast-muz-vlneny-s-kapi-kape"), cls: "stin" });   // 1.0-2-2 (Pavel): v kápi je stín — tváře a spánky u okraje kápě ztmavené   // ženské pláště nekryly ruce — mužské sedí na obě těla
     if (me.gear?.batoh && BATOH_HOTOVY && !PLAST[eq["plášť"]]) brasna();
     if (!kape) vlasy();
