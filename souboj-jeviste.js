@@ -115,7 +115,7 @@
     const r = (n) => 1 + Math.floor(Math.random() * n);
     const IMGS = new Map();
     const obr = (u) => {
-      if (u.strana === "d") return opt.obrazHrdiny ? opt.obrazHrdiny(u.uid) : null;
+      if (u.strana === "d" && !u.pet) return opt.obrazHrdiny ? opt.obrazHrdiny(u.uid) : null;
       if (!u.src) return null;
       if (typeof u.src !== "string") return u.src.width ? u.src : null;       // kolbiště: soupeř je složená postava (plátno)
       let im = IMGS.get(u.src); if (!im) { im = new Image(); im.crossOrigin = "anonymous"; im.src = u.src; IMGS.set(u.src, im); }
@@ -345,6 +345,7 @@
 
     // ---------------- stav ze serveru ----------------
     const najdi = (id) => U.find((u) => u.id === id);
+    const najdiKoho = (k) => (String(k).startsWith("p:") ? najdi("m:" + String(k).slice(2)) : najdi("d:" + k));
     function nastav(m) {
       ST = m; ja = m.ja || null;
       const e = m.enemy || {}, jev = m.jev || { poli: 9, h: {}, e: {} };
@@ -368,15 +369,24 @@
         const boss = !!x.boss;
         Object.assign(u, { jm: jmeno(x.name), hp: x.health, max: x.max_health, vlk: zvire, pohled: zvire ? "L" : HLEDI_VPRAVO.test(x.name) ? "R" : "",
           src: x.obraz || (opt.obrazNepritele ? opt.obrazNepritele(x) : ""), vys: (zvire ? (boss ? 200 : 165) : (boss ? 300 : 272)) * mer, tezky: TEZKY.test(x.name), boss,
-          zamer: x.intent || "", znacka: x.znacka, odkryt: x.odkryt, noha: x.noha, nuz: /lapka|zbojník|zloděj|ničema/i.test(x.name) });
+          zamer: x.intent || "", cil: x.cil || "", znacka: x.znacka, odkryt: x.odkryt, noha: x.noha, nuz: /lapka|zbojník|zloděj|ničema/i.test(x.name) });
         if (!anim) { if (x.pos != null) { u.slot = x.pos; u.x = slotX(x.pos); } u.mrtvy = false; u.alpha = 1; u.lean = 0; u.yo = 0; u.dir = 0; }
+      });
+      (m.pety || []).forEach((x) => {                                // 1.0-3-76: mazlíčci na jevišti
+        const id = "m:" + x.uid; zive.add(id);
+        let u = najdi(id);
+        if (!u) { u = { id, uid: x.uid, strana: "d", pet: true, slot: x.pos, x: slotX(x.pos), yo: 0, lean: 0, alpha: 1, sy: 1, flash: 0, st: {}, mrtvy: false }; U.push(u); }
+        Object.assign(u, { jm: x.jm, hp: x.hp, max: x.max, vys: (x.vys || 120) * mer, vlk: !x.letec, letec: !!x.letec, pohled: "L",
+          src: opt.obrazMazlicka ? opt.obrazMazlicka(x.kind, x.stage) : "", vyd: 0, vydMax: 0 });
+        if (!anim) { u.slot = x.pos; u.x = slotX(x.pos); u.mrtvy = false; u.alpha = 1; u.lean = 0; u.yo = 0; u.dir = 0; }
       });
       if (!anim) U = U.filter((u) => zive.has(u.id) || (u.strana === "n" && u.mrtvy && u.alpha > .05));
       U.filter((u) => u.strana === "n" && !zive.has(u.id) && !u.mrtvy && !anim).forEach((u) => { u.mrtvy = true; u.alpha = 0; });
       // pořadí podle iniciativy: hrdinové a „E“ = všichni nepřátelé v pořadí na jevišti
       poradi = [];
-      (e.order || []).forEach((k) => { if (k === "E") U.filter((u) => u.strana === "n" && zive.has(u.id)).sort((a, b) => a.slot - b.slot).forEach((u) => poradi.push(u)); else { const u = najdi("d:" + k); if (u) poradi.push(u); } });
-      const naTahu = m.turn ? najdi("d:" + m.turn) : null;
+      (e.order || []).forEach((k) => { if (k === "E") U.filter((u) => u.strana === "n" && zive.has(u.id)).sort((a, b) => a.slot - b.slot).forEach((u) => poradi.push(u));
+        else { const u = najdi(String(k).startsWith("p:") ? "m:" + String(k).slice(2) : "d:" + k); if (u && zive.has(u.id)) poradi.push(u); } });
+      const naTahu = m.turn ? (m.ja && m.ja.mazlicek_tah ? najdi("m:" + m.turn) : najdi("d:" + m.turn)) : null;
       tah = naTahu ? poradi.indexOf(naTahu) : -1;
       ["kryti", "uhyb", "proti", "odpociva"].forEach((k) => { if (naTahu) delete naTahu.st[k]; });
       const busy = m.busy_until && m.busy_until * 1000 > Date.now();
@@ -394,7 +404,7 @@
     async function prehrajKrok(ev) {
       if (ev.t === "move") {
         const u = najdi("d:" + ev.uid); if (!u) return;
-        if (ev.typ === "swap") { const o = najdi("d:" + ev.s_kym); zvuk("krok"); await Promise.all([presun(u, ev.na, 460, 18), o ? presun(o, ev.z, 460, 8) : null]); }
+        if (ev.typ === "swap") { const o = najdiKoho(ev.s_kym); zvuk("krok"); await Promise.all([presun(u, ev.na, 460, 18), o ? presun(o, ev.z, 460, 8) : null]); }
         else if (ev.typ === "skok") { zvuk("svist"); await presun(u, ev.na, 620, 150); zvuk("zem"); cam.shake = 5; }
         else await presun(u, ev.na);
         return;
@@ -403,6 +413,17 @@
         const u = najdi("n:" + ev.j); if (!u || ev.na == null) return;
         if (ev.typ === "skok") await ANIM.obchvat(u, ev.na); else { zvuk("svist"); await presun(u, ev.na, 380, u.vlk ? 30 : 0); }
         return;
+      }
+      if (ev.t === "pet") {
+        const u = najdi("m:" + ev.uid); if (!u) return;
+        const ps = ev.jev && ev.jev.p ? ev.jev.p[ev.uid] : null;
+        if (ev.akce === "prichod") { u.x = -80; u.alpha = 1; ZDROJ = u; zvuk("tlapy"); const x1 = slotX(ps ?? u.slot); await tween(700, (q) => { u.x = -80 + (x1 + 80) * ease(q); }); u.slot = ps ?? u.slot; u.x = x1; bublina(u, "!", "#f3e7cc", 700); return; }
+        if (ps != null && ps !== u.slot) await presun(u, ps, 320, u.letec ? 40 : 10);
+        if (ev.akce === "brani") return ANIM.kryti(u);
+        if (ev.akce === "ustup") return sleep(200);
+        const t = ev.j != null ? najdi("n:" + ev.j) : null; if (!t) return;
+        const d = ev.dice, dmg = Math.max(0, (ev.e_before || 0) - (ev.e_after || 0));
+        return ANIM.utok(u, t, { vys: vysOf(d, dmg), dmg, k: d ? d.roll : 0, mod: d ? d.mod : 0, cil: d ? d.vs : 0, hpPo: ev.padl ? 0 : ev.e_after });
       }
       if (ev.t === "hero") {
         const u = najdi("d:" + ev.uid); if (!u) return;
@@ -446,7 +467,7 @@
       }
       if (ev.t === "enemy") {
         const u = ev.j != null ? najdi("n:" + ev.j) : U.find((x) => x.strana === "n" && !x.mrtvy);
-        const t = najdi("d:" + ev.target);
+        const t = String(ev.target || "").startsWith("p:") ? najdi("m:" + String(ev.target).slice(2)) : najdi("d:" + ev.target);
         if (!u || !t) return;
         if (ev.jev && ev.jev.e && ev.jev.e[ev.j] != null && ev.jev.e[ev.j] !== u.slot) await presun(u, ev.jev.e[ev.j], 380, u.vlk ? 30 : 0);
         if (ev.proc === "Sevření") bublina(u, "Neutečeš!", "#ff7a5a", 1600);
@@ -489,6 +510,13 @@
     function moznosti(u) {
       if (opt.moznosti) return opt.moznosti(u, ja) || [];
       if (!ja) return [];
+      if (ja.mazlicek_tah) {                                         // na tahu je mazlíček — pán mu zadá akci
+        const mt = ja.mazlicek_tah;
+        return [
+          { k: "kousnuti", akce: "pet", jm: "Útok", sk: "utok", tr: "u", cena: 0, cil: "nepr", mazl: true, pop: `${mt.jm} zaútočí${mt.letec ? " z výšky (dolétne kamkoli) a označí cíl – druhové proti němu +2" : " – doběhne až o dvě pole"}.` },
+          { k: "kryti", akce: "pet.brani", jm: "Bránit pána", sk: "ostatni", tr: "s", cena: 0, cil: "ja", primo: true, pop: `${mt.jm} se postaví k tobě a hlídá: rány na tebe −2 do jeho dalšího tahu.` },
+          { k: "krokL", akce: "pet.ustup", jm: "Ustoupit", sk: "pohyb", tr: "g", cena: 0, cil: "ja", primo: true, pop: `${mt.jm} ustoupí o pole dozadu, pryč od nepřátel.` }];
+      }
       const ceny = ja.ceny || {}, strel = ja.strel, z = [];
       z.push({ k: strel ? "vystrel" : "utok", akce: "attack", jm: strel ? "Výstřel" : "Útok", sk: "utok", tr: strel ? "p" : "u", cena: 0, cil: "nepr", kroky: 1,
         pop: strel ? "Střela přes jeviště, zdarma. Na nepřítele hned vedle tebe s nevýhodou (hod 2× k20, platí horší)." : `Úder zblízka, zdarma. Dosah ${ja.dosah} ${ja.dosah > 1 ? "pole (ratiště)" : "pole – jen soused"}; když je cesta volná, k nepříteli dojdeš o pole.` });
@@ -505,15 +533,18 @@
         pop: `Hojivý odvar.${ja.ranhojic ? " Ranhojič ho podá i druhovi do 2 polí a léčí víc." : " Vypiješ ho sám – druhovi ho podá jen ranhojič."}`, nejde: ja.odvary > 0 ? null : "Nemáš odvar." });
       z.push({ k: "ruka", akce: "help", jm: "Ruka", sk: "podpora", tr: "o", cena: 0, cil: "druh", cile: () => sous(1).filter((t) => t !== u),
         pop: "Podat ruku sousedovi: jeho příští útok má +2 k zásahu. Neléčí." });
-      z.push({ k: "kryti", akce: "defend", jm: "Krytí", sk: "ostatni", tr: "s", cena: 0, cil: "ja", pop: "Kryje se: nepřítel na tebe hází dvakrát a platí horší hod; proti silnému úderu jen polovina zranění. Vrací výdrž." });
-      z.push({ k: "uhyb", akce: "dodge", jm: "Úhyb", sk: "ostatni", tr: "s", cena: ceny.dodge ?? 2, cil: "ja", pop: "Zkouška Obratnosti: povede se, a útok tě mine. Proti silnému úderu snadné, proti výpadu těžké." });
-      z.push({ k: "proti", akce: "counter", jm: "Protiútok", sk: "ostatni", tr: "s", cena: ceny.counter ?? 2, cil: strel ? "ja" : "nepr", kroky: 0, pop: strel ? "Odskočí a vystřelí (−2 k zásahu)." : "Proti rychlému výpadu ho odrazíš a vrátíš ránu; jinak se odkryješ." });
+      z.push({ k: "kryti", akce: "defend", jm: "Krytí", sk: "ostatni", tr: "s", cena: 0, cil: "ja", pop: "Kryje se: rány do tvého dalšího tahu −3 zranění (se štítem −4); drtivý úder a průraz projdou. Vrací výdrž (sedlák víc)." });
+      z.push({ k: "uhyb", akce: "dodge", jm: "Úhyb", sk: "ostatni", tr: "s", cena: ceny.dodge ?? 2, cil: "ja", pop: "Příští rána na tebe má OČ +5. Kdo tě mine, odkryje se a tvůj další útok má výhodu." });
+      z.push({ k: "proti", akce: "counter", jm: "Protiútok", sk: "ostatni", tr: "s", cena: ceny.counter ?? 2, cil: strel ? "ja" : "nepr", kroky: 0, pop: strel ? "Odskočí (OČ +5 na příští ránu) a vystřelí (−2 k zásahu)." : "Číhá: každá rána zblízka, která tě do tvého dalšího tahu mine, se útočníkovi hned vrátí." });
       z.push({ k: "provokace", akce: "provok", jm: "Provokace", sk: "ostatni", tr: "s", cena: ceny.provok ?? 1, cil: "nepr", kroky: 99, vsichni: true, pop: "k20 + Výřečnost×2 proti 12: nepřátelé půjdou jen po tobě a cíl se rozzuřený odkryje (−2 OČ)." });
       z.push({ k: "odpocinek", akce: "oddech", jm: "Oddech", sk: "ostatni", tr: "s", cena: 0, cil: "ja", pop: "+3 výdrže, ale do dalšího tahu na tebe nepřítel útočí s +2." });
+      if (ja.mazlicek_stranou) z.push({ k: "ruka", akce: "mazl", jm: ja.mazlicek_stranou.jm + " do boje", sk: "podpora", tr: "o", cena: 0, cil: "ja", primo: true,
+        pop: `Pustíš ${ja.mazlicek_stranou.jm} do boje (${ja.mazlicek_stranou.hp}/${ja.mazlicek_stranou.max} životů). Postaví se vedle tebe a bude mít vlastní tah hned za tebou. Tah tím nekončí. Pozor: když v boji padne, zemře nadobro.` });
       (opt.dalsi ? opt.dalsi() : []).forEach((x) => z.push({ ...x, sk: "ostatni", tr: "m", cil: "ja", cena: 0 }));
       return z.map((a) => ({ ...a, nejde: a.nejde || (a.cena > 0 && u.vyd < a.cena ? "Málo výdrže." : null) }));
     }
     function platneCile(u, a) {
+      if (a.mazl) return U.filter((t) => t.strana === "n" && !t.mrtvy && ((ja.mazlicek_tah || {}).cile || []).includes(t.j));
       if (a.cil === "ja") return [u];
       if (a.cil === "druh") return a.cile ? a.cile() : [u];
       if (a.vsichni) return U.filter((t) => t.strana === "n" && !t.mrtvy);
@@ -530,17 +561,38 @@
       b.onclick = () => { if (off) { info(duvod || a.pop); return; } volba(u, a); };
       return b;
     }
+    // Pavel: krok do stran a skok jsou vidět vždy — když nejdou, jsou zašedlé s důvodem (vedle stojí druh, nepřítel, konec jeviště)
+    function vsechnyPohyby(u, platne) {
+      const out = [], k = (x) => platne.find((p) => p.k === x);
+      const duvod = (s, skok) => {
+        if (s < 0 || s >= POLI) return "Tam už jeviště končí.";
+        const o = naSlotu(s);
+        if (o && o.strana === "d") return skok ? `Na tom poli stojí ${o.jm}.` : `Vedle stojí ${o.jm} – můžeš se s ${o.pet ? "ním" : "ním/ní"} prohodit, nebo přeskočit.`;
+        if (o) return skok ? `Na tom poli stojí ${o.jm}.` : `Vedle stojí ${o.jm} – zaútoč, nebo ho přeskoč.`;
+        return ja && ja.pohnul ? "V tomhle tahu už ses pohnul." : "Teď to nejde.";
+      };
+      for (const [z, d] of [["L", -1], ["P", 1]]) {
+        out.push(k("mv." + z) || { k: "mv." + z, typ: "krok", s: u.slot + d, cena: 0, nejde: duvod(u.slot + d, false) });
+      }
+      platne.filter((p) => p.typ === "swap").forEach((p) => out.push(p));
+      for (const [z, d] of [["LL", -2], ["PP", 2]]) {
+        const p = k("mv." + z);
+        out.push(p || { k: "mv." + z, typ: "skok", s: u.slot + d, cena: ({ kovar: 2, lapka: 0 })[u.puvod] ?? 1, nejde: duvod(u.slot + d, true) });
+      }
+      return out;
+    }
     function mkPohyb(p) {
       const b = document.createElement("button"); b.type = "button";
-      const skok = p.typ === "skok", draho = p.cena > 0 && najdi("d:" + ST.me).vyd < p.cena;
-      const kam = p.k.endsWith("L") ? "vlevo" : "vpravo", s = p.s_kym ? najdi("d:" + p.s_kym) : null;
+      const skok = p.typ === "skok", draho = p.nejde || (p.cena > 0 && najdi("d:" + ST.me).vyd < p.cena);
+      const kam = p.k.endsWith("L") ? "vlevo" : "vpravo", s = p.s_kym ? najdiKoho(p.s_kym) : null;
       b.className = "jev-ak g" + (draho ? " off" : "");
       b.innerHTML = svg(p.typ === "swap" ? "swap" : skok ? (kam === "vlevo" ? "skokL" : "skokP") : kam === "vlevo" ? "krokL" : "krokP")
         + `<span>${esc(p.typ === "swap" ? (s ? s.jm : "Výměna") : skok ? "Skok" : "Krok")}</span>` + (p.cena ? `<b>⚡${p.cena}</b>` : "");
       b.title = p.typ === "swap" ? `Prohodit se s ${s ? s.jm : "druhem"} – zdarma, tah tím nekončí.`
         : skok ? `Skok o dvě pole ${kam}${p.cena ? ` (⚡${p.cena})` : ""}, tah tím nekončí. Dostaneš se za nepřítele nebo pryč z jeho dosahu.`
           : `Krok ${kam}, zdarma, tah tím nekončí. Pozor – sevření: odejdeš-li krokem od nepřítele, dostaneš od něj volný úder (skokem ne).`;
-      b.onclick = () => { if (draho) { info("Málo výdrže."); return; } odesli(p.k); };
+      if (p.nejde) b.title = (skok ? "Skok " : "Krok ") + kam + " – " + p.nejde;
+      b.onclick = () => { if (draho) { info(p.nejde || "Málo výdrže."); return; } odesli(p.k); };
       return b;
     }
     let infoT = 0;
@@ -564,13 +616,14 @@
       return odesli(a.akce);
     }
     // telefon na výšku a nízké jeviště (telefon na šířku): tlačítka pod obrazem, ať nezakrývají postavy
-    const mob = () => !!(opt.panelHost && opt.panelHost() && ((innerHeight > innerWidth * .8 && innerWidth < 1100) || root.clientHeight < 430));
+    // 1.0-3-76 (Pavel): tlačítka vždy pod obrazem (na telefonu na šířku vedle něj), v obraze nic nezakrývají
+    const mob = () => !!(opt.panelHost && opt.panelHost());
     const kompakt = () => root.clientHeight < 520;
     function kresliMenu() {
       menuEl.innerHTML = ""; const pn = opt.panelHost ? opt.panelHost() : null; if (pn) pn.innerHTML = "";
       root.classList.toggle("mob", !!mob());
-      if (!hrac || !ST) { if (pn && mob() && ST && ST.phase === "combat") pn.innerHTML = `<p class="jev-ceka">${anim ? "Probíhá tah…" : ST.turn === ST.me ? "" : "Na tahu je jiný člen družiny nebo nepřítel…"}</p>`; return; }
-      const u = najdi("d:" + ST.me); if (!u) return;
+      if (!hrac || !ST) { if (pn && mob() && ST && ST.phase === "combat") pn.innerHTML = `<p class="jev-ceka">${anim ? "Probíhá tah…" : ST.turn === ST.me ? "" : esc(ST.tahSoupere || "Na tahu je jiný člen družiny nebo nepřítel…")}</p>`; return; }
+      const u = ja && ja.mazlicek_tah ? najdi("m:" + ST.me) || najdi("d:" + ST.me) : najdi("d:" + ST.me); if (!u) return;
       let rady;
       if (vybrano) {
         const a = vybrano, cile = platneCile(u, a);
@@ -581,9 +634,9 @@
         });
         rady = [rr];
       } else {
-        const akce = moznosti(u), poh = ja.pohyby || [];
-        const SK = [["utok", "Útok"], ["spec", "Speciální"], ["podpora", "Podpora"], ["ostatni", "Ostatní"], ["pohyb", "Pohyb"]];
-        const sk = SK.map(([k, jm]) => [jm, k === "pohyb" ? poh.map(mkPohyb) : akce.filter((a) => a.sk === k).map((a) => mkAk(a, u))]).filter((x) => x[1].length);
+        const akce = moznosti(u), poh = ja.mazlicek_tah ? [] : vsechnyPohyby(u, ja.pohyby || []);
+        const SK = [["utok", ja.mazlicek_tah ? "Tah mazlíčka: " + ja.mazlicek_tah.jm : "Útok"], ["spec", "Speciální"], ["podpora", "Podpora"], ["ostatni", "Ostatní"], ["pohyb", "Pohyb"]];
+        const sk = SK.map(([k, jm]) => [jm, k === "pohyb" ? poh.map(mkPohyb).concat(akce.filter((a) => a.sk === k).map((a) => mkAk(a, u))) : akce.filter((a) => a.sk === k).map((a) => mkAk(a, u))]).filter((x) => x[1].length);
         const skupina = ([jm, btns]) => { const g = document.createElement("div"); g.className = "jev-skup" + (jm === "Pohyb" ? " poh" : ""); g.innerHTML = `<small>${jm}</small>`; const q = document.createElement("div"); q.className = "btns"; btns.forEach((b) => q.append(b)); g.append(q); return g; };
         const gs = sk.map(skupina);
         rady = mob() || kompakt() ? [gs] : [gs.filter((g, i) => ["Útok", "Speciální"].includes(sk[i][0])), gs.filter((g, i) => !["Útok", "Speciální"].includes(sk[i][0]))];
@@ -638,7 +691,7 @@
       const im = obr(u);
       if (!im) { c.save(); c.globalAlpha = .35 * u.alpha; c.fillStyle = "#000"; c.beginPath(); c.ellipse(u.x, ZEM - u.vys * .45, u.vys * .16, u.vys * .45, 0, 0, 7); c.fill(); c.restore(); return; }
       const [iw, ih] = rozmer(im), h = u.vys, w = iw / ih * h;
-      c.save(); c.globalAlpha = u.alpha; c.translate(u.x, ZEM + u.yo); c.rotate(u.lean); c.scale(prevrat(u) ? -1 : 1, u.sy);
+      c.save(); c.globalAlpha = u.alpha; c.translate(u.x, ZEM + u.yo - (u.letec ? 150 + Math.sin(performance.now() / 300 + u.slot) * 8 : 0)); c.rotate(u.lean); c.scale(prevrat(u) ? -1 : 1, u.sy);
       if (u.flash > 0 || u.tmavy) c.filter = u.tmavy ? `brightness(${1 - u.tmavy * .85}) saturate(.3)` : `sepia(${u.flash}) saturate(${1 + u.flash * 4}) hue-rotate(${-30 * u.flash}deg) brightness(${1 + u.flash * .5})`;
       c.drawImage(im, -w / 2, -h, w, h);
       c.restore();
@@ -675,7 +728,8 @@
       if (u.st.kryti) { c.save(); c.globalAlpha = .28 + .08 * Math.sin(performance.now() / 200); c.strokeStyle = "#e2b54a"; c.lineWidth = 6;
         const sd = smer(u); c.beginPath(); c.ellipse(u.x + sd * 50, ZEM - u.vys * .5, 34, u.vys * .5, 0, sd > 0 ? -1.4 : Math.PI - 1.4, sd > 0 ? 1.4 : Math.PI + 1.4); c.stroke(); c.restore(); }
       if (u.strana === "n" && u.zamer && ZAMER[u.zamer] && !anim) {
-        const [zk0, txt0] = ZAMER[u.zamer], zk = u.vlk && zk0 === "utok" ? "kousnuti" : zk0, text = UIS > 1.15 ? "" : (u.vlk && u.zamer === "attack" ? "Kousne" : txt0);
+        const [zk0, txt0] = ZAMER[u.zamer], zk = u.vlk && zk0 === "utok" ? "kousnuti" : zk0;
+        const text = UIS > 1.15 ? "" : (u.vlk && u.zamer === "attack" ? "Kousne" : txt0) + (u.cil && !["guard", "roar"].includes(u.zamer) ? " → " + u.cil : "");
         const iv2 = 18 * UIS; c.font = `600 ${15 * UIS}px 'EB Garamond', Georgia, serif`;
         const tw = c.measureText(text).width + iv2 + (text ? 22 : 12), by = hlava(u) - 30 * UIS, hroz = u.zamer === "crush";
         c.fillStyle = "#1a120bd8"; c.strokeStyle = hroz ? "#ff5a3c" : "#7a3a30"; c.lineWidth = 2;

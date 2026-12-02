@@ -5870,18 +5870,18 @@ function kolbObraz(f) {
   return null;
 }
 const KOLB_AKCE = { attack: ["utok", "utok", "u"], heavy: ["silny", "utok", "u"], quick: ["vypad", "utok", "u"], guard: ["kryti", "ostatni", "s"], dodge: ["uhyb", "ostatni", "s"],
-  counter: ["proti", "ostatni", "s"], heal: ["obvaz", "podpora", "o"] };
+  counter: ["proti", "ostatni", "s"], heal: ["obvaz", "podpora", "o"], provok: ["provokace", "ostatni", "s"] };
 function kolbStav(x) {
   const { T_, ctl } = x, me = T_.mefig, foe = T_.foefig, naTahu = !T_.done && T_.turn === "me";
   return { phase: "combat", me: "me", turn: naTahu ? "me" : null, tahSoupere: T_.done ? (T_.result ? noEmoji(T_.result).replace(/\*\*/g, "") : "") : L(["Na tahu: ", "Turn: "]) + foe.name,
     members: [{ id: "me", name: me.name, health: me.hp, max_health: me.max, stamina: [me.st, me.st_max], origin: "" }],
     enemy: { round: T_.round || 1, order: T_.turn === "me" ? ["me", "E"] : ["E", "me"],
-      units: [{ j: 0, name: foe.name, health: foe.hp, max_health: foe.max, pos: 5, intent: "", obraz: kolbObraz(foe), clovek: true }] },
-    jev: { poli: 9, h: { me: 4 }, e: { 0: 5 } }, ja: naTahu ? { dosah: 1, pohyby: [] } : null, ctl };
+      units: [{ j: 0, name: foe.name, health: foe.hp, max_health: foe.max, pos: T_.pos_foe ?? 5, intent: "", obraz: kolbObraz(foe), clovek: true }] },
+    jev: { poli: 9, h: { me: T_.pos_me ?? 3 }, e: { 0: T_.pos_foe ?? 5 } }, ja: naTahu ? { dosah: T_.dosah || 1, pohyby: T_.pohyby || [], strel: !!T_.strel } : null, ctl };
 }
 function kolbMoznosti(ctl) {
   return (ctl || []).map((c) => {
-    const k = String(c.id).split(":").pop(), ab = /^ab[-:]/.test(k) ? k.slice(3) : "", d = KOLB_AKCE[k];
+    const cast = String(c.id).split(":"), k = cast[0] === "ks" ? cast[2] : cast.pop(), ab = /^ab[-:]/.test(k) ? k.slice(3) : "", d = KOLB_AKCE[k];   // ks:lv:<akce>:<hra>
     const cena = (/⚡\s*(\d+)/.exec(c.label || "") || [0, 0])[1];
     const jm = noEmoji(String(c.label || "").replace(/⚡\s*[+−-]?\d+/g, "")).trim();
     return { k: d ? d[0] : ab || "hvezda", akce: c.id, jm: jm.length > 12 ? jm.split(" ")[0] : jm, sk: d ? d[1] : ab ? (/odvar|bylina|dym|koren/.test(ab) ? "podpora" : "spec") : "ostatni",
@@ -5889,13 +5889,17 @@ function kolbMoznosti(ctl) {
   });
 }
 function kolbAnim(T_) {
-  const me = T_.mefig, foe = T_.foefig, P = KOLB.prev; KOLB.prev = { me: me.hp, foe: foe.hp, turn: T_.turn, log: T_.log || "" };
-  if (!P || (P.log === (T_.log || "") && P.me === me.hp && P.foe === foe.hp)) return null;
+  const me = T_.mefig, foe = T_.foefig, P = KOLB.prev; KOLB.prev = { me: me.hp, foe: foe.hp, turn: T_.turn, log: T_.log || "", pm: T_.pos_me, pf: T_.pos_foe };
+  if (!P || (P.log === (T_.log || "") && P.me === me.hp && P.foe === foe.hp && P.pm === T_.pos_me && P.pf === T_.pos_foe)) return null;
   const log = noEmoji(T_.log || ""), kind = /silnému úderu|silný úder/.test(log) ? "heavy" : /výpad/.test(log) ? "quick" : "attack";
   const dMe = P.me - me.hp, dFoe = P.foe - foe.hp, ev = [], krit = /kriticky/.test(log);
+  if (P.pm != null && P.pm !== T_.pos_me) ev.push({ t: "move", uid: "me", typ: Math.abs(P.pm - T_.pos_me) > 1 && !/výpad|útočí|napřahuje/.test(log) ? "skok" : "krok", z: P.pm, na: T_.pos_me });
+  if (P.pf != null && P.pf !== T_.pos_foe) ev.push({ t: "emove", j: 0, typ: Math.abs(P.pf - T_.pos_foe) > 1 && !/výpad|útočí|napřahuje/.test(log) ? "skok" : "krok", z: P.pf, na: T_.pos_foe });
+  if (/^\s*(👣|🦘)?\s*\S+ (udělal|skočil)/.test(log) && !/Sevření/.test(log)) return ev.length ? { seq: ++KOLB.seq, ev } : null;
   const kdo = P.turn === "me" ? "me" : "foe";
   if (/zavázal|odvar|bylin|dýmu/.test(log) && kdo === "me") ev.push({ t: "hero", uid: "me", akce: "odvar", kdo: "me", line: `+${Math.max(0, -dMe)} živ` });
   else if (/postoj/.test(log)) { if (kdo === "me") ev.push({ t: "hero", uid: "me", akce: "defend" }); }
+  else if (/vysmál|vyprovokovat/.test(log)) { if (kdo === "me") ev.push({ t: "hero", uid: "me", akce: "provok", j: 0, dice: { ok: /zuří/.test(log) } }); }
   else if (kdo === "me") {
     ev.push({ t: "hero", uid: "me", akce: kind, j: 0, e_before: P.foe, e_after: foe.hp, dice: { ok: dFoe > 0 && !/sklouzla/.test(log), crit: krit, roll: 0, what: "OČ" } });
     if (dMe > 0) ev.push({ t: "enemy", j: 0, target: "me", style: "attack", h_before: P.me, h_after: me.hp, dice: { ok: true, roll: 0 } });
@@ -5941,7 +5945,7 @@ function kolbSync(box, T_, ctl, gid) {
 function hDuel(T_, mine, r) {
   const ctl = (r.panel.controls || []).filter((c) => !/:(quit|timeout):/.test(c.id));
   if (!T_.done || KOLB.sc) {                                   // 1.0-3-76: jeviště
-    return { table: `<div class="kolb-jev"></div>`, info: "", ctl: `<div class="kolb-akce vyp-akce"></div>`,
+    return { table: `<div class="kolb-jev"></div><div class="kolb-akce"></div>`, info: "", ctl: "",
       wire: (box) => kolbSync(box, T_, mine ? ctl : [], r.game.id) };
   }
   const hitMe = HRACI.duelHp && HRACI.duelHp.gid === T_.gid && T_.mefig.hp < HRACI.duelHp.me;
@@ -8116,6 +8120,7 @@ function jevSync(vs, m) {
         zvukBase: (document.documentElement.dataset.zvuk || IMG_BASE.replace(/img\/$/, "zvuk/")).replace(/\/?$/, "/") + "boj/",
         obrazHrdiny: (uid) => { const x = ((RAID.st && RAID.st.mission && RAID.st.mission.members) || []).find((p) => p.id === uid); return x ? boj3Obraz(x) : null; },
         obrazNepritele: jevObrazNepritele,
+        obrazMazlicka: (kind, stage) => IMG_BASE + "bytosti/zvire-" + (ZVIRE_SLUG[kind] || Postava.slug(kind)) + "-" + (stage ?? 2) + (innerWidth < 760 ? "-m" : "") + ".webp",
         panelHost: panel,
         dalsi: () => jevDalsi((RAID.st && RAID.st.mission) || {}),
         klik: (akce) => raidClick(`ks:mission:${(RAID.st.mission || {}).id}:${akce}`),

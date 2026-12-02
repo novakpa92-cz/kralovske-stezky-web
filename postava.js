@@ -37,7 +37,8 @@ const Postava = (() => {
   // 1.0-1-15 (Pavel): holá hlava + vlasy podle postavy + čepice navrch. Vlasy se nekreslí jen pod helmou, která zakryje celou hlavu;
   // jinak je kryje maska helma-<x>-skryva.webp (vlasy pod čepicí a nad jejím okrajem), věneček sedí na vlasech bez masky.
   const SKRYJE_VLASY = new Set(["krouzkova-kukla", "bascinet", "velka", "rytirsky-helm", "barbuta", "bascinet-s-psi-kuklou", "batvat", "havirska"]);
-  const SKRYJE_VOUSY = new Set(["velka", "rytirsky-helm"]);
+  const SKRYJE_VOUSY = new Set(["velka", "rytirsky-helm", "bascinet-s-psi-kuklou"]);   // 1.0-3-77 (Pavel): psí kukla má zavřené hledí
+  const VOUSY_POD = new Set(["bascinet", "krouzkova-kukla"]);   // 1.0-3-77 (Pavel: „vousy přes helmu“): vousy pod kroužkovým závěsem, vidět jen v otvoru obličeje
   const PLAST = { "Cestovní plášť": "cestovni", "Lehký plášť": "lehky", "Vlněný plášť s kápí": "vlneny-s-kapi", "Kožešinový plášť": "kozesinovy", "Plášť s kápí a lemem": "s-kapi-a-lemem",
     "Plášť nočních cest": "nocnich-cest", "Plášť s hermelínovým lemem": "s-hermelinem" };   // 1.0-3-73
   const STIN_CLS = new Set(["odev", "zbroj", "plast", "helma"]);
@@ -154,15 +155,18 @@ const Postava = (() => {
       if (kozich) out.push({ src: P("zbroj-" + sx + "-medvedi-kozich"), cls: "zbroj kozich" }); };
     if (me.gear?.batoh && BATOH_HOTOVY && PLAST[eq["plášť"]]) brasna();
     if (kape) vlasy();
+    const beard = !fem && VOUSY[L.vousy];
+    const vousyPod = () => { if (beard && VOUSY_POD.has(helm)) out.push({ src: P("vousy-" + beard), filter: BARVA[L["barva vousů"]] || "none", cls: "vousy", uvnitr: P(helmaSrc) }); };
+    if (kape) vousyPod();
     if (kape) helma();                                             // r27-3: v kápi je helma pod pláštěm, jinak přes něj (plášť má výřez krku)
     if (PLAST[eq["plášť"]]) out.push({ src: P("plast-muz-" + PLAST[eq["plášť"]]), cls: "plast", bar: bar["plášť"] });
     if (loucVrstvy.length && PLAST[eq["plášť"]]) out.push(...loucVrstvy.filter((l) => !zaPlastem.includes(l)));   // louč a pěst přes plášť
     if (kape) out.push({ src: P("plast-muz-" + PLAST[eq["plášť"]] + "-kape"), cls: "stin" });   // 1.0-2-2 (Pavel): v kápi je stín — tváře a spánky u okraje kápě ztmavené   // ženské pláště nekryly ruce — mužské sedí na obě těla
     if (me.gear?.batoh && BATOH_HOTOVY && !PLAST[eq["plášť"]]) brasna();
     if (!kape) vlasy();
+    if (!kape) vousyPod();
     if (!kape) helma();
-    const beard = !fem && VOUSY[L.vousy];
-    if (beard && !SKRYJE_VOUSY.has(helm)) out.push({ src: P("vousy-" + beard), filter: BARVA[L["barva vousů"]] || "none", cls: "vousy" });
+    if (beard && !SKRYJE_VOUSY.has(helm) && !VOUSY_POD.has(helm)) out.push({ src: P("vousy-" + beard), filter: BARVA[L["barva vousů"]] || "none", cls: "vousy" });
     if (beard && NOSNIK.has(helm)) out.push({ src: P(helmaSrc + "-nos"), cls: "helma-nos" });   // 1.0-3-12: nosník helmy jde přes knír a vousy
     if (st) out.push({ src: P("stit-ruka-" + st.replace(/^stit-/, "") + "-" + sx), cls: "stit", erb: me.erbStit || "" });   // r27-6: vlastní erb na štítu   // r27-4: štít vždy navrch přes všechny vrstvy (i plášť, brašnu a vousy)
     out.push(...zaPlastem);                                        // 1.0-2-2 (Pavel): zbraň v pravé ruce jde přes štít (v plášti jen to, co z pláště kouká)
@@ -317,6 +321,22 @@ const Postava = (() => {
     if (pl) drobky(tg);                                   // 1.0-2-2: osamocené a bledé kousky zbraně (záštita přes okraj pláště, konec rukojeti) pryč
     return t;
   }
+  // 1.0-3-77: obrys helmy i s otvorem pro obličej — v každém řádku vše mezi krajními body helmy (vousy pod závěsem nevyčuhují)
+  const obrysy = new Map();
+  function obrysHelmy(img) {
+    if (obrysy.has(img.src)) return obrysy.get(img.src);
+    const c = document.createElement("canvas"); c.width = W; c.height = H;
+    const g = c.getContext("2d"); g.drawImage(img, 0, 0, W, H);
+    const d = g.getImageData(0, 0, W, H), a = d.data;
+    for (let y = 0; y < H; y++) {
+      let x0 = -1, x1 = -1;
+      for (let x = 0; x < W; x++) if (a[(y * W + x) * 4 + 3] > 40) { if (x0 < 0) x0 = x; x1 = x; }
+      for (let x = 0; x < W; x++) { const k = (y * W + x) * 4; a[k] = a[k + 1] = a[k + 2] = 0; a[k + 3] = x0 >= 0 && x >= x0 && x <= x1 ? 255 : 0; }
+    }
+    g.putImageData(d, 0, 0);
+    obrysy.set(img.src, c);
+    return c;
+  }
   const nacti = (src) => new Promise((ok, chyba) => { const i = new Image(); i.crossOrigin = "anonymous"; i.decoding = "async"; i.onload = () => ok(i); i.onerror = chyba; i.src = src; });
   async function malovat(id, nutne) {
     const job = fronta.get(id); fronta.delete(id);
@@ -335,13 +355,14 @@ const Postava = (() => {
     const maskyT = job.list.map((l, i) => i > 0 && l.cls !== "telo" && sez.t.has(jm(l)) ? cesta(l, "-skryva-telo.webp") : null);
     const barvit = job.list.map((l) => l.bar ? l.src.replace(/\.webp$/, "-barva.webp") : null);
     const barveneVlasy = job.list.map((l) => !!(l.filter && l.filter !== "none" && /vlasy|vousy/.test(l.cls || "")));
-    if (!nutne && job.kx === 1 && job.ky === 1 && !masky.some(Boolean) && !maskyT.some(Boolean) && !barvit.some(Boolean) && !barveneVlasy.some(Boolean) && !job.list.some((l) => l.erb || l.cls === "stin" || l.ukryj)) return;   // nic k úpravě: zůstanou obyčejné vrstvy
+    if (!nutne && job.kx === 1 && job.ky === 1 && !masky.some(Boolean) && !maskyT.some(Boolean) && !barvit.some(Boolean) && !barveneVlasy.some(Boolean) && !job.list.some((l) => l.erb || l.cls === "stin" || l.ukryj || l.uvnitr)) return;   // nic k úpravě: zůstanou obyčejné vrstvy
     let obr, mobr, tobr;
     try {
       obr = await Promise.all(job.list.map((l) => l.cls === "stin" ? nacti(l.src).catch(() => null) : nacti(l.src)));   // chybějící stín nevadí
       mobr = await Promise.all(masky.map((m) => m ? nacti(m).catch(() => null) : null));
       tobr = await Promise.all(maskyT.map((m) => m ? nacti(m).catch(() => null) : null));
       var vobr = await Promise.all(job.list.map((l) => l.maskIn ? nacti(l.maskIn).catch(() => null) : null));
+      var oobr = await Promise.all(job.list.map((l) => l.uvnitr ? nacti(l.uvnitr).then(obrysHelmy).catch(() => null) : null));   // 1.0-3-77
       var uobr = await Promise.all(job.list.map((l) => l.ukryj ? nacti(l.ukryj).catch(() => null) : null));
       var pobr = await Promise.all(job.list.map((l) => l.plast ? nacti(l.plast).catch(() => null) : null));
       var robr = await Promise.all(job.list.map((l) => l.remen ? nacti(l.remen).catch(() => null) : null));   // 1.0-3-65
@@ -377,6 +398,7 @@ const Postava = (() => {
       const m = /inset\(([\d.]+)%/.exec(l.clip || "");
       if (m) { g.beginPath(); g.rect(0, H * m[1] / 100, W, H); g.clip(); }
       if (l.filter && l.filter !== "none" && !obr[i].predbarveno) g.filter = l.filter;
+      if (oobr[i] && !vobr[i]) vobr[i] = oobr[i];      // 1.0-3-77: vousy jen uvnitř obrysu helmy (to, co trčí pod závěsem, pryč)
       if (vobr[i]) {                                   // vrstva jen uvnitř masky (vlasy v kápi)
         const t = document.createElement("canvas"); t.width = W; t.height = H;
         const tg = t.getContext("2d"); tg.filter = g.filter; tg.drawImage(obr[i], 0, 0, W, H);

@@ -5691,3 +5691,13 @@ html.mobil.bez-menu .vyp.v2.jev .vscene,html.mobil .vyp.v2.jev .vscene,.vyp.v2.b
   .vyp.v2.jev .vyp-pergamen{flex:none!important;max-height:none!important}
   .vyp.v2.jev .vyp-akce .jev-ak{width:48px;height:48px;font-size:10px}.vyp.v2.jev .vyp-akce .jev-ak svg{width:20px;height:20px}
 }
+/* 1.0-3-76 (Pavel): tlačítka boje pod obrazem */
+.vyp.v2.jev .vyp-telo{display:flex;flex-direction:column;gap:12px}
+.vyp.v2.jev .vyp-akce{order:-1;display:flex;flex-direction:column;gap:6px;align-items:center}
+.vyp.jev .vyp-akce .rada,.kolb-akce .rada{display:flex;gap:8px;justify-content:center;align-items:flex-end;flex-wrap:wrap}
+.kolb-akce{display:flex;flex-direction:column;gap:6px;align-items:center;padding:10px 0 4px}
+.kolb-akce .jev-ak{width:58px;height:58px}
+/* jeviště tak velké, aby se pod něj na obrazovku vešla i tlačítka */
+@media (min-width:861px) and (min-height:541px){.vyp.v2.jev .vscene{width:min(100%,calc((100svh - 390px)*16/9),1400px)!important}}
+html:not(.mobil) .vyp.v2.jev .vscene,html.mobil .vyp.v2.jev .vscene,html:not(.mobil) .vyp.v2.boj.jev .vscene{height:auto!important;min-height:0!important;max-height:none!important;aspect-ratio:16/9!important;position:relative!important;top:auto!important}
+.stul:has(.kolb-jev),.kolbiste-plocha:has(.kolb-jev){overflow:visible!important;height:auto!important;min-height:0!important;aspect-ratio:auto!important}
