@@ -54,6 +54,27 @@
     muzbol: ["muzbol-1", "muzbol-2", "muzbol-3", "muzbol-4", "muzbol-5"], zenabol: ["zenabol-1", "zenabol-2"], vlkbol: ["vlkbol-1", "vlkbol-2", "vlkbol-3", "vlkbol-4"],
     muzsmrt: ["muzsmrt"], zenasmrt: ["zenasmrt"], vlksmrt: ["vlksmrt"], piti: ["piti"], sklo2: ["sklo2"], listi: ["listi"], stitdrevo: ["stitdrevo-1", "stitdrevo-2"],
     roh: ["roh"], ohen2: ["ohen"], uhyb: ["uhyb-1", "uhyb-2"], vitez: ["vitez"], pisek2: ["pisek"] };
+  // 1.0-3-79 (Pavel: „kanec štěká a vrčí jak pes“): každé zvíře má svůj hlas – útok, bolest, smrt, bojový pokřik
+  const ZVSADY = { kanecutok: 5, kanecbol: 4, kanecsmrt: 1, medvedutok: 3, medvedbol: 2, medvedsmrt: 1, medvedrev: 1, krysa: 4, krysabol: 1, netopyr: 3,
+    pesutok: 4, kocka: 4, kockasmrt: 1, liska: 4, sokol: 4, havran: 3, sova: 3, sovakrik: 1 };
+  Object.entries(ZVSADY).forEach(([k, n]) => { ZV[k] = Array.from({ length: n }, (_, i) => k + "-" + (i + 1)); });
+  const DRUHY = {
+    vlk: { utok: "vlkutok", bol: "vlkbol", smrt: "vlksmrt", rev: "vyti", krik: "AÚÚÚ!" },
+    kanec: { utok: "kanecutok", bol: "kanecbol", smrt: "kanecsmrt", rev: "kanecutok", krik: "CHRÓÓ!" },
+    medved: { utok: "medvedutok", bol: "medvedbol", smrt: "medvedsmrt", rev: "medvedrev", krik: "RRRAAA!" },
+    krysa: { utok: "krysa", bol: "krysabol", smrt: "krysa", rev: "krysa", krik: "PÍÍÍ!" },
+    netopyr: { utok: "netopyr", bol: "netopyr", smrt: "netopyr", rev: "netopyr", krik: "ÍÍÍ!" },
+    pes: { utok: "pesutok", bol: "vlkbol", smrt: "vlksmrt", rev: "pesutok", krik: "HAF!" },
+    kocka: { utok: "kocka", bol: "kocka", smrt: "kockasmrt", rev: "kocka", krik: "SSSS!" },
+    fretka: { utok: "kocka", bol: "krysabol", smrt: "krysa", rev: "krysa", krik: "SSSS!", rate: 1.35 },
+    liska: { utok: "liska", bol: "liska", smrt: "liska", rev: "liska", krik: "AÁÁ!" },
+    sokol: { utok: "sokol", bol: "sokol", smrt: "sokol", rev: "sokol", krik: "KÍÍ!" },
+    havran: { utok: "havran", bol: "havran", smrt: "havran", rev: "havran", krik: "KRÁ!" },
+    sova: { utok: "sova", bol: "sovakrik", smrt: "sovakrik", rev: "sovakrik", krik: "HÚ!" } };
+  const druhJmena = (n) => /divoč|kanec|kanc/i.test(n) ? "kanec" : /medvěd/i.test(n) ? "medved" : /krys/i.test(n) ? "krysa" : /netopýr/i.test(n) ? "netopyr"
+    : /pes\b|psi|psisk/i.test(n) ? "pes" : /lišk/i.test(n) ? "liska" : /koč/i.test(n) ? "kocka" : /fretk/i.test(n) ? "fretka" : /sokol/i.test(n) ? "sokol"
+    : /havran/i.test(n) ? "havran" : /sov/i.test(n) ? "sova" : "vlk";
+  const hlas = (u, co, o = {}) => { const d = DRUHY[(u && u.druh) || "vlk"] || DRUHY.vlk; hraj(d[co], { ...o, rate: (o.rate || 1) * (d.rate || 1) }); };
   let AC = null, MG = null, BASE = "zvuk/boj/"; const BUF = {};
   const hlasitost = () => { const V = (window.Zvuk && window.Zvuk.V) || {}; return (V.on === false ? 0 : V.master ?? .8) * (V.off_boj ? 0 : V.boj ?? .8); };
   function zvukInit() {
@@ -71,20 +92,20 @@
   let ZDROJ = null, ZDROJ_CIL = null;   // kdo právě jedná – zvíře útočí zvířecími zvuky, ne zbraní
   const VLK_ZVUK = { svist: "vlkUtok", tezky: "vlkUtok", zasah: "kousnuti", uder: "kousnutiTezke", kov: "kousnuti", vedle: "cvak", kameni: "zem", krok: "tlapy" };
   function zvuk(druh) {
-    if (ZDROJ && ZDROJ.vlk && VLK_ZVUK[druh]) druh = VLK_ZVUK[druh];
-    ({ bolest: () => { const t = ZDROJ_CIL; hraj(t && t.vlk ? "vlkbol" : t && t.zena ? "zenabol" : "muzbol", { vol: .75 }); },
-      smrt: () => { const t = ZDROJ_CIL; hraj(t && t.vlk ? "vlksmrt" : t && t.zena ? "zenasmrt" : "muzsmrt", { vol: .85 }); },
+    if (ZDROJ && ZDROJ.druh && VLK_ZVUK[druh]) druh = VLK_ZVUK[druh];
+    ({ bolest: () => { const t = ZDROJ_CIL; if (t && t.druh) hlas(t, "bol", { vol: .75 }); else hraj(t && t.zena ? "zenabol" : "muzbol", { vol: .75 }); },
+      smrt: () => { const t = ZDROJ_CIL; if (t && t.druh) hlas(t, "smrt", { vol: .85 }); else hraj(t && t.zena ? "zenasmrt" : "muzsmrt", { vol: .85 }); },
       piti: () => hraj("piti"), sklo: () => hraj("sklo2", { vol: .7 }), listi: () => hraj("listi", { vol: .7 }), stitdrevo: () => hraj("stitdrevo"),
       roh: () => hraj("roh", { vol: .9 }), ohen: () => hraj("ohen2"), uhyb: () => hraj("uhyb"), tasit: () => hraj("tasit", { vol: .8 }), vitez: () => hraj("vitez", { vol: .8 }),
       pisek: () => { hraj("pisek2"); hraj("vedle", { vol: .4 }); },
       svist: () => hraj("svih"), tezky: () => hraj("svih", { rate: .72, vol: 1 }), zasah: () => { hraj("rez", { vol: .7 }); hraj("uder", { za: 20 }); },
       kov: () => { hraj("kov"); hraj("plat", { vol: .4 }); }, uder: () => { hraj("tezky"); hraj("zem", { za: 40, vol: .9 }); }, vedle: () => hraj("vedle", { vol: .6 }),
       tetiva: () => hraj("tetiva"), sipTelo: () => hraj("sipTelo"), sipVedle: () => hraj("sipDrevo"),
-      hod: () => hraj("nuz"), vrcet: () => hraj("vrceni", { vol: .9 }), vyti: () => hraj("vyti"), rev: () => hraj("rev", { vol: 1 }),
+      hod: () => hraj("nuz"), vrcet: () => (ZDROJ && ZDROJ.druh && ZDROJ.druh !== "vlk" ? hlas(ZDROJ, "utok", { vol: .7 }) : hraj("vrceni", { vol: .9 })), vyti: () => hlas(ZDROJ, "rev", { vol: .9 }), rev: () => hraj("rev", { vol: 1 }),
       posmech: () => hraj("smich"), pad: () => { hraj("pad"); hraj("kuze", { za: 120 }); },
       krok: () => hraj("krok", { vol: .8 }), krokTezky: () => { hraj("rytir"); hraj("krok", { vol: .35 }); },
-      tlapy: () => { hraj("tlapy", { vol: .9 }); if (Math.random() < .5) hraj("funeni", { vol: .5, za: 150 }); },
-      vlkUtok: () => hraj("vlkutok"), cvak: () => hraj("cvak", { vol: .9 }), zem: () => hraj("zem"),
+      tlapy: () => { if (ZDROJ && ZDROJ.letec) { hraj("latka", { vol: .6, rate: 1.6 }); return; } hraj("tlapy", { vol: .9 }); if (Math.random() < .5) hraj("funeni", { vol: .5, za: 150 }); },
+      vlkUtok: () => hlas(ZDROJ, "utok"), cvak: () => hraj("cvak", { vol: .9 }), zem: () => hraj("zem"),
       kousnuti: () => { hraj("cvak"); hraj("trhani", { za: 40, vol: .7 }); }, kousnutiTezke: () => { hraj("cvak"); hraj("trhani", { za: 30 }); hraj("zem", { za: 60, vol: .6 }); },
       stit: () => hraj("stit"), dech: () => hraj("dech"), leceni: () => hraj("zatka", { vol: .6 }), latka: () => hraj("latka"),
       retez: () => hraj("retez"), koren: () => { hraj("praska"); hraj("vrzani", { za: 150 }); }, kameni: () => hraj("kameni"),
@@ -328,7 +349,7 @@
         await vysledek(u, t, v); await zpet(u, x0, 380); u.yo = 0;
       },
       async rev(u) {
-        bublina(u, u.vlk ? "AÚÚÚ!" : "ZA ÚTOK!", "#ff5a3c", 1200); zvuk(u.vlk ? "vyti" : "rev");
+        bublina(u, u.druh ? (DRUHY[u.druh] || DRUHY.vlk).krik : "ZA ÚTOK!", "#ff5a3c", 1200); zvuk(u.druh ? "vyti" : "rev");
         for (let i = 0; i < 4; i++) setTimeout(() => vlna(u.x, hlava(u) + 40, "#ff5a3c", 200 + i * 120, 8, 800), i * 150);
         cam.shake = 10; await sleep(500);
         U.filter((d) => d.strana === "d" && !d.mrtvy).forEach((d) => { for (let i = 0; i < 6; i++) cast({ x: d.x, y: stred(d), vx: (Math.random() - .5) * 3, vy: -2, barva: "#ffd75e", typ: "jiskra", vel: 3, max: 500 }); });
@@ -367,7 +388,7 @@
         const zvire = !x.clovek && CTYRNOZEC.test(x.name);
         if (!u) { u = { id, j: x.j, strana: "n", slot: x.pos ?? POLI - 1, x: slotX(x.pos ?? POLI - 1), yo: 0, lean: 0, alpha: 1, sy: 1, flash: 0, st: {}, mrtvy: false }; U.push(u); }
         const boss = !!x.boss;
-        Object.assign(u, { jm: jmeno(x.name), hp: x.health, max: x.max_health, vlk: zvire, pohled: zvire ? "L" : HLEDI_VPRAVO.test(x.name) ? "R" : "",
+        Object.assign(u, { jm: jmeno(x.name), hp: x.health, max: x.max_health, vlk: zvire, druh: zvire ? druhJmena(x.name) : "", pohled: zvire ? "L" : HLEDI_VPRAVO.test(x.name) ? "R" : "",
           src: x.obraz || (opt.obrazNepritele ? opt.obrazNepritele(x) : ""), vys: (zvire ? (boss ? 200 : 165) : (boss ? 300 : 272)) * mer, tezky: TEZKY.test(x.name), boss,
           zamer: x.intent || "", cil: x.cil || "", znacka: x.znacka, odkryt: x.odkryt, noha: x.noha, nuz: /lapka|zbojník|zloděj|ničema/i.test(x.name) });
         if (!anim) { if (x.pos != null) { u.slot = x.pos; u.x = slotX(x.pos); } u.mrtvy = false; u.alpha = 1; u.lean = 0; u.yo = 0; u.dir = 0; }
@@ -376,7 +397,7 @@
         const id = "m:" + x.uid; zive.add(id);
         let u = najdi(id);
         if (!u) { u = { id, uid: x.uid, strana: "d", pet: true, slot: x.pos, x: slotX(x.pos), yo: 0, lean: 0, alpha: 1, sy: 1, flash: 0, st: {}, mrtvy: false }; U.push(u); }
-        Object.assign(u, { jm: x.jm, hp: x.hp, max: x.max, vys: (x.vys || 120) * mer, vlk: !x.letec, letec: !!x.letec, pohled: "L",
+        Object.assign(u, { jm: x.jm, hp: x.hp, max: x.max, vys: (x.vys || 120) * mer, vlk: !x.letec, druh: druhJmena(x.kind || ""), letec: !!x.letec, pohled: "L",
           src: opt.obrazMazlicka ? opt.obrazMazlicka(x.kind, x.stage) : "", vyd: 0, vydMax: 0 });
         if (!anim) { u.slot = x.pos; u.x = slotX(x.pos); u.mrtvy = false; u.alpha = 1; u.lean = 0; u.yo = 0; u.dir = 0; }
       });
