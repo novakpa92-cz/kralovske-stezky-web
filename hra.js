@@ -868,7 +868,7 @@ function render() {
   if ((S.me.pet_umrti || []).length) { const mrtva = S.me.pet_umrti; S.me.pet_umrti = []; setTimeout(() => alert(L(["Smutná zpráva z domova:\n\n", "Sad news:\n\n"]) + mrtva.map((x) => "🕯️ " + (String(x).includes(" — ") ? x : x + L([" — zemřelo hladem a bez péče.", " — died of neglect."]))).join("\n") + L(["\n\nNajdeš ho na hřbitově zvířátek.", "\n\nSee the pet cemetery."])), 300); }   // r27-14: vždy s důvodem   // r27-6: zkušební režim správce — výrazný pruh nahoře
   view.dataset.tab = S.tab; view.classList.toggle("kniha", ["hero", "bag", "more", "pet", "denik"].includes(S.tab));   // příručka má vlastní knihu                         // r27-4: vzhled podle záložky (Noc nad městem / Kronika)
   view.classList.toggle("wide", ["kroniky", "skopek", "sazky", "pesti", "bag", "mesto", "misto", "obchod", "hra", "vyprava", "panel", "domov", "kohouti", "statek", "hraci", "aukce", "souboje", "hrbitov"].includes(S.tab));
-  view.classList.toggle("rozdel", ["misto", "panel", "obchod", "aukce", "truhla", "napoje", "vydaje", "obyvatele", "dar", "poradi", "zverinec", "dilna", "erb", "povoz", "vyhlasky", "hrbitov", "domov", "uloziste", "stavdomu", "calounik", "prodejdomu", "domy", "vareni", "dilnadoma", "podnik", "podnikprace", "podnikuloziste", "podnikstav", "zakazkyhracu", "lichvar", "mincovna", "vykresy", "kapsa", "loupez"].includes(S.tab));   // r27-12: na PC obraz vlevo, volby vpravo — bez scrollování
+  view.classList.toggle("rozdel", ["misto", "panel", "obchod", "aukce", "truhla", "napoje", "vydaje", "obyvatele", "dar", "poradi", "zverinec", "dilna", "erb", "povoz", "vyhlasky", "hrbitov", "domov", "uloziste", "stavdomu", "calounik", "prodejdomu", "domy", "vareni", "dilnadoma", "podnik", "podnikprace", "podnikuloziste", "podnikstav", "podnikvybava", "domovkoupit", "zakazkyhracu", "lichvar", "mincovna", "vykresy", "kapsa", "loupez"].includes(S.tab));   // r27-12: na PC obraz vlevo, volby vpravo — bez scrollování
   if (S.tab === "darvec") view.classList.add("rozdel");   // vlákno D: dar cenností kostelu jako dar groši
   const stejna = S._lastRoute === S.tab + "/" + (S.arg || ""), y = skrolY();   // r27-11: po akci zůstaň, kde jsi byl
   S._lastRoute = S.tab + "/" + (S.arg || "");
@@ -6070,109 +6070,48 @@ const DOMOV_FUNKCE = [
 const DRUH_NAZ = { bed: "postel (slamník, lůžko)", chest: "truhla nebo skříň", pantry: "spíž", oven: "pec s plotnou", hearth: "krb", grind: "brusný kámen", mend: "zbrojířský ponk", drill: "cvičná figurína",
   armor: "stojan na zbroj", weapons: "stojan na zbraně", trophies: "police na trofeje", badges: "vitrína odznaků" };
 const DOMOV_ED = { vyber: "", vynest: "" };
-VIEWS.domov = async (view) => {
+VIEWS.domov = async (view) => {   // 1.0-3-78 (Pavel): přehledně — vlevo místnost, vpravo jen stav domu (Používat) nebo úpravy (Upravit)
   const m = S.me;
   if (!m.house) { go("domy"); return; }
   DOMOV.sub = false;
-  const sekce = DOMOV_SEKCE[S.arg] ? S.arg : "";
+  const up = S.arg === "uprava";
   let D; try { D = (await call("domov", {}, true)).domov; } catch { return; }
   if (S.tab !== "domov") return;
   DOMOV.st = D;
   if (D.zatopeno && D.zatopeno.length) toast(L(["Ze zásob dříví se zatopilo: ", "Heated from the woodpile: "]) + D.zatopeno.map((k) => k === "oven" ? L(["pec", "stove"]) : L(["krb", "hearth"])).join(", "));
   const chal = D.type === "chalupa";
-  {  // vzhled stěn od čalouníka: jakmile se obrázek načte, domov se jednou překreslí
-    const cekam = Object.entries(D.steny || {}).map(([r, st]) => "domov/steny/" + ((chal ? "chalupa-" : "dum-") + ({ "světnice": "svetnice", "zbrojnice": "zbrojnice", "síň trofejí": "sin-trofeji", "komnata odznaků": "komnata-odznaku" }[r] || "svetnice")) + "-" + st).filter((n) => !artReady(n));
-    if (cekam.length && !DOMOV.cekal) { DOMOV.cekal = 1; setTimeout(() => { DOMOV.cekal = 0; if (S.tab === "domov" && cekam.some((n) => artReady(n))) render(); }, 1200); }
-  }
-  const room = D.room in ROOM_IMG || chal ? D.room : "světnice";
-  const pokojImg = (r) => chal ? (artReady("domov/chalupa-svetnice") ? "domov/chalupa-svetnice" : "domov/dum-svetnice") : ROOM_IMG[r] || "domov/dum-svetnice";
-  const prazdna = chal ? "domov/chalupa-svetnice" : "domov/dum-svetnice";   // malované světnice jsou prázdné — nábytek se kreslí navrch
-  const svetnice = room === "světnice";
-  const A = D.akce;
-  const R = D.rooms.find((r) => r.key === room) || { kusy: [] };
-  const kusyMist = R.kusy;
-  const druhy = new Set(kusyMist.map((k) => k.kind));
-  const vys = domovVystaveni(D);
-  const bgImg = domovStena(D, room, svetnice ? prazdna : pokojImg(room));
-  const tah = sekce === "uprava";   // 1.0-1-7: v Úpravě se dá táhnout vždy (zámek zrušen)
-  if (!kusyMist.some((k) => k.klic === DOMOV_ED.vyber)) DOMOV_ED.vyber = "";
+  const room = D.rooms.some((r) => r.key === D.room) ? D.room : "světnice";
+  const R = D.rooms.find((r) => r.key === room) || D.rooms[0];
+  DOMOV_REZIM.upravit = up;
+  if (!R.kusy.some((k) => k.klic === DOMOV_ED.vyber)) DOMOV_ED.vyber = "";
   if (DOMOV_ED.vynest !== DOMOV_ED.vyber) DOMOV_ED.vynest = "";
-  const ohenKus = (k) => k.kind === "oven" || k.kind === "hearth";
-  const tip = !kusyMist.length ? L(["Místnost je prázdná. Nábytek ti udělá truhlář — Úprava místnosti.", "The room is empty. Buy furniture in Arrange the room."])
-    : sekce !== "uprava" || DOMOV_ED.vyber ? "" : L(["Klikni na kus nábytku — vpravo ho otočíš, přeneseš nebo vyneseš. Tažením ho posuneš.", "Click a piece to rotate, carry or remove it. Drag to move it."]);
-  const dlazdice = (k) => { const X = DOMOV_SEKCE[k], o = chal && k === "prehled" ? "domov/chalupa-svetnice" : X.obr;
-    return `<button class="opt obr-karta dm-dl" data-sekce="${k}"><span class="ok-obr"><img src="${ART_SRC(o)}" alt="" data-nahrada="${ART_SRC("domov/dum-svetnice")}"></span>
-      <span class="ok-txt"><b>${esc(L(X.n))}</b><small>${esc(L(X.d))}</small></span></button>`; };
-  view.replaceChildren(h(`<div class="scene dm-scena${tah ? " zarizuje" : ""}" style="--dm-bg:url('${IMG_BASE}${bgImg}-m.webp')"><div class="dm-pokoj" style="background-image:url('${IMG_BASE}${bgImg}.webp')">
-        ${kusyMist.map((k, i) => `<div class="dm-kus${(NAB_ROZ[k.name] || [])[3] ? " plochy" : ""}${tah ? "" : " zamceno"}${k.klic === DOMOV_ED.vyber && sekce === "uprava" ? " vybrany" : ""}${ohenKus(k) ? ((D.ohen[k.kind] || {}).hori ? " hori" : " studena") : ""}" data-klic="${esc(k.klic)}" data-i="${i}" title="${esc(k.name + " — " + k.popis)}">
-          <img src="${ohenKus(k) && !(D.ohen[k.kind] || {}).hori ? IMG_BASE + "domov/nab/" + (k.kind === "oven" ? "pec-studena" : "krb-studeny") + ".webp" : nabSrc(k.name)}" alt="${esc(k.name)}" draggable="false"${ohenKus(k) ? ` data-nahrada="${nabSrc(k.name)}"` : ""}>${vys(k.klic, k.name)}</div>`).join("")}
-        ${tip ? `<div class="dm-tip">${esc(tip)}</div>` : ""}
-        <h2 class="dm-nazev">${esc(L(ROOM_NAZ[room] || ["Domov", "Home"]))}</h2>
-        <span class="dm-teplo" title="${esc(L(["Teplota a útulnost domu", "Warmth and cosiness"]))}">${esc(D.teplota + " °C · " + D.teplota_slovem + " · " + L(["útulnost ", "cosy "]) + D.utulnost + " %")}</span></div></div>
+  const zalozky = D.rooms.length > 1 ? `<div class="ms-zalozky">${D.rooms.map((r) => `<button class="btn small${r.key === room ? " on" : ""}" data-room="${esc(r.key)}">${esc(L(ROOM_NAZ[r.key] || [r.key, r.key]))}</button>`).join("")}</div>` : "";
+  view.replaceChildren(h(`<div class="scene dm-scena pudorys ms-scena">
+      <div class="ms-hlava">${zalozky}<div class="ms-rezim"><button class="btn small${up ? "" : " on"}" data-msrez="0">${esc(L(["Používat", "Use"]))}</button><button class="btn small${up ? " on" : ""}" data-msrez="1">${esc(L(["Upravit místnost", "Arrange"]))}</button></div></div>
+      <div class="ms-mist ${up ? "uprav" : "pouzij"}" id="msmist"></div>
+      <div class="ms-pata"><b>${esc(L(ROOM_NAZ[room] || ["Domov", "Home"]))}</b> <span class="muted">${esc(D.teplota + " °C · " + D.teplota_slovem + " · " + L(["útulnost ", "cosy "]) + D.utulnost + " %")}</span>
+        <small class="muted">${esc(up ? L(["Klikni na kus a táhni ho. Zlatý roh = velikost, R = otočit, F = překlopit.", "Click and drag. Gold corner = size, R = rotate, F = flip."]) : R.kusy.length ? L(["Klikni na nábytek — postel, stůl, pec, truhlu, stojan…", "Click the furniture to use it."]) : L(["Místnost je prázdná — přepni na Upravit místnost a kup nábytek.", "Empty — switch to Arrange and buy furniture."]))}</small></div></div>
     <div class="dm-pravy">
     <div class="panel dm-panel" id="dmprehled"><div class="dm-vnitr">
-      <div class="dm-hlava"><h3>${esc(D.name)}${sekce ? ` <small class="muted">· ${esc(L(DOMOV_SEKCE[sekce].n))}</small>` : ""}</h3>
+      <div class="dm-hlava"><h3>${esc(D.name)}${up ? ` <small class="muted">· ${esc(L(["úprava", "arranging"]))}</small>` : ""}</h3>
         ${D.decayed ? `<p class="notice">${esc(L(["Dům chátrá (nezaplacená údržba) — spí se tu jako na slamníku a pec je studená.", "The house is decaying."]))}</p>` : ""}</div>
-      ${D.rooms.length > 1 || !sekce ? `<div class="dm-mistnosti">${D.rooms.map((r) => `<button class="dm-mist${r.key === room ? " on" : ""}" data-room="${esc(r.key)}">
-          <span class="dm-nah" style="background-image:url('${ART_SRC(domovStena(D, r.key, r.key === "světnice" ? prazdna : pokojImg(r.key)))}')"></span>
-          <span class="dm-mtxt"><b>${esc(L(ROOM_NAZ[r.key] || [r.key, r.key]))}</b><small>${esc(r.used + " / " + r.slots + L([" míst", " slots"]))}</small>
-          <em>${esc(r.kusy.map((x) => x.name).join(", ") || L(["prázdná", "empty"]))}</em></span></button>`).join("")}</div>` : ""}
-      ${!sekce ? domovStavHtml(D) + `<div class="opts dm-dlazdice">${Object.keys(DOMOV_SEKCE).map(dlazdice).join("")}</div>`
-        : sekce === "prehled" ? domovPrehledHtml(D, room, R)
-        : sekce === "funkce" ? domovFunkceHtml(D, room, druhy, chal)
-        : domovUpravaHtml(D, room, R, chal)}
+      ${up ? domovUpravaHtml(D, room, R, chal) : domovStavHtml(D)}
     </div></div>
     <div class="panel dpanel" id="dpanel" hidden></div>
     <p class="dm-zpet"><button class="btn" id="pback">← ${esc(t("back"))}</button></p></div>`));
 
-  $("#pback").onclick = () => { if (DOMOV.sub) { NAV.klik = 0; domovPrehled(); return; } DOMOV_ED.vyber = ""; if (!sekce) DOMOV.zpet = ""; go(sekce ? "domov" : chal ? "misto/brana" : "misto/dum"); };
-  view.querySelectorAll("[data-sekce]").forEach((b) => b.onclick = () => { Zvuk.sfx("klik"); go("domov/" + b.dataset.sekce); });
+  $("#pback").onclick = () => { if (DOMOV.sub) { NAV.klik = 0; domovPrehled(); return; } DOMOV_ED.vyber = ""; if (up) { go("domov"); return; } DOMOV.zpet = ""; go(chal ? "misto/brana" : "misto/dum"); };
   view.querySelectorAll("[data-room]").forEach((b) => b.onclick = async () => {
     if (b.classList.contains("on")) return;
     Zvuk.sfx("klik"); DOMOV_ED.vyber = "";
     try { await call("domov_mistnost", { room: b.dataset.room }); S.me.house_room = b.dataset.room; } catch { return; }
     render();
   });
-  view.querySelectorAll("[data-dcid]").forEach((b) => b.onclick = async () => {
-    if (b.dataset.dcid === "ks:home:cook") { Zvuk.sfx("klik"); go("vareni"); return; }   // vaření má vlastní stránku s minihrou
-    b.disabled = true; Zvuk.sfx("klik");
-    let r; try { r = await call("raid_click", { id: b.dataset.dcid, values: [] }); } catch { b.disabled = false; return; }
-    const c = (r.panel && r.panel.content) || "";
-    if (/^#/.test(c) || r.modal) { domovPodokno(r); return; }
-    if (c) toast(noEmoji(c).replace(/\*\*/g, ""));
-    render();
-  });
-  view.querySelectorAll("[data-dgo]").forEach((b) => b.onclick = () => { Zvuk.sfx("klik"); DOMOV.zpet = "domov/" + sekce; go(b.dataset.dgo); });
+  view.querySelectorAll("[data-dcid]").forEach((b) => b.onclick = () => { Zvuk.sfx("klik"); domovKlik(b.dataset.dcid); });
+  view.querySelectorAll("[data-dgo]").forEach((b) => b.onclick = () => { Zvuk.sfx("klik"); DOMOV.zpet = up ? "domov/uprava" : "domov"; go(b.dataset.dgo); });
   view.querySelectorAll("[data-truhlar]").forEach((b) => b.onclick = () => { PANEL.back = "domov/uprava"; go("panel/carpenter"); });
-  view.querySelectorAll("[data-ohen]").forEach((b) => b.onclick = async () => { b.disabled = true;
-    try { const x = await call("domov_ohen", { kind: b.dataset.ohen, uhasit: !!b.dataset.uhasit }); toast(x.zprava); Zvuk.sfx("klik"); } catch { b.disabled = false; return; } render(); });
-  view.querySelectorAll("[data-dilna]").forEach((b) => b.onclick = () => { Zvuk.sfx("klik"); go("dilnadoma/" + b.dataset.dilna); });
-  view.querySelectorAll("[data-zas]").forEach((b) => b.onclick = async () => { b.disabled = true;
-    try { const x = await call("domov_zasoby", { co: b.dataset.zas, qty: +b.dataset.q }); toast(x.zprava); Zvuk.sfx("klik"); } catch { b.disabled = false; return; } render(); });
-  view.querySelectorAll("[data-ds]").forEach((b) => b.onclick = () => { Zvuk.sfx("klik"); go("domov/" + b.dataset.ds); });
-  view.querySelectorAll("[data-prenest]").forEach((b) => b.onclick = async () => {   // 1.0-1-7: označený kus do jiné místnosti
-    b.disabled = true; Zvuk.sfx("klik");
-    try { const x = await call("domov_presun_klic", { klic: DOMOV_ED.vyber, room: b.dataset.prenest }); toast(x.zprava); } catch { b.disabled = false; return; }
-    DOMOV_ED.vyber = ""; render(); });
-  view.querySelectorAll("[data-vynest]").forEach((b) => b.onclick = async () => {    // 1.0-1-7: vynést označený kus (napoprvé se zeptá)
-    Zvuk.sfx("klik");
-    if (DOMOV_ED.vynest !== DOMOV_ED.vyber) { DOMOV_ED.vynest = DOMOV_ED.vyber; render(); return; }
-    if (b.dataset.vynest === "ne") { DOMOV_ED.vynest = ""; render(); return; }
-    b.disabled = true;
-    try { const x = await call("domov_vynest", { klic: DOMOV_ED.vyber }); toast(x.zprava); } catch { b.disabled = false; return; }
-    DOMOV_ED.vyber = DOMOV_ED.vynest = ""; render(); });
-  view.querySelectorAll("[data-tf]").forEach((b) => b.onclick = async () => {   // otočit / překlopit / velikost vybraného kusu
-    const k = kusyMist.find((x) => x.klic === DOMOV_ED.vyber); if (!k) return;
-    const t0 = { r: 0, f: false, s: 1, ...(k.tf || {}) }, co = b.dataset.tf;
-    const t1 = co === "vlevo" ? { ...t0, r: t0.r - 15 } : co === "vpravo" ? { ...t0, r: t0.r + 15 } : co === "preklop" ? { ...t0, f: !t0.f }
-      : co === "vetsi" ? { ...t0, s: Math.min(1.8, +(t0.s + 0.1).toFixed(2)) } : co === "mensi" ? { ...t0, s: Math.max(0.5, +(t0.s - 0.1).toFixed(2)) } : { r: 0, f: false, s: 1 };
-    Zvuk.sfx("klik");
-    try { await call("domov_pos", { klic: k.klic, tf: t1 }, true); } catch { return; }
-    render(); });
-  domovRozmisti(view, D, kusyMist, tah, svetnice);
-  if (tah) view.querySelectorAll(".dm-kus").forEach((el) => el.addEventListener("click", () => {
-    if (el.dataset.posunul) { delete el.dataset.posunul; if (DOMOV_ED.vyber === el.dataset.klic) return; }
-    DOMOV_ED.vyber = DOMOV_ED.vyber === el.dataset.klic ? "" : el.dataset.klic; render(); }));
+  domovUpravaWire(view, room);
+  domovMistnostWire(view, D, room, R, chal);
   const sc = view.querySelector(".dm-scena"), pr = view.querySelector(".dm-pravy");   // Zpět dole zarovnané se spodkem náhledu
   const srovnej = () => { if (jeMobil()) { pr.style.height = ""; return; } pr.style.height = sc.getBoundingClientRect().height + "px"; };
   srovnej(); new ResizeObserver(srovnej).observe(sc);
@@ -6180,13 +6119,17 @@ VIEWS.domov = async (view) => {
 // 1.0-1-7 (Pavel): stav domu na hlavní obrazovce Domova; dlaždice vedou rovnou tam, kde se to řeší
 function domovStavHtml(D) {
   const st = D.stav, z = D.zasoby || {};
-  const tile = (k, v, ok, kam, tit) => `<button class="${ok ? "" : "ne"}" ${kam.startsWith("@") ? `data-dgo="${kam.slice(1)}"` : `data-ds="${kam}"`} title="${esc(tit)}"><small>${esc(k)}</small><b>${esc(v)}</b></button>`;
+  const tile = (k, v, ok, kam, tit) => kam.startsWith("@") ? `<button class="${ok ? "" : "ne"}" data-dgo="${kam.slice(1)}" title="${esc(tit)}"><small>${esc(k)}</small><b>${esc(v)}</b></button>`
+    : `<div class="${ok ? "" : "ne"}" title="${esc(tit)}"><small>${esc(k)}</small><b>${esc(v)}</b></div>`;
   const sp = ["žádná postel", "slamník", "lůžko", "lůžko s nebesy"][D.bed] || "";
   return `<div class="dm-stav">${tile(L(["Spaní", "Bed"]), sp, D.bed > 0, "funkce", L(["Funkce domu", "House functions"]))}${tile(L(["Truhly", "Chests"]), D.chest[0] + " / " + D.chest[1], D.chest[1] > 0, "@uloziste", L(["Úložný prostor", "Storage"]))}
       ${tile(L(["Spíž", "Pantry"]), D.pantry[0] + " / " + D.pantry[1], D.pantry[1] > 0, "@uloziste", L(["Úložný prostor", "Storage"]))}${tile(L(["Vaření", "Cooking"]), D.cook[0] + " / " + D.cook[1], D.oven, "funkce", L(["Funkce domu", "House functions"]))}
       ${tile(L(["Teplota", "Warmth"]), D.teplota + " °C · " + D.teplota_slovem, D.teplota >= 14, "funkce", L(["Oheň v peci a krbu", "Stove and hearth"]))}${tile(L(["Útulnost", "Cosiness"]), D.utulnost + " %", D.utulnost >= 40, "uprava", L(["Nábytek a stěny", "Furniture and walls"]))}
       ${tile(L(["Stav", "Upkeep"]), st.cistota + " / " + st.opravy + " %", st.cistota >= 40 && st.opravy >= 40, "@stavdomu", L(["Stav domu — úklid a opravy", "Upkeep"]))}${tile(L(["Dříví v zásobě", "Firewood stored"]), (z["Palivové dříví"] || 0) + " / " + D.zasoby_max, (z["Palivové dříví"] || 0) > 0, "funkce", L(["Zásoba dříví u pece", "Firewood store"]))}</div>
-    <p class="dm-odkazy"><button class="btn small" data-dgo="prodejdomu">${esc(L(["Prodat či darovat dům", "Sell or give away"]))}</button></p>`;
+    <div class="opts dm-dlazdice">${[["stavdomu", "domov/nahled-dum-stav", ["Správa domu", "Upkeep"], ["Úklid, opravy, děvečka a dříví", "Cleaning, repairs, firewood"]],
+      ["uloziste", "domov/nahled-dum-uloziste", ["Úložiště", "Storage"], ["Truhly, skříně a spíž", "Chests and pantry"]],
+      ["prodejdomu", "domov/nahled-dum-prodej", ["Prodat či darovat dům", "Sell or give away"], ["U radnice", "At the town hall"]]].map(([g, o, n, d]) =>
+      `<button class="opt obr-karta dm-dl" data-dgo="${g}"><span class="ok-obr"><img src="${ART_SRC(o)}" alt=""></span><span class="ok-txt"><b>${esc(L(n))}</b><small>${esc(L(d))}</small></span></button>`).join("")}</div>`;
 }
 // 1.0-1-7: přehled vybavení jen vybrané místnosti
 function domovPrehledHtml(D, room, R) {
@@ -6228,6 +6171,19 @@ function domovFunkceHtml(D, room, druhy, chal) {
       <p class="muted small">${esc(L(["Zobrazují se funkce nábytku v této místnosti. Teplo: ", "Functions of the furniture in this room. Warmth: "]) + D.teplota + " °C (" + D.teplota_slovem + ")" + L([" · dříví u sebe ", " · firewood carried "]) + D.drivi + L([", v zásobě ", ", stored "]) + ((D.zasoby || {})["Palivové dříví"] || 0))}</p>`
     : `<p class="muted">${esc(L(["V této místnosti zatím není nic, co by se dalo použít. Nábytek koupíš v Úpravě místnosti.", "Nothing to use in this room yet."]))}</p>`;
 }
+function domovUpravaWire(view, room) {   // přenést / vynést označený kus (1.0-1-7)
+  view.querySelectorAll("[data-prenest]").forEach((b) => b.onclick = async () => {   // 1.0-1-7: označený kus do jiné místnosti
+    b.disabled = true; Zvuk.sfx("klik");
+    try { const x = await call("domov_presun_klic", { klic: DOMOV_ED.vyber, room: b.dataset.prenest }); toast(x.zprava); } catch { b.disabled = false; return; }
+    DOMOV_ED.vyber = ""; render(); });
+  view.querySelectorAll("[data-vynest]").forEach((b) => b.onclick = async () => {    // 1.0-1-7: vynést označený kus (napoprvé se zeptá)
+    Zvuk.sfx("klik");
+    if (DOMOV_ED.vynest !== DOMOV_ED.vyber) { DOMOV_ED.vynest = DOMOV_ED.vyber; render(); return; }
+    if (b.dataset.vynest === "ne") { DOMOV_ED.vynest = ""; render(); return; }
+    b.disabled = true;
+    try { const x = await call("domov_vynest", { klic: DOMOV_ED.vyber }); toast(x.zprava); } catch { b.disabled = false; return; }
+    DOMOV_ED.vyber = DOMOV_ED.vynest = ""; render(); });
+}
 function domovUpravaHtml(D, room, R, chal) {
   const A = D.akce, vyb = R.kusy.find((k) => k.klic === DOMOV_ED.vyber);
   const tf = { r: 0, f: false, s: 1, ...((vyb || {}).tf || {}) };
@@ -6236,7 +6192,13 @@ function domovUpravaHtml(D, room, R, chal) {
   // kam smí označený kus: do světnice nebo do své vlastní místnosti (ne tam, kde už je)
   const kam = !vyb || chal ? [] : D.rooms.filter((r) => r.key !== room && (r.key === "světnice" || r.key === vyb.domov));
   const pta = vyb && DOMOV_ED.vynest === vyb.klic;
-  const nastroje = vyb ? `<div class="dm-ed-nastroje"><div class="dm-ed-nazev"><img src="${nabSrc(vyb.name)}" alt=""><b>${esc(vyb.name)}</b>
+  const nastroje = vyb && vyb.mist ? `<div class="dm-ed-nastroje"><div class="dm-ed-nazev"><img src="${nabSrc(vyb.name)}" alt=""><b>${esc(vyb.name)}</b>
+        <small class="muted">${esc(L(["Otočíš, překlopíš a přestěhuješ ho lištou nad ním, zvětšíš tažením za zlatý roh.", "Use the bar above it; drag the gold corner to resize."]))}</small></div>
+      ${kam.length ? `<div class="dm-ed-tl"><small class="muted">${esc(L(["Přenést do:", "Carry to:"]))}</small>${kam.map((r) => `<button class="btn small" data-prenest="${esc(r.key)}"${r.used >= r.slots ? ` disabled title="${esc(L(["plno", "full"]))}"` : ""}>${esc(L(ROOM_NAZ[r.key] || [r.key, r.key]) + " (" + r.used + "/" + r.slots + ")")}</button>`).join("")}</div>` : ""}
+      <div class="dm-ed-tl">${pta
+        ? `<span class="dm-pta">${esc(L(["Opravdu vynést? Truhlář vrátí ", "Really remove? You get "]) + vyb.vratka + " gr.")}</span><button class="btn small dm-vynest" data-vynest="ano">${esc(L(["Ano, vynést", "Yes, remove"]))}</button><button class="btn small" data-vynest="ne">${esc(L(["Ne", "No"]))}</button>`
+        : `<button class="btn small dm-vynest" data-vynest="1">${esc(L(["Vynést z domu", "Remove from the house"]))} <small>+${vyb.vratka} gr</small></button>`}</div></div>`
+    : vyb ? `<div class="dm-ed-nastroje"><div class="dm-ed-nazev"><img src="${nabSrc(vyb.name)}" alt=""><b>${esc(vyb.name)}</b>
         <small class="muted">${esc(L(["otočení ", "rotation "]) + tf.r + "° · " + L(["velikost ", "size "]) + Math.round(tf.s * 100) + " %" + (tf.f ? L([" · překlopeno", " · flipped"]) : ""))}</small></div>
       <div class="dm-ed-tl">
         <button class="btn small" data-tf="vlevo" title="${esc(L(["Otočit doleva", "Rotate left"]))}">⟲ 15°</button><button class="btn small" data-tf="vpravo" title="${esc(L(["Otočit doprava", "Rotate right"]))}">⟳ 15°</button>
@@ -6247,14 +6209,20 @@ function domovUpravaHtml(D, room, R, chal) {
       <div class="dm-ed-tl">${pta
         ? `<span class="dm-pta">${esc(L(["Opravdu vynést? Truhlář vrátí ", "Really remove? You get "]) + vyb.vratka + " gr.")}</span><button class="btn small dm-vynest" data-vynest="ano">${esc(L(["Ano, vynést", "Yes, remove"]))}</button><button class="btn small" data-vynest="ne">${esc(L(["Ne", "No"]))}</button>`
         : `<button class="btn small dm-vynest" data-vynest="1">${esc(L(["Vynést z domu", "Remove from the house"]))} <small>+${vyb.vratka} gr</small></button>`}</div></div>`
-    : `<div class="dm-ed-nastroje prazdne"><b>${esc(L(["Klikni na kus nábytku v náhledu", "Click a piece of furniture"]))}</b><small class="muted">${esc(L(["Pak ho tu otočíš, zvětšíš, přeneseš do jiné místnosti nebo vyneseš. Tažením myší ho posuneš.", "Then rotate, resize, carry or remove it here. Drag to move."]))}</small></div>`;
+    : `<div class="dm-ed-nastroje prazdne"><b>${esc(L(["Klikni na kus nábytku v místnosti", "Click a piece of furniture"]))}</b><small class="muted">${esc(L(["Táhnutím ho posuneš, lištou nad ním otočíš a přestěhuješ. Tady ho pak přeneseš do jiné místnosti nebo vyneseš.", "Drag to move; the bar above it rotates and flips. Here you carry or remove it."]))}</small></div>`;
   return `${nastroje}
     <div class="sect">${esc(L(ROOM_NAZ[room] || [room, room]) + " · " + R.used + " / " + R.slots + L([" míst", " slots"]))}</div>
-    <div class="dm-akce">
-      ${b(true, "data-truhlar", ["Koupit nábytek", "Buy furniture"], L(["u truhláře", "from the carpenter"]))}
-      ${vystava || A.show.ok ? b(A.show.ok, `data-dcid="ks:home:show"`, ["Vystavit předmět", "Display an item"], A.show.ok ? L(["zbroj, zbraně, trofeje", "armour, weapons, trophies"]) : A.show.proc) : ""}
-      ${vystava || A.unshow.ok ? b(A.unshow.ok, `data-dcid="ks:home:unshow"`, ["Sundat předmět", "Take an item down"], A.unshow.ok ? "" : A.unshow.proc) : ""}
-      ${b(true, `data-dgo="calounik"`, ["Vzhled stěn", "Walls"], L(["čalouník a malíř", "tapestries and paint"]))}</div>`;
+    <div class="opts dm-dlazdice">
+      <button class="opt obr-karta dm-dl" data-truhlar><span class="ok-obr"><img src="${ART_SRC("mesto-truhlar")}" alt=""></span>
+        <span class="ok-txt"><b>${esc(L(["Koupit nábytek", "Buy furniture"]))}</b><small>${esc(L(["u truhláře", "from the carpenter"]))}</small></span></button>
+      <button class="opt obr-karta dm-dl" data-dgo="calounik"><span class="ok-obr"><img src="${ART_SRC("mesto-calounik")}" alt=""></span>
+        <span class="ok-txt"><b>${esc(L(["Vzhled stěn", "Walls"]))}</b><small>${esc(L(["čalouník a malíř", "tapestries and paint"]))}</small></span></button>
+      <button class="opt obr-karta dm-dl" data-dgo="domovkoupit"><span class="ok-obr"><img src="${ART_SRC("domov/nahled-dum-uprava")}" alt=""></span>
+        <span class="ok-txt"><b>${esc(L(["Okna, dveře a podlahy", "Windows, doors, floors"]))}</b><small>${esc(L(["u tesaře a zedníka", "carpenter and mason"]))}</small></span></button></div>
+    <div class="sect">${esc(L(["Okna a dveře", "Windows and doors"]))}</div>
+    <div class="ms-vyber">${Object.entries(OTVORY_KAT).filter(([k]) => (D.otvory_mam || []).includes(k)).map(([k, [n, dr]]) => `<button class="opt" data-msotvor="${k}" title="${esc(dr === "dvere" ? L(["vymění dveře", "replaces the door"]) : L(["přidá okno", "adds a window"]))}"><img src="${msImg("domov/pudorys/" + k)}" alt=""><small>${esc(n)}</small></button>`).join("")}</div>
+    <div class="sect">${esc(L(["Podlaha", "Floor"]))}</div>
+    <div class="ms-vyber podlahy">${PODLAHY_KAT[chal ? "chalupa" : "dum"].filter(([k]) => (D.podlahy_mam || []).includes(k)).map(([k, n]) => `<button class="opt${R.podlaha === k ? " on" : ""}" data-mspodlaha="${k}"><img src="${msImg("domov/pudorys/podlaha-" + k + "-s")}" alt=""><small>${esc(n)}</small></button>`).join("")}</div>`;
 }
 function domovPodokno(r) {
   DOMOV.sub = true;
@@ -6295,6 +6263,85 @@ function domovVystaveni(D) {
     if (M.odznaky) return M.odznaky.slice(0, V.odznaky || 0).map(([x, y]) => `<span class="dm-odznak" style="left:${x}%;top:${y}%"></span>`).join("");
     return (pridel[klic] || []).map((n, i) => ik(n, M.mista[i])).join("");
   };
+}
+// 1.0-3-78 (Pavel): místnost jako ve zkušební místnosti (mistnost.js) — podlaha shora, zeď zepředu, volné rozmístění.
+// Používat: klik na kus = jeho akce (spát, najíst se, vařit, truhla, výstavka, dílna). Upravit: rozmisťování a vybavení.
+const DOMOV_REZIM = { upravit: false };   // nastavuje se podle sekce: Upravit místnost = domov/uprava
+const OTVORY_KAT = { "okno-chalupa": ["Okénko", "okno"], "okno-chalupa-okenice": ["Okno s okenicemi", "okno"], "okno-chalupa-dvojite": ["Dvojité okno", "okno"],
+  "dvere-chalupa": ["Prkenné dveře", "dvere"], "dvere-chalupa-nizke": ["Nízké dveře", "dvere"], "dvere-chalupa-pulene": ["Půlené dveře", "dvere"],
+  "okno-dum": ["Gotické okno s okenicemi", "okno"], "okno-dum-obdelne": ["Hranaté okno s kružbou", "okno"], "okno-dum-kulate": ["Lomené okno", "okno"], "okno-dum-dvojite": ["Gotické dvojokno", "okno"],
+  "dvere-dum": ["Gotické dveře", "dvere"], "dvere-dum-obdelne": ["Kované dveře", "dvere"], "dvere-dum-portal": ["Portál", "dvere"] };
+const PODLAHY_KAT = { chalupa: [["prkna", "Široká prkna"], ["hlina", "Dusaná hlína"], ["kamen-hruby", "Hrubý kámen"], ["prkna-tmava", "Tmavá prkna"]],
+  dum: [["prkna", "Prkna"], ["prkna-tmava", "Tmavá dubová prkna"], ["parkety", "Parkety"], ["dlazdice", "Terakota"], ["sachovnice", "Kamenná šachovnice"], ["cihly", "Cihly"]] };
+const msImg = (p) => IMG_BASE + p + (/(maska(-\w+)?|-s)$/.test(p) || /maska-/.test(p) ? ".webp" : "-m.webp");
+const vecSrcVyst = (n, dr) => dr === "stity" ? IMG_BASE + "predmety/zbrane/stit-" + Postava.slug(n).replace(/-?stit-?/, "") + ".webp"
+  : dr === "zbrane" || dr === "luky" ? IMG_BASE + "predmety/zbrane/zbran-" + Postava.slug(n) + ".webp" : IMG_BASE + "predmety/ikony/" + Postava.slug(n) + ".webp";
+// akce kusu v režimu Používat (Pavel: všechno se dělá klikem na vybavení)
+function domovAkceKusu(D, k, M) {
+  const A = D.akce, O = D.ohen || {};
+  const dc = (id, n) => ({ n, f: () => domovKlik(id) });
+  const out = [];
+  if (k.kind === "bed") out.push({ ...dc("ks:home:rest", L(["Vyspat se", "Sleep"])), proc: A.rest.ok ? "" : A.rest.proc });
+  if (k.kind === "table") out.push({ ...dc("ks:home:eat", L(["Najíst se", "Eat"])), proc: A.eat.ok ? "" : A.eat.proc });
+  if (k.kind === "oven" || k.kind === "hearth") {
+    const hori = (O[k.kind] || {}).hori;
+    if (k.kind === "oven") out.push({ n: L(["Vařit", "Cook"]), f: () => go("vareni"), proc: hori ? "" : L(["Nejdřív zatop v peci.", "Light the stove first."]) });
+    out.push({ n: hori ? L(["Uhasit", "Put out"]) : L(["Zapálit", "Light"]), f: async () => { try { const x = await call("domov_ohen", { kind: k.kind, uhasit: !!hori }); toast(x.zprava); } catch { return; } render(); } });
+  }
+  if (k.kind === "chest" || k.kind === "pantry") { out.push({ n: L(["Otevřít", "Open"]), f: () => { DOMOV.zpet = "domov"; ULOZ.klic = k.klic; ULOZ.strana = "vzit"; go("uloziste"); } });
+    if (k.kind === "pantry" || A.eat.ok) out.push({ ...dc("ks:home:eat", L(["Najíst se ze zásob", "Eat from stores"])), proc: A.eat.ok ? "" : A.eat.proc }); }
+  if (k.kat && k.kat.vyst) out.push({ n: /trofeje/.test(k.kat.vyst) ? L(["Vystavit trofeje", "Display trophies"]) : L(["Vystavit výbavu", "Display gear"]), f: () => M && M.vystavka(k.klic) });
+  else if (k.kind === "armor" || k.kind === "weapons" || k.kind === "trophies") {
+    out.push({ ...dc("ks:home:show", L(["Vystavit", "Display"])), proc: A.show.ok ? "" : A.show.proc });
+    if (A.unshow.ok) out.push(dc("ks:home:unshow", L(["Sundat", "Take down"]))); }
+  if (k.kind === "badges") out.push({ n: L(["Prohlédnout odznaky", "View badges"]), f: () => go("hero") });
+  const dil = { grind: ["brus", L(["Nabrousit zbraň", "Sharpen"])], mend: ["ponk", L(["Spravit výbavu", "Mend gear"])], drill: ["figurina", L(["Cvičit", "Train"])] }[k.kind];
+  if (dil) out.push({ n: dil[1], f: () => go("dilnadoma/" + dil[0]) });
+  if (k.kind === "water") out.push({ n: L(["Napít se", "Drink"]), f: () => domovKlik("ks:home:eat") });
+  return out;
+}
+async function domovKlik(id) {
+  let r; try { r = await call("raid_click", { id, values: [] }); } catch { return; }
+  const c = (r.panel && r.panel.content) || "";
+  if (/^#/.test(c) || r.modal) { domovPodokno(r); return; }
+  if (c) toast(noEmoji(c).replace(/\*\*/g, ""));
+  render();
+}
+function domovMistnostWire(view, D, room, R, chal) {
+  const root = view.querySelector("#msmist"); if (!root) return;
+  const druh = chal ? "chalupa" : "dum", styl = (D.steny || {})[room] || "puvodni";
+  const ohen = {}; Object.entries(D.ohen || {}).forEach(([k, v]) => ohen[k] = !!v.hori);
+  const ulozit = async (op, data) => { try { const x = await call(op, data, true); DOMOV.st = x.domov; return x; } catch { render(); return null; } };
+  let M = null;
+  const bublina = (k, el) => {
+    root.querySelectorAll(".ms-bublina").forEach((b) => b.remove());
+    const akce = domovAkceKusu(D, k, M), b = document.createElement("div"); b.className = "ms-bublina";
+    b.innerHTML = `<b>${esc(k.n)}</b>${akce.map((a, i) => `<button class="btn small" data-a="${i}"${a.proc ? ` disabled title="${esc(a.proc)}"` : ""}>${esc(a.n)}</button>${a.proc ? `<small>${esc(a.proc)}</small>` : ""}`).join("")}
+      ${akce.length ? "" : `<small>${esc(k.popis || L(["Jen pro ozdobu a útulnost.", "Decoration."]))}</small>`}`;
+    root.appendChild(b);
+    const r = el.getBoundingClientRect(), rs = root.getBoundingClientRect();
+    b.style.left = Math.max(6, Math.min(rs.width - b.offsetWidth - 6, r.left + r.width / 2 - rs.left - b.offsetWidth / 2)) + "px";
+    b.style.top = Math.max(6, r.top - rs.top - b.offsetHeight - 8) + "px";
+    b.querySelectorAll("[data-a]").forEach((x) => x.onclick = (e) => { e.stopPropagation(); b.remove(); Zvuk.sfx("klik"); akce[+x.dataset.a].f(); });
+  };
+  root.addEventListener("click", (e) => { if (!e.target.closest(".ms-bublina, .ms-kus")) root.querySelectorAll(".ms-bublina").forEach((b) => b.remove()); });
+  M = Mistnost.otevri(root, { sl: R.sit[0], ra: R.sit[1], zed: R.zed || 4, podnik: false, upravit: DOMOV_REZIM.upravit, vyber: DOMOV_ED.vyber,
+    stena: msImg(`domov/pudorys/stena-${druh}-${styl}`), podlaha: msImg(`domov/pudorys/podlaha-${R.podlaha}-s`),
+    otvory: R.otvory, otvoryKat: OTVORY_KAT, kusy: R.kusy, ohen, img: msImg, nahrada: (n) => nabSrc(n), vecSrc: vecSrcVyst,
+    vystavitelne: () => D.vystavitelne || {},
+    onUloz: (klic, mist) => { DOMOV_ED.vyber = klic; return ulozit("domov_mist", { klic, mist }); },
+    onOtvory: (otvory) => ulozit("domov_otvory", { room, otvory }),
+    onAkce: bublina,
+    onOhen: async (k) => { try { const x = await call("domov_ohen", { kind: k.ohen, uhasit: !!k.hori }); toast(x.zprava); } catch { return; } render(); },
+    onVyber: (klic) => { DOMOV_ED.vyber = klic; DOMOV_ED.vynest = ""; const box = view.querySelector("#dmprehled .dm-vnitr .dm-ed-nastroje");
+      if (box) { const t = document.createElement("div"); t.innerHTML = domovUpravaHtml(D, room, R, chal); box.replaceWith(t.querySelector(".dm-ed-nastroje")); domovUpravaWire(view, room); } },
+    onVystav: async (k, i, vec) => { const x = await ulozit("domov_vystav", { klic: k.klic, i, vec }); if (!x) return null; if (x.zprava) toast(x.zprava);
+      D.vystavitelne = x.domov.vystavitelne; const kk = x.domov.rooms.flatMap((r) => r.kusy).find((q) => q.klic === k.klic) || {};
+      return { veci: (kk.mist || {}).veci || [], vlastni: (kk.mist || {}).vlastni || {} }; },
+    onVlastni: (k, i, u) => ulozit("domov_vlastni", { klic: k.klic, i, u }) });
+  view.querySelectorAll("[data-msrez]").forEach((b) => b.onclick = () => { Zvuk.sfx("klik"); go(b.dataset.msrez === "1" ? "domov/uprava" : "domov"); });
+  view.querySelectorAll("[data-msotvor]").forEach((b) => b.onclick = () => { Zvuk.sfx("klik"); M.pridejOtvor(b.dataset.msotvor); });
+  view.querySelectorAll("[data-mspodlaha]").forEach((b) => b.onclick = async () => { Zvuk.sfx("klik"); if (await ulozit("domov_podlaha", { room, podlaha: b.dataset.mspodlaha })) render(); });
 }
 // rozmístění nábytku ve světnici: obrázek pokoje se vejde celý (poměr 1216 × 832), kus se táhne myší nebo prstem
 function domovRozmisti(view, D, kusy, tah, svetnice) {
@@ -6343,14 +6390,16 @@ VIEWS.uloziste = async (view) => {
   if (S.tab !== "uloziste") return;
   const vec = (i, act, lbl) => `<div class="item"${kusAttr(i)}>${icon(i.id)}<div><div class="nm">${esc(i.name)}${kusTag(i)}${i.count > 1 ? ` <span class="muted">× ${i.count}</span>` : ""}</div>
       ${i.count > 1 ? `<label class="kolik"><input type="range" min="1" max="${i.count}" value="${i.count}" data-kolik><b>${i.count}</b></label>` : ""}</div>
-    <div class="acts"><button class="btn small${act === "vezmi_doma" ? " primary" : ""}" data-ul="${act}" data-v="${esc(i.id)}">${esc(lbl)}</button></div></div>`;
+    <div class="acts"><button class="btn small${act === "vezmi_doma" ? " primary" : ""}" data-ul="${act}" data-v="${esc(i.id)}">${esc(lbl)}</button>
+      ${act === "vezmi_doma" ? U.kusy.filter((x) => x !== K).map((x) => `<button class="btn small ul-pres" data-pres="${esc(x.klic)}" data-v="${esc(i.id)}" title="${esc(L(["Přenést do: ", "Move to: "]) + x.name)}">→ ${esc(x.name)}</button>`).join("") : ""}</div></div>`;
   const nic = !U.kusy.length;
+  if (ULOZ.klic) { const i = U.kusy.findIndex((k) => k.klic === ULOZ.klic); if (i >= 0) ULOZ.kus = i; ULOZ.klic = ""; }   // 1.0-3-79: otevřená truhla z místnosti
   if (!(ULOZ.kus >= 0 && ULOZ.kus < U.kusy.length)) ULOZ.kus = 0;   // 1.0-1-5: nahoře panel truhel, pod ním klasický inventář otevřené truhly
   const K = U.kusy[ULOZ.kus];
   view.replaceChildren(h(`${sceneHead(artReady("domov/nahled-dum-uloziste") ? "domov/nahled-dum-uloziste" : "domov/dum-svetnice", L(["Úložný prostor", "Storage"]), L(["Truhly: ", "Chests: "]) + U.chest[0] + " / " + U.chest[1] + L([" druhů · Spíž: ", " kinds · Pantry: "]) + U.pantry[0] + " / " + U.pantry[1], true)}
     ${nic ? `<div class="panel notice">${esc(L(["Nemáš žádnou truhlu, skříň ani spíž. Nábytek na ukládání prodává truhlář (Domov → Úprava místnosti).", "You have no chest, wardrobe or pantry."]))}</div>` : `<div class="ul-obal">
     <div class="ul-truhly">${U.kusy.map((k, i) => `<button class="ul-truhla${i === ULOZ.kus ? " on" : ""}" data-ultruhla="${i}"><img src="${nabSrc(k.name)}" alt="" data-skryt-pri-chybe>
-        <b>${esc(k.name)}</b><small>${esc(L(ROOM_NAZ[k.room] || [k.room, k.room]) + " · " + k.items.length + " / " + k.slots)}</small></button>`).join("")}</div>
+        <b>${esc(k.name)}</b><small>${esc(L(ROOM_NAZ[k.room] || [k.room, k.room]) + " · " + (k.used ?? k.items.length) + " / " + k.slots + L([" míst", " slots"]))}</small></button>`).join("")}</div>
     <div class="gr-box" id="gr-domov"></div>
     <div class="m-zalozky truhla-zal"><button class="${ULOZ.strana === "ulozit" ? "on" : ""}" data-us="ulozit">${esc(L(["Uložit", "Store"]))}<small>${esc(L(["u sebe ", "carried "]) + U.carried.length)}</small></button>
       <button class="${ULOZ.strana !== "ulozit" ? "on" : ""}" data-us="vzit">${esc(L(["Vzít", "Take"]))}<small>${esc(L(["v truhle ", "inside "]) + K.items.length)}</small></button></div>
@@ -6358,7 +6407,7 @@ VIEWS.uloziste = async (view) => {
       <div class="panel"><div class="spread"><h3>${esc(L(["U sebe", "Carried"]))}</h3><span class="pill">${U.carried.length}</span></div>
         <div class="items ul-items">${U.carried.filter((i) => K.kind !== "pantry" || U.jidlo.includes(i.id)).map((i) => vec(i, "uloz_doma", L(["Uložit", "Store"]))).join("")
           || `<div class="empty">${esc(K.kind === "pantry" ? L(["Nemáš u sebe nic k jídlu ani pití.", "No food carried."]) : L(["Nic u sebe nemáš.", "Nothing carried."]))}</div>`}</div></div>
-      <div class="panel"><div class="spread"><h3>${esc(K.name)}</h3><span class="pill">${K.items.length} / ${K.slots}</span></div>
+      <div class="panel"><div class="spread"><h3>${esc(K.name)}</h3><span class="pill">${(K.used ?? K.items.length)} / ${K.slots}</span></div>
         <div class="items ul-items">${K.items.map((i) => vec(i, "vezmi_doma", L(["Vzít", "Take"]))).join("") || `<div class="empty">${esc(L(["Prázdná.", "Empty."]))}</div>`}</div></div>
     </div></div>`}
     <p><button class="btn" id="pback">← ${esc(t("back"))}</button></p>`));
@@ -6368,9 +6417,13 @@ VIEWS.uloziste = async (view) => {
   $("#pback").onclick = () => go(domovZpet());
   view.querySelectorAll("[data-us]").forEach((b) => b.onclick = () => { ULOZ.strana = b.dataset.us; Zvuk.sfx("klik"); render(); });
   view.querySelectorAll("[data-kolik]").forEach((r) => r.oninput = () => { r.nextElementSibling.textContent = r.value; });
+  view.querySelectorAll("[data-pres]").forEach((b) => b.onclick = async () => {   // 1.0-3-79: z truhly rovnou do jiné
+    b.disabled = true;
+    try { const x = await call("presun_doma", { klic: K.klic, do: b.dataset.pres, name: b.dataset.v, qty: kolikRadek(b) }); toast(x.zprava); Zvuk.sfx("klik"); } catch { b.disabled = false; return; }
+    render(); });
   view.querySelectorAll("[data-ul]").forEach((b) => b.onclick = async () => {
     b.disabled = true; const r = b.closest(".item").querySelector("[data-kolik]");
-    try { const x = await call(b.dataset.ul, { name: b.dataset.v, qty: kolikRadek(b) }); toast(x.zprava); Zvuk.sfx("klik"); } catch { b.disabled = false; return; }
+    try { const x = await call(b.dataset.ul, { name: b.dataset.v, qty: kolikRadek(b), klic: K.klic }); toast(x.zprava); Zvuk.sfx("klik"); } catch { b.disabled = false; return; }
     render(); });
   loadIcons([...U.carried, ...U.kusy.flatMap((k) => k.items)].map((i) => i.id));
   vejdiObchod(".ul-sloupce .ul-items");
@@ -6791,15 +6844,95 @@ VIEWS.dilnadoma = async (view) => {
 
 // 1.0-1: podnik — rozcestník (doupě u brány), pracovní prostor, úložiště a stav
 const podnikZpet = () => BIZ_BACK[BIZT()] || "mesto";
-VIEWS.podnik = (view) => {
-  if (!S.me.business) { go("mesto"); return; }
-  const src = (o) => { const n = typeof o.obr === "function" ? o.obr() : o.obr; return IMG_BASE + n + (n.startsWith("domov/") ? "-m.webp" : ".webp"); };
-  view.replaceChildren(h(`${sceneHead(BIZ_IMG[BIZT()] || "mesto-trziste", L(["Tvůj podnik", "Your business"]), "", true)}
-    <div class="opts">${PODNIK_KARTY.map((o) => `<button class="opt obr-karta" data-go="${o.go}"><span class="ok-obr"><img src="${src(o)}" alt="" data-nahrada="${IMG_BASE}${BIZ_IMG[BIZT()] || "mesto-trziste"}-m.webp"></span><b>${esc(L(o.n))}</b><small>${esc(L(o.d))}</small></button>`).join("")}</div>
+// 1.0-3-79 (Pavel): v úpravě jsou jen koupené kusy — okna, dveře a podlahy se kupují tady
+VIEWS.domovkoupit = async (view) => {
+  let D; try { D = (await call("domov", {}, true)).domov; } catch { return; }
+  if (S.tab !== "domovkoupit") return;
+  const chal = D.type === "chalupa", mo = new Set(D.otvory_mam || []), mp = new Set(D.podlahy_mam || []);
+  const karta = (co, k, n, img, cena, mam) => `<button class="opt" data-kup="${co}:${k}"${mam || S.me.coins < cena ? " disabled" : ""}><img src="${img}" alt=""><small><span class="ms-jm">${esc(n)}</span><br>${esc(mam ? L(["máš", "owned"]) : cena + " gr.")}</small></button>`;
+  view.replaceChildren(h(`${sceneHead("domov/nahled-dum-uprava", L(["Tesař a zedník", "Carpenter and mason"]), L(["Okna, dveře a podlahy do tvého domu. Koupené najdeš v úpravě místnosti.", "Bought pieces appear in Arrange the room."]), true)}
+    <div class="panel"><div class="sect">${esc(L(["Okna a dveře", "Windows and doors"]))}</div>
+      <div class="ms-vyber vybava">${Object.entries(OTVORY_KAT).filter(([k]) => k.includes(chal ? "-chalupa" : "-dum")).map(([k, [n]]) => karta("otvor", k, n, msImg("domov/pudorys/" + k), (D.otvory_cena || {})[k] || 50, mo.has(k))).join("")}</div>
+      <div class="sect">${esc(L(["Podlahy", "Floors"]))}</div>
+      <div class="ms-vyber vybava podlahy">${PODLAHY_KAT[chal ? "chalupa" : "dum"].map(([k, n]) => karta("podlaha", k, n, msImg("domov/pudorys/podlaha-" + k + "-s"), (D.podlahy_cena || {})[k] || 80, mp.has(k))).join("")}</div></div>
     <p><button class="btn" id="pback">← ${esc(t("back"))}</button></p>`));
   mountLive(view);
+  $("#pback").onclick = () => go("domov/uprava");
+  view.querySelectorAll("[data-kup]").forEach((b) => b.onclick = async () => { b.disabled = true; const [co, klic] = b.dataset.kup.split(":");
+    try { const x = await call("domov_koupit", { co, klic }); toast(x.zprava); Zvuk.sfx("mince"); } catch { b.disabled = false; return; } render(); });
+};
+VIEWS.podnikvybava = async (view) => {   // 1.0-3-79 (Pavel): obchodník s vybavením dílen
+  if (!S.me.business) { go("mesto"); return; }
+  let P; try { P = (await call("podnik", {}, true)).podnik; } catch { return; }
+  if (S.tab !== "podnikvybava") return;
+  const MI = P.mistnost, mam = new Set(MI.kusy.map((k) => k.name)), mp = new Set(MI.podlahy || []);
+  view.replaceChildren(h(`${sceneHead(BIZ_IMG[BIZT()] || "mesto-trziste", L(["Obchodník s vybavením dílen", "Workshop outfitter"]), L(["Podnik se kupuje prázdný. Bez vybavení označeného „nutné“ se nedá vyrábět.", "Businesses come empty; items marked 'needed' are required to craft."]), true)}
+    <div class="panel">${MI.chybi.length ? `<p class="notice">${esc(L(["K výrobě chybí: ", "Missing for crafting: "]) + MI.chybi.join(", "))}</p>` : ""}
+      <div class="sect">${esc(L(["Vybavení", "Equipment"]))}</div>
+      <div class="ms-vyber vybava">${MI.katalog.map((v) => `<button class="opt${mam.has(v.name) ? " on" : ""}" data-kup="${esc(v.name)}"${mam.has(v.name) || S.me.coins < v.cena ? " disabled" : ""}>
+        <img src="${msImg("domov/zed/" + v.kat.zed[0])}" alt="" data-skryt-pri-chybe><small><span class="ms-jm">${esc(v.name)}</span><br>${esc(mam.has(v.name) ? L(["máš", "owned"]) : v.cena + " gr.")}${v.povinne ? " · " + esc(L(["nutné", "needed"])) : ""}</small></button>`).join("")}</div>
+      <div class="sect">${esc(L(["Podlahy", "Floors"]))}</div>
+      <div class="ms-vyber vybava podlahy">${[...new Map([...PODLAHY_KAT.chalupa, ...PODLAHY_KAT.dum]).entries()].map(([k, n]) => `<button class="opt" data-kpod="${k}"${mp.has(k) || S.me.coins < (MI.podlahy_cena[k] || 80) ? " disabled" : ""}><img src="${msImg("domov/pudorys/podlaha-" + k + "-s")}" alt=""><small><span class="ms-jm">${esc(n)}</span><br>${esc(mp.has(k) ? L(["máš", "owned"]) : (MI.podlahy_cena[k] || 80) + " gr.")}</small></button>`).join("")}</div></div>
+    <p><button class="btn" id="pback">← ${esc(t("back"))}</button></p>`));
+  mountLive(view);
+  $("#pback").onclick = () => go("podnik/uprava");
+  view.querySelectorAll("[data-kup]").forEach((b) => b.onclick = async () => { b.disabled = true;
+    try { const x = await call("podnik_vybava_koupit", { name: b.dataset.kup }); toast(x.zprava); Zvuk.sfx("mince"); } catch { b.disabled = false; return; } render(); });
+  view.querySelectorAll("[data-kpod]").forEach((b) => b.onclick = async () => { b.disabled = true;
+    try { const x = await call("podnik_podlaha", { podlaha: b.dataset.kpod, koupit: 1 }); toast(x.zprava); Zvuk.sfx("mince"); } catch { b.disabled = false; return; } render(); });
+};
+// 1.0-3-78 (Pavel): podnik jako domov — vlevo dílna zepředu s vybavením (klik = práce), vpravo stav a karty; v úpravě nákup vybavení
+const PODNIK_REZIM = { upravit: false };
+VIEWS.podnik = async (view) => {
+  if (!S.me.business) { go("mesto"); return; }
+  const up = S.arg === "uprava";
+  let P; try { P = (await call("podnik", {}, true)).podnik; } catch { return; }
+  if (S.tab !== "podnik") return;
+  const MI = P.mistnost, src = (o) => { const n = typeof o.obr === "function" ? o.obr() : o.obr; return IMG_BASE + n + (n.startsWith("domov/") ? "-m.webp" : ".webp"); };
+  const mam = new Set(MI.kusy.map((k) => k.name));
+  view.replaceChildren(h(`<div class="scene dm-scena pudorys ms-scena">
+      <div class="ms-hlava"><b class="ms-nazev">${esc(P.name)}</b><div class="ms-rezim"><button class="btn small${up ? "" : " on"}" data-msrez="0">${esc(L(["Pracovat", "Work"]))}</button><button class="btn small${up ? " on" : ""}" data-msrez="1">${esc(L(["Upravit dílnu", "Arrange"]))}</button></div></div>
+      <div class="ms-mist ${up ? "uprav" : "pouzij"}" id="msmist"></div>
+      <div class="ms-pata"><small class="muted">${esc(up ? L(["Vybavení postavíš kamkoli — ke zdi i dopředu. Táhni ho, zlatý roh = velikost, F = překlopit.", "Drag anywhere; gold corner = size."]) : MI.kusy.length ? L(["Klikni na vybavení — výheň, ponk, brus, police…", "Click the equipment to work."]) : L(["Dílna je prázdná — přepni na Upravit dílnu a kup vybavení.", "Empty — switch to Arrange and buy equipment."]))}</small></div></div>
+    <div class="dm-pravy"><div class="panel dm-panel"><div class="dm-vnitr">
+      <div class="dm-hlava"><h3>${esc(P.druh)}${up ? ` <small class="muted">· ${esc(L(["úprava", "arranging"]))}</small>` : ""}</h3></div>
+      ${MI.chybi.length ? `<p class="notice">${esc(L(["K výrobě chybí: ", "Missing for crafting: "]) + MI.chybi.join(", "))}</p>` : ""}
+      ${up ? `<div class="opts dm-dlazdice"><button class="opt obr-karta dm-dl" data-go="podnikvybava"><span class="ok-obr"><img src="${src(PODNIK_KARTY[0])}" alt=""></span>
+          <span class="ok-txt"><b>${esc(L(["Koupit vybavení", "Buy equipment"]))}</b><small>${esc(L(["obchodník s vybavením dílen", "workshop outfitter"]))}</small></span></button></div>
+        <div class="sect">${esc(L(["Podlaha", "Floor"]))}</div>
+        <div class="ms-vyber podlahy">${[...new Map([...PODLAHY_KAT.chalupa, ...PODLAHY_KAT.dum]).entries()].filter(([k]) => (MI.podlahy || []).includes(k)).map(([k, n]) => `<button class="opt${MI.podlaha === k ? " on" : ""}" data-mspodlaha="${k}"><img src="${msImg("domov/pudorys/podlaha-" + k + "-s")}" alt=""><small>${esc(n)}</small></button>`).join("")}</div>
+        <p class="muted small">${esc(L(["V úpravě je jen to, co máš koupené. Další vybavení a podlahy prodává obchodník.", "Only owned pieces are here."]))}</p>`
+      : `<div class="opts dm-dlazdice">${PODNIK_KARTY.map((o) => `<button class="opt obr-karta dm-dl" data-go="${o.go}"><span class="ok-obr"><img src="${src(o)}" alt="" data-nahrada="${IMG_BASE}${BIZ_IMG[BIZT()] || "mesto-trziste"}-m.webp"></span><span class="ok-txt"><b>${esc(L(o.n))}</b><small>${esc(L(o.d))}</small></span></button>`).join("")}</div>`}
+    </div></div>
+    <p class="dm-zpet"><button class="btn" id="pback">← ${esc(t("back"))}</button></p></div>`));
+  mountLive(view);
   view.querySelectorAll("[data-go]").forEach((b) => b.onclick = () => { Zvuk.sfx("klik"); go(b.dataset.go); });
-  $("#pback").onclick = () => go(podnikZpet());
+  $("#pback").onclick = () => go(up ? "podnik" : podnikZpet());
+  view.querySelectorAll("[data-msrez]").forEach((b) => b.onclick = () => { Zvuk.sfx("klik"); go(b.dataset.msrez === "1" ? "podnik/uprava" : "podnik"); });
+    view.querySelectorAll("[data-mspodlaha]").forEach((b) => b.onclick = async () => { Zvuk.sfx("klik"); try { await call("podnik_podlaha", { podlaha: b.dataset.mspodlaha }); } catch { return; } render(); });
+  const root = view.querySelector("#msmist");
+  const prace = (P.prace || []).map((p) => p.co);
+  const bublina = (k, el) => {
+    root.querySelectorAll(".ms-bublina").forEach((x) => x.remove());
+    const kam = { vyroba: ["vyroba", L(["Vyrábět", "Craft"])], vylepseni: [P.vylepseni ? "vylepseni" : "vyroba", L(["Vylepšovat", "Upgrade"])],
+      oprava: [prace[0] || "vyroba", L(["Opravovat", "Repair"])] }[k.kind];
+    const b = document.createElement("div"); b.className = "ms-bublina";
+    b.innerHTML = `<b>${esc(k.n)}</b>${kam ? `<button class="btn small" data-a="1">${esc(kam[1])}</button>` : k.kind === "sklad" ? `<button class="btn small" data-a="2">${esc(L(["Otevřít úložiště", "Open storage"]))}</button>` : `<small>${esc(L(["Dotváří dílnu.", "Decoration."]))}</small>`}`;
+    root.appendChild(b);
+    const r = el.getBoundingClientRect(), rs = root.getBoundingClientRect();
+    b.style.left = Math.max(6, Math.min(rs.width - b.offsetWidth - 6, r.left + r.width / 2 - rs.left - b.offsetWidth / 2)) + "px";
+    b.style.top = Math.max(6, r.top - rs.top - b.offsetHeight - 8) + "px";
+    const t1 = b.querySelector("[data-a='1']"); if (t1) t1.onclick = () => { PZAL.z = kam[0]; Zvuk.sfx("klik"); go("podnikprace"); };
+    const t2 = b.querySelector("[data-a='2']"); if (t2) t2.onclick = () => { Zvuk.sfx("klik"); go("podnikuloziste"); };
+  };
+  root.addEventListener("click", (e) => { if (!e.target.closest(".ms-bublina, .ms-kus")) root.querySelectorAll(".ms-bublina").forEach((x) => x.remove()); });
+  Mistnost.otevri(root, { sl: MI.sit[0], ra: MI.sit[1], zed: MI.zed, podnik: true, upravit: up,
+    stena: msImg(`domov/pudorys/stena-${MI.stena}-puvodni`), podlaha: msImg(`domov/pudorys/podlaha-${MI.podlaha}-s`),
+    otvory: [], otvoryKat: OTVORY_KAT, kusy: MI.kusy, ohen: {}, img: msImg, nahrada: () => "", vecSrc: vecSrcVyst, vystavitelne: () => ({}),
+    onUloz: (klic, mist) => call("podnik_mist", { klic, mist }, true).catch(() => render()), onOtvory: () => {}, onAkce: bublina });
+  const sc = view.querySelector(".dm-scena"), pr = view.querySelector(".dm-pravy");
+  const srovnej = () => { if (jeMobil()) { pr.style.height = ""; return; } pr.style.height = sc.getBoundingClientRect().height + "px"; };
+  srovnej(); new ResizeObserver(srovnej).observe(sc);
 };
 const PZAL = { z: "vyroba", smes: [] };
 const ICON_SRC = (id) => `${IMG_BASE}predmety/ikony/${Postava.slug(id)}.webp`;
