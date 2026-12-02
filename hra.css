@@ -5629,3 +5629,65 @@ body.tah-bezi [data-drop],body.tah-bezi .truhla-sloupce>.panel{outline:2px dashe
 .snek-draha .snek-pruh{background-image:radial-gradient(#ffffff10 1px,transparent 1.5px);background-size:9px 7px}
 .snek-vyhlas{display:flex;flex-direction:column;align-items:center;gap:8px;margin-top:12px;padding:14px;border:1px solid #6b5631;border-radius:3px;background:#140d08e8;font-family:var(--serif);text-align:center}
 .snek-vitez{margin:0;font-size:1.1rem}
+
+/* 1.0-3-76: souboj na jevišti (souboj-jeviste.js) — jeviště z boku, ovládání přímo v obraze, na telefonu na výšku pod obrazem */
+.vyp.v2.jev .vscene{aspect-ratio:16/9;height:auto;max-height:calc(100svh - 70px);margin:0 auto}
+.vyp.jev .vfoe,.vyp.jev .vfoehud,.vyp.jev .vparty,.vyp.jev .vturn,.vyp.jev .vtitle,.vyp.jev .vcas{display:none!important}
+.jev-host{position:absolute!important;inset:0;z-index:2;overflow:hidden;border-radius:inherit}
+.jev{position:absolute;inset:0;user-select:none;-webkit-user-select:none;touch-action:manipulation;font-family:"EB Garamond",Georgia,serif}
+.jev canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.jev-menu{position:absolute;inset:0;pointer-events:none}
+.jev-dock{position:absolute;display:flex;flex-direction:column;gap:7px;align-items:center;transform:translate(-50%,-100%);pointer-events:none;max-width:calc(100% - 12px)}
+.jev-dock .rada,.vyp.jev .vyp-akce .rada{display:flex;gap:8px;justify-content:center;align-items:flex-end;flex-wrap:wrap}
+.jev-skup{display:flex;flex-direction:column;align-items:center;gap:3px;padding:4px 6px 6px;border-radius:12px;background:#120c08b0;border:1px solid #4a372599;pointer-events:auto}
+.jev-skup small{font:700 12px "EB Garamond",Georgia,serif;color:#e2b54a;letter-spacing:.02em;pointer-events:none}
+.jev-skup .btns{display:flex;gap:5px;flex-wrap:wrap;justify-content:center}
+.jev-skup.poh{border-color:#3aa39a99}.jev-skup.poh small{color:#7fd6cd}
+.jev-ak{pointer-events:auto;position:relative;width:60px;height:60px;border-radius:14px;border:1px solid #0007;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;cursor:pointer;color:#fff;font:700 12px/1 "EB Garamond",Georgia,serif;box-shadow:0 3px 10px #0009,inset 0 1px 0 #fff4;background:var(--c);padding:0 2px;transition:filter .12s}
+.jev-ak svg{width:26px;height:26px;stroke:#fff;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.jev-ak span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;text-shadow:0 1px 2px #000}
+.jev-ak:hover{filter:brightness(1.15)}.jev-ak.sel{outline:3px solid #e2b54a;outline-offset:1px}.jev-ak:focus-visible{outline:2px solid #e2b54a;outline-offset:2px}
+.jev-ak.u{--c:linear-gradient(#c9503f,#7e261d)}.jev-ak.p{--c:linear-gradient(#d8a63c,#87620f)}.jev-ak.s{--c:linear-gradient(#4f86c6,#264f80)}
+.jev-ak.o{--c:linear-gradient(#5fa35a,#2b6327)}.jev-ak.k{--c:linear-gradient(#9a6ad6,#53308a)}.jev-ak.g{--c:linear-gradient(#3aa39a,#1d5f5a)}.jev-ak.m{--c:linear-gradient(#5a4632,#33261a)}
+.jev-ak.off{filter:grayscale(1) brightness(.5);cursor:help}
+.jev-ak b{position:absolute;top:-7px;right:-7px;font:800 12px/1 "EB Garamond",Georgia,serif;background:#16100a;color:#ffd75e;border-radius:9px;padding:3px 5px;border:1px solid #6b4e31}
+.jev-dock.kompakt .jev-ak{width:44px;height:44px;font-size:10px;border-radius:10px}.jev-dock.kompakt .jev-ak svg{width:19px;height:19px}.jev-dock.kompakt .jev-ak b{font-size:10px;padding:2px 3px;top:-6px;right:-5px}
+.jev-dock.kompakt .jev-skup{padding:2px 4px 4px}.jev-dock.kompakt .jev-skup small{font-size:10px}.jev-dock.kompakt .rada{gap:4px;justify-content:flex-start}.jev-dock.kompakt .btns{gap:3px}
+.jev-cil{pointer-events:auto;position:relative;min-height:44px;padding:6px 14px;border-radius:22px;border:2px solid #e2b54a;background:#1d140cf0;color:#f3e7cc;font:700 16px "EB Garamond",Georgia,serif;cursor:pointer;white-space:nowrap;box-shadow:0 3px 10px #0009}
+.jev-cil small{color:#ffd75e;font-weight:800;margin-left:6px}.jev-cil.zpet{border-color:#6b4e31;color:#b59f7a}.jev-cil:hover{background:#3a2a17}
+.jev-info{pointer-events:none;max-width:420px;background:#1a120bf0;border:1px solid #6b4e31;border-radius:10px;padding:6px 10px;color:#f3e7cc;font-size:14px;text-align:center}
+.jev-info[hidden]{display:none}
+.jev-ovl{position:absolute;top:8px;right:8px;display:flex;gap:6px;z-index:4}
+.jev-ib{width:40px;height:40px;border-radius:10px;border:1px solid #6b4e31;background:#1a120bcc;display:grid;place-items:center;cursor:pointer;color:#f3e7cc;padding:0}
+.jev-ib svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.jev-ib:hover{background:#3a2a17}
+.jev-zv{position:absolute;top:48px;right:0;width:220px;background:#1a120bf2;border:1px solid #6b4e31;border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:6px;box-shadow:0 8px 24px #000a;color:#f3e7cc}
+.jev-zv[hidden]{display:none}.jev-zv b{font:700 15px Cinzel,serif;color:#e2b54a}.jev-zv label{font-size:14px;color:#b59f7a}
+.jev-zv input{width:100%;accent-color:#e2b54a;height:28px}.jev-zv button{min-height:38px;border-radius:8px;border:1px solid #6b4e31;background:#3a2a1b;color:#f3e7cc;font:600 15px "EB Garamond",Georgia,serif;cursor:pointer}
+@media(max-width:700px){.jev-ib{width:34px;height:34px}.jev-ib svg{width:18px;height:18px}}
+.vyp.jev .vyp-akce{display:flex;flex-direction:column;gap:6px;align-items:stretch;min-height:0}
+.vyp.jev .vyp-akce .jev-skup{flex:0 1 auto}.vyp.jev .vyp-akce .jev-ak{width:58px;height:58px}
+.vyp.jev .vyp-akce .jev-cil{flex:1 1 140px}
+.vyp.jev .vyp-akce .jev-info{max-width:none;margin:0 4px}
+.jev-ceka{margin:8px;color:var(--muted);text-align:center}
+@media (max-width:860px){.vyp.v2.jev .vscene{aspect-ratio:16/9;height:auto}}
+/* PC: jeviště přes celou šířku (co nejvíc, aby se vešlo na výšku), vyprávění pod ním */
+.vyp.v2.jev{display:block!important;max-width:none!important}
+.vyp.v2.jev .vscene{width:min(100%,calc((100svh - 78px)*16/9))!important;height:auto!important;aspect-ratio:16/9!important;margin:0 auto}
+.vyp.v2.jev .vyp-telo{max-width:1100px;margin:12px auto 0}
+html.mobil.bez-menu .vyp.v2.jev{display:flex!important;height:auto}
+.vyp.v2.jev{position:relative!important;top:auto!important}.vyp.v2.jev .vscene{position:relative!important;top:auto!important}
+/* 1.0-3-76: kolbiště na jevišti */
+.kolb-jev{position:relative;width:100%;aspect-ratio:16/9;border-radius:6px;overflow:hidden}
+.kolbiste-plocha:has(.kolb-jev),.stul:has(.kolb-jev){padding:0!important;background:none!important}
+.kolb-akce:empty{display:none}
+.kolb-akce .rada{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+html.mobil.bez-menu .vyp.v2.jev .vscene,html.mobil .vyp.v2.jev .vscene,.vyp.v2.boj.jev .vscene{height:auto!important;min-height:0!important;max-height:none!important;aspect-ratio:16/9!important;flex:none}
+/* telefon na šířku: jeviště vlevo přes celou výšku, tlačítka a vyprávění vpravo */
+@media (orientation:landscape) and (max-height:540px){
+  .vyp.v2.jev{display:grid!important;grid-template-columns:auto minmax(220px,1fr);gap:8px;align-items:start}
+  .vyp.v2.jev .vscene{width:min(64vw,calc((100svh - 64px)*16/9))!important;margin:0}
+  .vyp.v2.jev .vyp-telo{margin:0;display:flex;flex-direction:column;gap:8px;max-height:calc(100svh - 64px);overflow:auto}
+  .vyp.v2.jev .vyp-akce{order:-1;height:auto!important;max-height:none!important;min-height:0!important;overflow:visible!important;flex:none!important;position:static!important}
+  .vyp.v2.jev .vyp-pergamen{flex:none!important;max-height:none!important}
+  .vyp.v2.jev .vyp-akce .jev-ak{width:48px;height:48px;font-size:10px}.vyp.v2.jev .vyp-akce .jev-ak svg{width:20px;height:20px}
+}

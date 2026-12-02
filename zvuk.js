@@ -11,8 +11,8 @@ const Zvuk = (() => {
     get(k, d) { try { const v = localStorage.getItem("stezky_zvuk_" + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
     set(k, v) { try { localStorage.setItem("stezky_zvuk_" + k, JSON.stringify(v)); } catch { /* nic */ } },
   };
-  const V = { on: store.get("on", true), master: store.get("master", .8), amb: store.get("amb", .55), sfx: store.get("sfx", .7), mus: store.get("mus", .35),
-    off_amb: store.get("off_amb", false), off_sfx: store.get("off_sfx", false), off_mus: store.get("off_mus", false),
+  const V = { on: store.get("on", true), master: store.get("master", .8), amb: store.get("amb", .55), sfx: store.get("sfx", .7), mus: store.get("mus", .35), boj: store.get("boj", .8),
+    off_amb: store.get("off_amb", false), off_sfx: store.get("off_sfx", false), off_mus: store.get("off_mus", false), off_boj: store.get("off_boj", false),
     ztlumit_mimo: store.get("ztlumit_mimo", true) };   // r27-25: ztlumit mimo hru (volba v nastavení)
   let ac = null, out, busAmb, busSfx, busMus, noiseBuf, base = "zvuk/";
   // 1.0-3-57: na mobilu (úzká obrazovka nebo šetření dat) lehčí nahrávky hudby a prostředí — mono, asi poloviční velikost

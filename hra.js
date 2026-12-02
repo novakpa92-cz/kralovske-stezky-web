@@ -84,7 +84,7 @@ const T = {
   closed: ["Zavřeno za {0} tahů!", "Finished in {0} turns!"], miss: ["mimo", "miss"], new_game: ["Nová hra", "New game"],
   figure: ["Postava", "Figure"], show_card: ["Karta z Discordu", "Discord card"], show_figure: ["Postava z vrstev", "Layered figure"],
   sound: ["Zvuk", "Sound"], sound_on: ["Zvuky zapnuté", "Sound on"], sound_amb: ["Prostředí", "Ambience"], sound_sfx: ["Akce", "Effects"],
-  sound_mus: ["Hudba", "Music"], sound_master: ["Celkem", "Master"], sound_off: ["Vypnuto", "Off"], sound_on_short: ["Zapnuto", "On"], music_credit: ["Hudba: Kevin MacLeod (incompetech.com), licence CC BY 4.0.", "Music: Kevin MacLeod (incompetech.com), licensed CC BY 4.0."],
+  sound_mus: ["Hudba", "Music"], sound_master: ["Celkem", "Master"], sound_boj: ["Boj", "Combat"], sound_off: ["Vypnuto", "Off"], sound_on_short: ["Zapnuto", "On"], music_credit: ["Hudba: Kevin MacLeod (incompetech.com), licence CC BY 4.0.", "Music: Kevin MacLeod (incompetech.com), licensed CC BY 4.0."],
   sound_note: ["Zvuky: nahrávky z freesound.org (CC0).", "Sounds: recordings from freesound.org (CC0)."],
   weather_now: ["Počasí", "Weather"],
 };
@@ -5650,6 +5650,7 @@ async function hraciLoad(quiet = false) {
   const box = $("#hstul"); if (!box || S.tab !== "hraci") return;
   box.style.setProperty("--kameny", `url('${DOM("hra-mlyn-kameny-m")}')`);
   if (!r.game) {
+    kolbKonec();
     box.innerHTML = `${sceneHead("mesto-hostinec", L(["Hra s hráčem", "Game with a player"]), L(["Vyzvi někoho v hostinci nebo na kolbišti.", "Challenge someone at the inn or the arena."]), true)}
       <div class="panel dpanel"><div class="dtext"><h3>${esc(L(["Žádná rozehraná hra", "No game in progress"]))}</h3>
       <p>${esc(L(["Hráče vyzveš v hostinci (Hry s hráči) nebo na kolbišti (Vyzvat na souboj). Až výzvu přijme, hraje se tady.", "Challenge players at the inn or the arena; once accepted, you play here."]))}</p>
@@ -5857,8 +5858,92 @@ function hDarts(T_, mine) {
 }
 
 // --- souboj: malované kolbiště, obě postavy složené z vrstev jako v kartě postavy, tahy v čistých tlačítkách
+// 1.0-3-76: kolbiště na jevišti (souboj-jeviste.js) — oba bojovníci na jevišti, akce přímo v obraze, každá má svůj efekt
+const KOLB = { sc: null, host: null, gid: null, prev: null, figs: {}, seq: 0, st: null, nacita: null };
+function kolbKonec() { if (KOLB.sc) KOLB.sc.znic(); if (KOLB.host) KOLB.host.remove(); Object.assign(KOLB, { sc: null, host: null, gid: null, prev: null, st: null, nacita: null }); }
+function kolbObraz(f) {
+  if (!f || typeof Postava === "undefined" || !Postava.platno) return null;
+  const k = JSON.stringify([f.looks, f.equipped, f.gear]);
+  if (k in KOLB.figs) return KOLB.figs[k];
+  KOLB.figs[k] = null;
+  Postava.platno({ ...f }, IMG_BASE).then((cv) => { KOLB.figs[k] = cv; if (KOLB.sc && KOLB.st) KOLB.sc.nastav(kolbStav(KOLB.st), IMG_BASE + "mesto-kolbiste.webp"); }).catch(() => {});
+  return null;
+}
+const KOLB_AKCE = { attack: ["utok", "utok", "u"], heavy: ["silny", "utok", "u"], quick: ["vypad", "utok", "u"], guard: ["kryti", "ostatni", "s"], dodge: ["uhyb", "ostatni", "s"],
+  counter: ["proti", "ostatni", "s"], heal: ["obvaz", "podpora", "o"] };
+function kolbStav(x) {
+  const { T_, ctl } = x, me = T_.mefig, foe = T_.foefig, naTahu = !T_.done && T_.turn === "me";
+  return { phase: "combat", me: "me", turn: naTahu ? "me" : null, tahSoupere: T_.done ? (T_.result ? noEmoji(T_.result).replace(/\*\*/g, "") : "") : L(["Na tahu: ", "Turn: "]) + foe.name,
+    members: [{ id: "me", name: me.name, health: me.hp, max_health: me.max, stamina: [me.st, me.st_max], origin: "" }],
+    enemy: { round: T_.round || 1, order: T_.turn === "me" ? ["me", "E"] : ["E", "me"],
+      units: [{ j: 0, name: foe.name, health: foe.hp, max_health: foe.max, pos: 5, intent: "", obraz: kolbObraz(foe), clovek: true }] },
+    jev: { poli: 9, h: { me: 4 }, e: { 0: 5 } }, ja: naTahu ? { dosah: 1, pohyby: [] } : null, ctl };
+}
+function kolbMoznosti(ctl) {
+  return (ctl || []).map((c) => {
+    const k = String(c.id).split(":").pop(), ab = /^ab[-:]/.test(k) ? k.slice(3) : "", d = KOLB_AKCE[k];
+    const cena = (/⚡\s*(\d+)/.exec(c.label || "") || [0, 0])[1];
+    const jm = noEmoji(String(c.label || "").replace(/⚡\s*[+−-]?\d+/g, "")).trim();
+    return { k: d ? d[0] : ab || "hvezda", akce: c.id, jm: jm.length > 12 ? jm.split(" ")[0] : jm, sk: d ? d[1] : ab ? (/odvar|bylina|dym|koren/.test(ab) ? "podpora" : "spec") : "ostatni",
+      tr: d ? d[2] : ab ? "k" : "m", cena: +cena, cil: "ja", primo: true, pop: noEmoji(c.desc || c.label || ""), nejde: c.disabled ? L(["Teď nejde.", "Not now."]) : null };
+  });
+}
+function kolbAnim(T_) {
+  const me = T_.mefig, foe = T_.foefig, P = KOLB.prev; KOLB.prev = { me: me.hp, foe: foe.hp, turn: T_.turn, log: T_.log || "" };
+  if (!P || (P.log === (T_.log || "") && P.me === me.hp && P.foe === foe.hp)) return null;
+  const log = noEmoji(T_.log || ""), kind = /silnému úderu|silný úder/.test(log) ? "heavy" : /výpad/.test(log) ? "quick" : "attack";
+  const dMe = P.me - me.hp, dFoe = P.foe - foe.hp, ev = [], krit = /kriticky/.test(log);
+  const kdo = P.turn === "me" ? "me" : "foe";
+  if (/zavázal|odvar|bylin|dýmu/.test(log) && kdo === "me") ev.push({ t: "hero", uid: "me", akce: "odvar", kdo: "me", line: `+${Math.max(0, -dMe)} živ` });
+  else if (/postoj/.test(log)) { if (kdo === "me") ev.push({ t: "hero", uid: "me", akce: "defend" }); }
+  else if (kdo === "me") {
+    ev.push({ t: "hero", uid: "me", akce: kind, j: 0, e_before: P.foe, e_after: foe.hp, dice: { ok: dFoe > 0 && !/sklouzla/.test(log), crit: krit, roll: 0, what: "OČ" } });
+    if (dMe > 0) ev.push({ t: "enemy", j: 0, target: "me", style: "attack", h_before: P.me, h_after: me.hp, dice: { ok: true, roll: 0 } });
+  } else {
+    ev.push({ t: "enemy", j: 0, target: "me", style: kind, h_before: P.me, h_after: me.hp, dice: { ok: dMe > 0 && !/sklouzla/.test(log), crit: krit, roll: 0 } });
+    if (dFoe > 0) ev.push({ t: "hero", uid: "me", akce: "attack", j: 0, e_before: P.foe, e_after: foe.hp, dice: { ok: true, roll: 0, what: "OČ" } });
+  }
+  return ev.length ? { seq: ++KOLB.seq, ev } : null;
+}
+function kolbSync(box, T_, ctl, gid) {
+  const misto = box.querySelector(".kolb-jev"); if (!misto) return;
+  if (KOLB.gid && KOLB.gid !== gid) kolbKonec();
+  KOLB.gid = gid; KOLB.st = { T_, ctl };
+  if (!KOLB.host) { KOLB.host = document.createElement("div"); KOLB.host.className = "jev-host"; }
+  misto.append(KOLB.host);
+  const pozadi = IMG_BASE + "mesto-kolbiste.webp";
+  if (KOLB.sc) {
+    const a = kolbAnim(T_), st = kolbStav(KOLB.st);
+    if (a) { KOLB.sc.prehraj(a).then(() => { if (KOLB.sc && KOLB.st) KOLB.sc.nastav(kolbStav(KOLB.st), pozadi); }); KOLB.sc.nastav(st, pozadi); }
+    else KOLB.sc.nastav(st, pozadi);
+    return;
+  }
+  if (KOLB.nacita) return;
+  const host = KOLB.host;
+  KOLB.nacita = (async () => {
+    try {
+      if (!window.KSJev) await nactiSkript("souboj-jeviste.js");
+      if (KOLB.host !== host) return;
+      KOLB.sc = window.KSJev.vytvor(host, {
+        zvukBase: (document.documentElement.dataset.zvuk || IMG_BASE.replace(/img\/$/, "zvuk/")).replace(/\/?$/, "/") + "boj/",
+        obrazHrdiny: () => kolbObraz(KOLB.st && KOLB.st.T_.mefig),
+        moznosti: () => kolbMoznosti(KOLB.st && KOLB.st.ctl),
+        meritko: 1.35,
+        panelHost: () => document.querySelector(".kolb-akce"),
+        klik: (akce) => hraciAct([[akce]]),
+      });
+      kolbAnim(T_);
+      KOLB.sc.nastav(kolbStav(KOLB.st), pozadi);
+    } catch (err) { console.warn("Kolbiště: jeviště nejde", err); }
+    finally { KOLB.nacita = null; }
+  })();
+}
 function hDuel(T_, mine, r) {
   const ctl = (r.panel.controls || []).filter((c) => !/:(quit|timeout):/.test(c.id));
+  if (!T_.done || KOLB.sc) {                                   // 1.0-3-76: jeviště
+    return { table: `<div class="kolb-jev"></div>`, info: "", ctl: `<div class="kolb-akce vyp-akce"></div>`,
+      wire: (box) => kolbSync(box, T_, mine ? ctl : [], r.game.id) };
+  }
   const hitMe = HRACI.duelHp && HRACI.duelHp.gid === T_.gid && T_.mefig.hp < HRACI.duelHp.me;
   const hitFoe = HRACI.duelHp && HRACI.duelHp.gid === T_.gid && T_.foefig.hp < HRACI.duelHp.foe;
   const dmgMe = hitMe ? HRACI.duelHp.me - T_.mefig.hp : 0, dmgFoe = hitFoe ? HRACI.duelHp.foe - T_.foefig.hp : 0;
@@ -7999,6 +8084,135 @@ function boj3Sync(vs, m) {
   })();
 }
 
+// 1.0-3-76 (Pavel: souboj jako v Swords & Sandals): jeviště z boku — pozice, pohyb, cíle, ovládání přímo v obraze.
+// Pravidla počítá server; scéna přehrává kroky tahu (m.anim) a ukazuje akce postavy na tahu ve skupinách Útok, Speciální, Podpora, Ostatní, Pohyb.
+const JEV = { scena: null, host: null, klic: "", nacita: null };
+function jevKonec() { if (JEV.scena) JEV.scena.znic(); if (JEV.host) JEV.host.remove(); JEV.scena = null; JEV.host = null; JEV.klic = ""; JEV.nacita = null; }
+const JEV_DALSI = { useitem: ["brasna", ["Brašna", "Bag"]], flee: ["utek", ["Útěk", "Flee"]], flee_no: ["utok", ["Bojovat dál", "Keep fighting"]], withdraw: ["utek", ["Ustoupit", "Withdraw"]], panel: ["ruka", ["Družina", "Party"]] };
+function jevDalsi(m) {
+  return (m.controls || []).filter((c) => JEV_DALSI[String(c.id).split(":").pop()]).map((c) => {
+    const k = String(c.id).split(":").pop(), [ik, jm] = JEV_DALSI[k];
+    return { k: ik, jm: L(jm), akce: c.id, pop: noEmoji(c.desc || c.label || ""), vlastni: () => raidClick(c.id) };
+  });
+}
+function jevObrazNepritele(x) { return IMG_BASE + (x.img || ("bytosti/" + enemyArt(x.name))) + (innerWidth < 760 ? "-m" : "") + ".webp"; }
+function jevPozadi() { return (document.querySelector(".vscene .stage img") || {}).src || ""; }
+function jevSync(vs, m) {
+  if (!vs || !m || m.phase !== "combat" || !m.enemy || !m.jev) { jevKonec(); return; }
+  const klic = String(m.id);
+  if (JEV.klic && JEV.klic !== klic) jevKonec();
+  JEV.klic = klic;
+  if (!JEV.host) { JEV.host = document.createElement("div"); JEV.host.className = "jev-host"; }
+  vs.append(JEV.host);
+  const panel = () => document.querySelector(".vyp.jev .vyp-akce");
+  if (JEV.scena) { jevData(m); return; }
+  if (JEV.nacita) return;
+  const host = JEV.host;
+  JEV.nacita = (async () => {
+    try {
+      if (!window.KSJev) await nactiSkript("souboj-jeviste.js");
+      if (JEV.host !== host) return;
+      const sc = window.KSJev.vytvor(host, {
+        zvukBase: (document.documentElement.dataset.zvuk || IMG_BASE.replace(/img\/$/, "zvuk/")).replace(/\/?$/, "/") + "boj/",
+        obrazHrdiny: (uid) => { const x = ((RAID.st && RAID.st.mission && RAID.st.mission.members) || []).find((p) => p.id === uid); return x ? boj3Obraz(x) : null; },
+        obrazNepritele: jevObrazNepritele,
+        panelHost: panel,
+        dalsi: () => jevDalsi((RAID.st && RAID.st.mission) || {}),
+        klik: (akce) => raidClick(`ks:mission:${(RAID.st.mission || {}).id}:${akce}`),
+      });
+      JEV.scena = sc;
+      const st = RAID.st && RAID.st.mission;
+      if (st && st.anim) sc.setSeq(st.anim.seq);                   // po obnovení stránky se starý tah znovu nepřehrává
+      if (st && st.phase === "combat") jevData(st);
+    } catch (err) { console.warn("Jeviště nejde", err); jevKonec(); }
+    finally { JEV.nacita = null; }
+  })();
+}
+function jevData(m) {
+  const sc = JEV.scena; if (!sc) return;
+  if (m.anim && m.anim.seq !== sc.seq() && !sc.hraje()) {
+    sc.prehraj(m.anim).then(() => { const st = RAID.st && RAID.st.mission; if (JEV.scena === sc && st && st.phase === "combat") sc.nastav(st, jevPozadi()); });
+    sc.nastav(m, jevPozadi());                                  // během přehrávání se jen uloží (životy ubírá až animace)
+    return;
+  }
+  sc.nastav(m, jevPozadi());
+}
+
+// 1.0-3-76: střet na stezce (družina proti družině) na jevišti — obě strany volí naráz, scéna ukáže, kdo komu ubral
+const STRET = { sc: null, host: null, id: "", prev: null, seq: 0, figs: {}, m: null, nacita: null };
+function stretKonec() { if (STRET.sc) STRET.sc.znic(); if (STRET.host) STRET.host.remove(); Object.assign(STRET, { sc: null, host: null, id: "", prev: null, m: null, nacita: null }); }
+function stretObraz(x) {
+  if (!x || !x.postava || typeof Postava === "undefined" || !Postava.platno) return null;
+  const k = JSON.stringify(x.postava);
+  if (k in STRET.figs) return STRET.figs[k];
+  STRET.figs[k] = null;
+  Postava.platno({ ...x.postava, name: x.name }, IMG_BASE).then((cv) => { STRET.figs[k] = cv; if (STRET.sc && STRET.m) STRET.sc.nastav(stretStav(STRET.m), jevPozadi()); }).catch(() => {});
+  return null;
+}
+const STRET_AKCE = { "a-attack": ["utok", "utok", "u"], "a-heavy": ["silny", "utok", "u"], "a-quick": ["vypad", "utok", "u"], "a-ambush": ["zaloha", "spec", "k"],
+  "a-guard": ["kryti", "ostatni", "s"], "a-dodge": ["uhyb", "ostatni", "s"], "a-counter": ["proti", "ostatni", "s"], "a-heal": ["obvaz", "podpora", "o"],
+  abil: ["hvezda", "spec", "k"], "s-flee": ["utek", "ostatni", "m"], "s-surrender": ["ruka", "ostatni", "m"] };
+function stretStav(m) {
+  const S_ = m.stret, me = m.me, ja = S_.my.find((x) => x.id === me), muze = !!(ja && ja.health > 0 && !S_.acted.includes(me));
+  const poradi = { sedlak: 0, kovar: 1, lapka: 2, lovci: 3, apatykar: 4 };
+  const my = [...S_.my].sort((a, b) => (poradi[a.origin] ?? 2) - (poradi[b.origin] ?? 2));
+  const oni = [...S_.oni].sort((a, b) => (poradi[a.origin] ?? 2) - (poradi[b.origin] ?? 2));
+  const h = {}, e = {}; my.forEach((x, i) => { h[x.id] = 3 - i; }); oni.forEach((x, i) => { e[i] = 5 + i; });
+  return { phase: "combat", me, turn: muze ? me : null, tahSoupere: ja && S_.acted.includes(me) ? L(["Čeká se na ostatní…", "Waiting for others…"]) : L(["Obě strany volí naráz", "Both sides choose at once"]),
+    members: my.map((x) => ({ ...x })), enemy: { round: S_.round, order: [...my.map((x) => x.id), "E"],
+      units: oni.map((x, i) => ({ j: i, name: x.name, health: x.health, max_health: x.max_health, pos: 5 + i, intent: "", obraz: stretObraz(x), clovek: true, uid: x.id })) },
+    jev: { poli: 9, h, e }, ja: muze ? { dosah: 1, pohyby: [] } : null };
+}
+function stretMoznosti(m) {
+  return (m.controls || []).filter((c) => STRET_AKCE[String(c.id).split(":").pop()]).map((c) => {
+    const k = String(c.id).split(":").pop(), d = STRET_AKCE[k], cena = (/⚡\s*(\d+)/.exec(c.label || "") || [0, 0])[1];
+    const jm = noEmoji(String(c.label || "").replace(/⚡\s*[+−-]?\d+/g, "")).replace(/\(.*?\)/g, "").trim();
+    return { k: d[0], akce: c.id, jm: jm.length > 12 ? jm.split(" ")[0] : jm, sk: d[1], tr: d[2], cena: +cena, cil: "ja", primo: true, pop: noEmoji(c.desc || c.label || ""),
+      nejde: c.disabled ? L(["Teď nejde.", "Not now."]) : null };
+  });
+}
+function stretAnim(m) {
+  const S_ = m.stret, hp = {}; [...S_.my, ...S_.oni].forEach((x) => { hp[x.id] = x.health; });
+  const P = STRET.prev; STRET.prev = { round: S_.round, hp };
+  if (!P || P.round === S_.round) return null;
+  const st = stretStav(m), ev = [], my = st.members.filter((x) => x.health > 0), oni = st.enemy.units;
+  oni.forEach((u) => { const d = (P.hp[u.uid] ?? u.health) - u.health; const kdo = my[0];
+    if (d > 0 && kdo) ev.push({ t: "hero", uid: kdo.id, akce: "attack", j: u.j, e_before: P.hp[u.uid], e_after: u.health, dice: { ok: true, roll: 0, what: "OČ" } }); });
+  st.members.forEach((x) => { const d = (P.hp[x.id] ?? x.health) - x.health; if (d > 0 && oni.length) ev.push({ t: "enemy", j: oni[0].j, target: x.id, style: "attack", h_before: P.hp[x.id], h_after: x.health, dice: { ok: true, roll: 0 } }); });
+  return ev.length ? { seq: ++STRET.seq, ev } : null;
+}
+function stretSync(vs, m) {
+  if (!vs || !m || !m.stret) { stretKonec(); return; }
+  if (STRET.id && STRET.id !== m.stret.id) stretKonec();
+  STRET.id = m.stret.id; STRET.m = m;
+  if (!STRET.host) { STRET.host = document.createElement("div"); STRET.host.className = "jev-host"; }
+  vs.append(STRET.host);
+  if (STRET.sc) {
+    const a = stretAnim(m), st = stretStav(m);
+    if (a) STRET.sc.prehraj(a).then(() => { if (STRET.sc && STRET.m) STRET.sc.nastav(stretStav(STRET.m), jevPozadi()); });
+    STRET.sc.nastav(st, jevPozadi());
+    return;
+  }
+  if (STRET.nacita) return;
+  const host = STRET.host;
+  STRET.nacita = (async () => {
+    try {
+      if (!window.KSJev) await nactiSkript("souboj-jeviste.js");
+      if (STRET.host !== host) return;
+      STRET.sc = window.KSJev.vytvor(host, {
+        zvukBase: (document.documentElement.dataset.zvuk || IMG_BASE.replace(/img\/$/, "zvuk/")).replace(/\/?$/, "/") + "boj/",
+        obrazHrdiny: (uid) => stretObraz(((STRET.m && STRET.m.stret.my) || []).find((x) => x.id === uid)),
+        moznosti: () => stretMoznosti(STRET.m || {}),
+        panelHost: () => document.querySelector(".vyp.jev .vyp-akce"),
+        klik: (akce) => raidClick(akce),
+      });
+      stretAnim(m);
+      STRET.sc.nastav(stretStav(m), jevPozadi());
+    } catch (err) { console.warn("Střet: jeviště nejde", err); stretKonec(); }
+    finally { STRET.nacita = null; }
+  })();
+}
+
 // 1.0-3-65 (Pavel): když se na výpravě potkají dvě družiny, objeví se ikonka chatu — rozhovor platí, dokud stojíte na stejném místě
 // 1.0-3-75 (Pavel: „do dobrodružství chat mezi hráči po celou dobu podobným stylem“): stejná ikona i okno pro skupinu v dobrodružství
 const SETK = { room: "", otevreno: false, timer: null, videno: {}, pocet: 0, tab: "vyprava" };
@@ -8065,8 +8279,18 @@ function drawRaid(view) {
   const st = RAID.st || {}, m = st.mission;
   setkaniIkona(m && m.status === "active" ? m.setkani || "" : "");
   nabidkaObchodu(m && m.status === "active" ? m.nabidka : null);   // 1.0-3-66
+  if ((!m || m.phase !== "combat") && JEV.scena && !JEV.dohrava) {      // 1.0-3-76: poslední tah boje (pád nepřítele / družiny) se dohraje na jevišti
+    const sc0 = JEV.scena;
+    if (m && m.anim && m.anim.seq !== sc0.seq()) {
+      JEV.dohrava = true;
+      sc0.prehraj(m.anim).then(() => new Promise((ok) => setTimeout(ok, 900))).finally(() => { JEV.dohrava = false; jevKonec(); if (S.tab === "vyprava") drawRaid($("#view")); });
+      return;
+    }
+  }
+  if (JEV.dohrava) return;
   const sc = raidScene(m);
-  if (!m || m.phase !== "combat") boj3Konec();
+  if (!m || m.phase !== "combat") { boj3Konec(); jevKonec(); }
+  if (!m || !m.stret) stretKonec();
   document.documentElement.classList.toggle("bez-menu", !!m && m.status !== "lobby" && S.tab === "vyprava");   // r27-12: na výpravě a v boji bez spodního menu
   if (!m && !(st.locations || []).length && !RAID.dociti && !st._docteno) {   // r27-22: po návratu z výpravy (odpověď bez seznamu míst) načíst čerstvou přípravu
     RAID.dociti = true;
@@ -8097,7 +8321,9 @@ function drawRaid(view) {
   const ovl = combat && !(m.controls || []).length && RAID.posledniOvl ? RAID.posledniOvl : m.controls;
   const hud = !combat && vp.info.prozkoumano ? `<div class="vhud">${vp.info.prozkoumano ? `<span title="${esc(L(["Prozkoumáno", "Explored"]))}">${esc(L(["prozkoumáno ", "explored "]) + vp.info.prozkoumano)}</span>` : ""}${vp.info.nalez ? `<span>${esc(L(["nálezy ", "finds "]) + vp.info.nalez)}</span>` : ""}</div>` : "";
   const sit = !combat && m.situation && SIT_ART[m.situation] ? `<div class="vsit">${IMG("situace/" + SIT_ART[m.situation])}</div>` : "";
-  view.replaceChildren(h(`<div class="vyp v2${combat ? " boj" : ""}">
+  const stret = !!(m.stret && m.phase === "meet");          // 1.0-3-76: střet na stezce na jevišti
+  const jev = !!(combat && m.jev) || stret;              // 1.0-3-76: souboj na jevišti
+  view.replaceChildren(h(`<div class="vyp v2${combat ? " boj" : ""}${jev ? " jev" : ""}">
     <div class="vscene live${combat ? " fight" : ""}" data-img="${esc(sc.img)}" data-key="${esc(sc.key)}">
       <div class="vtitle"><h2>${esc(m.node || m.location)}</h2><small>${esc(m.location)}${m.weather ? " · " + esc(m.weather) : ""}</small></div>
       ${m.deadline ? `<div class="vcas" data-deadline="${m.deadline}" title="${esc(L(["Do té doby se musíš vrátit do města, jinak přijdeš o groše u sebe a o všechno, co neseš.", "Return to town before this, or lose what you carry."]))}">⌛ <b></b></div>` : ""}
@@ -8106,20 +8332,21 @@ function drawRaid(view) {
     </div>
     <div class="vyp-telo">
       ${vp.text ? `<article class="vyp-pergamen"><div class="vtext">${dmd(vp.text)}</div></article>` : ""}
-      <div class="vyp-akce">${raidControlsHtml(ovl, busy || ovl !== m.controls, combat, m.exit_dirs || [])}</div>
+      <div class="vyp-akce">${jev ? "" : raidControlsHtml(ovl, busy || ovl !== m.controls, combat, m.exit_dirs || [])}</div>
     </div></div><div id="vpanel"></div>`));
   vypPergamen(view.querySelector(".vyp-pergamen"), m);
   pomaluPosouvej(view.querySelector(".vyp-pergamen"));   // 1.0-3-57 (Pavel): dlouhý text se sám pomalu posune
   { // 1.0-2-7: v boji bez tlačítek (tah nepřítele hned na začátku souboje, obnova stránky uprostřed tahu) drží místo po tlačítkách — pergamen se neroztáhne
     const ak = view.querySelector(".vyp-akce");
-    if (ak && combat) {
+    if (ak && combat && !jev) {
       if ((ovl || []).length) { const v = ak.offsetHeight; if (v > 40) { RAID.ctlH = v; try { store.set("vyp-ctl-h", String(v)); } catch { /* bez úložiště */ } } }
       else ak.style.minHeight = (RAID.ctlH || +(store.get("vyp-ctl-h") || 0) || (jeMobil() ? 200 : 290)) + "px";
     }
   }
   const s = mountLive(view, { still: m.phase === "combat" });
   if (s && m.under) s.el.classList.add("is-night");
-  boj3Sync(view.querySelector(".vscene"), m);
+  if (stret) { boj3Konec(); jevKonec(); stretSync(view.querySelector(".vscene"), m); }
+  else if (jev) { boj3Konec(); stretKonec(); jevSync(view.querySelector(".vscene"), m); } else { jevKonec(); stretKonec(); boj3Sync(view.querySelector(".vscene"), m); }
   Zvuk.scene(m.under ? ["fire"] : ["forest"], { ...(S.me || {}), weather: m.weather || (S.me || {}).weather }, !!m.under);
   Zvuk.music(combat ? (e.boss ? "boss" : "boj") : "vyprava");
   if (RAID.panel) showRaidPanel(RAID.panel);
@@ -9015,7 +9242,7 @@ VIEWS.more = (view) => {
     <div class="panel"><h3>🔊 ${esc(t("sound"))}</h3>
       <label class="row"><input type="checkbox" id="snd-on"${Zvuk.V.on ? " checked" : ""}> ${esc(t("sound_on"))}</label>
       <label class="row"><input type="checkbox" id="snd-pozadi"${Zvuk.V.ztlumit_mimo ? " checked" : ""}> ${esc(L(["Ztlumit, když hra není vidět (jiný program, plocha, jiná karta)", "Mute when the game is in the background"]))}</label>
-      ${[["master", "sound_master"], ["mus", "sound_mus"], ["amb", "sound_amb"], ["sfx", "sound_sfx"]].map(([k, l]) =>
+      ${[["master", "sound_master"], ["mus", "sound_mus"], ["amb", "sound_amb"], ["sfx", "sound_sfx"], ["boj", "sound_boj"]].map(([k, l]) =>
         `<div class="row slider"><span class="muted">${esc(t(l))}</span><input type="range" min="0" max="1" step="0.05" value="${Zvuk.V[k]}" data-vol="${k}" aria-label="${esc(t(l))}">
         ${k === "master" ? "<span></span>" : `<button class="chip${Zvuk.V["off_" + k] ? "" : " on"}" data-mute="${k}">${esc(t(Zvuk.V["off_" + k] ? "sound_off" : "sound_on_short"))}</button>`}</div>`).join("")}
       <p class="dim small">${esc(t("sound_note"))} ${esc(t("music_credit"))}</p>
