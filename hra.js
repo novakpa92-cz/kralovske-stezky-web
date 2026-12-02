@@ -5684,7 +5684,8 @@ async function hraciLoad(quiet = false) {
     ${board.info || ""}
     ${T_.log && !T_.done ? `<p class="log">${md(noEmoji(T_.log))}</p>` : ""}
     ${T_.done ? `<p class="result">${md(noEmoji(T_.result || L(["Hra skončila.", "Game over."])))}</p>` : board.ctl || ""}
-    <div class="row hspodek">${T_.done ? `<button class="btn primary" data-go="misto/hostinec-hraci">${esc(L(["Nová výzva", "New challenge"]))}</button>`
+    <div class="row hspodek">${T_.done ? (g.ai ? `<button class="btn primary" data-go="hra/${g.kind}">${esc(L(["Hrát znovu s hostinským", "Play the innkeeper again"]))}</button>`
+        : `<button class="btn primary" data-go="misto/hostinec-hraci">${esc(L(["Nová výzva", "New challenge"]))}</button>`)
       : `<button class="btn small danger" data-h="quit">${esc(t("forfeit"))}</button>${!mine ? `<button class="btn small" data-h="timeout"${T_.timeout_in > 0 ? ` title="${esc(L(["Soupeř má na tah ještě", "Opponent still has"]))} ${Math.ceil(T_.timeout_in / 60)} min"` : ""}>${esc(L(["Soupeř nereaguje", "Opponent idle"]))}</button>` : ""}`}
       <button class="btn small" data-go="misto/hostinec">← ${esc(t("back"))}</button></div></div>`;
   box.innerHTML = `<div class="stul-scena live hry-${g.kind}" data-img="mesto-hostinec" data-key="hostinec">
@@ -9874,8 +9875,8 @@ function snekKresli() {
   if (!box || !z) return;
   cancelAnimationFrame(SNEK.anim);
   const snekImg = artReady("domov/snek") ? `<img alt="" src="${ART_SRC("domov/snek")}">` : `<span class="snek-em">🐌</span>`;
-  const drahy = z.jmena.map((jm, i) => `<div class="snek-draha" style="--b:${z.barvy[i]}"><span class="snek-jm"><i></i>${esc(jm)}${z.moje && z.moje.snek === i ? " ⭐" : ""}</span>
-      <div class="snek-pruh"><span class="snek" data-i="${i}" style="left:0%">${snekImg}<em>${i + 1}</em></span><b class="snek-cil"></b></div></div>`).join("");
+  const drahy = (z.jmena || ["", "", "", "", ""]).map((jm, i) => `<div class="snek-draha" style="--b:${z.barvy[i]}"><span class="snek-jm"><i></i>${esc(jm)}${z.moje && z.moje.snek === i ? " ⭐" : ""}</span>
+      <div class="snek-pruh">${z.jmena ? `<span class="snek" data-i="${i}" style="left:0%">${snekImg}<em>${i + 1}</em></span>` : ""}<b class="snek-cil"></b></div></div>`).join("");
   const moje = z.moje ? `<p class="snek-moje">${esc(L(["Tvoje sázka: ", "Your bet: "]))}<b>${esc(t("coins", z.moje.vklad))}</b> ${esc(L(["na", "on"]))} <b style="color:${z.barvy[z.moje.snek]}">${esc(z.jmena[z.moje.snek])}</b>
       ${z.faze === "vysledek" ? (z.moje.vyhra ? ` — <b class="hod-ok">${esc(L(["vyhráváš ", "you win "]) + z.moje.vyhra + " gr.!")}</b>` : ` — <span class="hod-ne">${esc(L(["prohra.", "lost."]))}</span>`) : ""}</p>` : "";
   let ovl = "";
@@ -9891,13 +9892,21 @@ function snekKresli() {
           : `<span>${esc(L(["Sázíš ", "Bet "]))}<b>${vk} gr.</b> ${esc(L(["na", "on"]))} <b style="color:${z.barvy[sn]}">${esc(z.jmena[sn])}</b><br><small class="muted">${esc(L([`Když vyhraje, dostaneš ${Math.round(vk * z.vyhra)} gr. (${String(z.vyhra).replace(".", ",")}× vklad).`, `Pays ${Math.round(vk * z.vyhra)} gr.`]))}</small></span>`}
           <button class="btn primary" data-vsadit${sn == null ? " disabled" : ""}>🪙 ${esc(L(["Vsadit", "Bet"]))}</button></div></div></div>`;
   }
-  const hl = z.faze === "sazky" ? L([`Sázky běží — start za ${z.do_startu} s`, `Betting — start in ${z.do_startu} s`]) : z.faze === "zavod" ? L(["Šneci lezou!", "They're off!"])
-    : L([`Vyhrál ${z.jmena[z.vitez]}! Další závod za ${z.do_dalsiho} s`, `${z.jmena[z.vitez]} wins!`]);
+  if (z.faze === "klid" || z.faze === "vysledek") {     // 1.0-3-75 (Pavel): závod vyhlásí hráč, nejvýš 5× za herní den
+    ovl += `<div class="snek-vyhlas">${z.faze === "vysledek" ? `<p class="snek-vitez">🏆 ${esc(L(["Předchozí závod vyhrál ", "Last race won by "]))}<b style="color:${z.barvy[z.vitez]}">${esc(z.jmena[z.vitez])}</b></p>` : ""}
+      ${z.zbyva > 0 ? `<button class="btn primary" data-vyhlas>🐌 ${esc(L(["Vyhlásit další závod", "Start a new race"]))}</button>
+        <small class="muted">${esc(L([`Dnes ještě ${z.zbyva}× z ${z.za_den}. Po vyhlášení se dvě minuty sází, pak šneci vyrazí.`, `${z.zbyva} of ${z.za_den} left today.`]))}</small>`
+      : `<p class="dum-hostinsky">🍺 ${esc(L([`„Dneska už šneci lezli ${z.za_den}×, potřebují si odpočinout. Zítra zas,“ řekne hostinský.`, "No more races today."]))}</p>`}</div>`;
+  }
+  const hl = z.faze === "klid" ? L(["Na prkně zatím nikdo neleze.", "No race yet."]) : z.faze === "sazky" ? L([`Sázky běží — start za ${dumCas(z.do_startu)}`, `Betting — start in ${z.do_startu} s`]) + (z.vyhlasil ? L([` · vyhlásil ${z.vyhlasil}`, ""]) : "")
+    : z.faze === "zavod" ? L(["Šneci lezou!", "They're off!"]) : L([`Vyhrál ${z.jmena[z.vitez]}!`, `${z.jmena[z.vitez]} wins!`]);
   box.innerHTML = `<div class="snek-hl"><b>${esc(hl)}</b><span class="muted small">${esc(L(["sázek: ", "bets: "]) + z.sazek)}</span></div>
     <div class="snek-trat" style="--prkno:url('${IMG_BASE}domov/snek-prkno.webp')">${drahy}</div><p class="snek-udalost" id="snek-ud">&nbsp;</p>${moje}${ovl}
     ${z.historie && z.historie.length ? `<p class="muted small">${esc(L(["Minulé závody: ", "Past races: "]))}${z.historie.map((x) => esc(x.vitez)).join(" · ")}</p>` : ""}`;
   box.querySelectorAll("[data-sv]").forEach((b) => b.onclick = () => { SNEK.sazka.snek = Number(b.dataset.sv); Zvuk.sfx("klik"); snekKresli(); });
   box.querySelectorAll("[data-vk]").forEach((b) => b.onclick = () => { SNEK.sazka.vklad = Number(b.dataset.vk); Zvuk.sfx("mince"); snekKresli(); });
+  const vy = box.querySelector("[data-vyhlas]");
+  if (vy) vy.onclick = async () => { vy.disabled = true; try { const r = await call("snek_vyhlasit", {}); SNEK.st = r.snek; Zvuk.sfx("zvon"); } catch { vy.disabled = false; return; } snekKresli(); };
   const vs = box.querySelector("[data-vsadit]");
   if (vs) vs.onclick = async () => { vs.disabled = true; try { const r = await call("snek_vsadit", { snek: SNEK.sazka.snek, vklad: SNEK.sazka.vklad }); SNEK.st = r.snek; if (r.me) S.me = { ...S.me, ...r.me }; Zvuk.sfx("mince"); } catch { /* chyba */ } snekKresli(); };
   if (z.faze !== "sazky" && z.snimky) {

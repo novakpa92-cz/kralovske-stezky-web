@@ -5627,3 +5627,5 @@ body.tah-bezi [data-drop],body.tah-bezi .truhla-sloupce>.panel{outline:2px dashe
 .snek-pruh::before{content:"";position:absolute;left:0;top:-2px;bottom:-2px;width:4px;background:#f3eee2;opacity:.8;border-radius:2px;box-shadow:0 0 3px #fff8}
 .snek-pruh{border-bottom-style:solid;border-image:none}
 .snek-draha .snek-pruh{background-image:radial-gradient(#ffffff10 1px,transparent 1.5px);background-size:9px 7px}
+.snek-vyhlas{display:flex;flex-direction:column;align-items:center;gap:8px;margin-top:12px;padding:14px;border:1px solid #6b5631;border-radius:3px;background:#140d08e8;font-family:var(--serif);text-align:center}
+.snek-vitez{margin:0;font-size:1.1rem}
