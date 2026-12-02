@@ -738,6 +738,7 @@ async function enterGame() {
 const LEVA_RUKA = ["Dýka", "Rondel", "Tesák", "Lovecký tesák", "Krysařův tesák"];        // 1.0-1-6: boj dvěma zbraněmi (game.LEVA_RUKA)
 const PRAVA_S_LEVOU = [...LEVA_RUKA, "Šavle", "Krátký meč", "Sekyrka"];
 const TAB_OF = { dum: "mesto", snek: "mesto", privydelek: "mesto", ohniste: "mesto", odmeny: "mesto", kapsa: "mesto", loupez: "mesto", skopek: "mesto", sazky: "mesto", pesti: "mesto", mesto: "mesto", misto: "mesto", lichvar: "mesto", vykresy: "mesto", mincovna: "mesto", obchod: "mesto", hra: "mesto", vyprava: "vyprava", statek: "mesto", panel: "mesto", povoz: "mesto", domov: "mesto", kohouti: "mesto", hraci: "mesto", aukce: "mesto", souboje: "mesto", hrbitov: "mesto", vydaje: "mesto", obyvatele: "mesto", dar: "mesto", poradi: "mesto", kroniky: "mesto", truhla: "mesto", napoje: "mesto", zverinec: "mesto", dilna: "mesto", erb: "mesto", uloziste: "mesto", domy: "mesto", vareni: "mesto", dilnadoma: "mesto", podnik: "mesto", podnikprace: "mesto", podnikuloziste: "mesto", podnikstav: "mesto", zakazkyhracu: "mesto", stavdomu: "mesto", calounik: "mesto", prodejdomu: "mesto", nemoc: "mesto", dul: "mesto", lekce: "mesto", hero: "hero", bag: "hero", more: "more", pet: "hero", denik: "denik", admin: "admin", prirucka: "more", novy: "novy" };
+TAB_OF.darvec = "mesto";   // vlákno D
 
 const SKY = { "jasno": "☀️", "vedro": "🔥", "déšť": "🌧️", "bouřka": "⛈️", "mlha": "🌫️", "vítr": "💨", "silný vítr": "💨", "sníh": "🌨️", "mráz": "🥶" };
 const SKY_EN = { "jasno": "clear", "vedro": "heat", "déšť": "rain", "bouřka": "storm", "mlha": "fog", "vítr": "wind", "silný vítr": "gale", "sníh": "snow", "mráz": "frost" };
@@ -868,6 +869,7 @@ function render() {
   view.dataset.tab = S.tab; view.classList.toggle("kniha", ["hero", "bag", "more", "pet", "denik"].includes(S.tab));   // příručka má vlastní knihu                         // r27-4: vzhled podle záložky (Noc nad městem / Kronika)
   view.classList.toggle("wide", ["kroniky", "skopek", "sazky", "pesti", "bag", "mesto", "misto", "obchod", "hra", "vyprava", "panel", "domov", "kohouti", "statek", "hraci", "aukce", "souboje", "hrbitov"].includes(S.tab));
   view.classList.toggle("rozdel", ["misto", "panel", "obchod", "aukce", "truhla", "napoje", "vydaje", "obyvatele", "dar", "poradi", "zverinec", "dilna", "erb", "povoz", "vyhlasky", "hrbitov", "domov", "uloziste", "stavdomu", "calounik", "prodejdomu", "domy", "vareni", "dilnadoma", "podnik", "podnikprace", "podnikuloziste", "podnikstav", "zakazkyhracu", "lichvar", "mincovna", "vykresy", "kapsa", "loupez"].includes(S.tab));   // r27-12: na PC obraz vlevo, volby vpravo — bez scrollování
+  if (S.tab === "darvec") view.classList.add("rozdel");   // vlákno D: dar cenností kostelu jako dar groši
   const stejna = S._lastRoute === S.tab + "/" + (S.arg || ""), y = skrolY();   // r27-11: po akci zůstaň, kde jsi byl
   S._lastRoute = S.tab + "/" + (S.arg || "");
   if (stejna && y > 0) view.style.minHeight = view.offsetHeight + "px";
@@ -2823,10 +2825,11 @@ VIEWS.dar = async (view) => {
   const zpet = kde === "chram" ? "misto/chram" : "misto/radnice";
   view.replaceChildren(h(`${sceneHead(kde === "chram" ? "mesto-chram" : "mesto-radnice", L(kde === "chram" ? ["Dar kostelu svaté Barbory", "Gift to St Barbara's"] : ["Dar městu Kutná Hora", "Gift to the town"]),
       L(kde === "chram" ? ["Kostelník: „Každý groš na opravu střechy se počítá. Bůh vidí.“", "Sexton: \"Every coin for the roof counts.\""] : ["Konšel: „Město nezapomíná na ty, kdo mu pomohou.“", "Councillor: \"The town remembers its benefactors.\""]), true)}
-    <div id="dar"><div class="panel empty">…</div></div>
+    ${kde === "chram" ? darKostelZalozky("grose") : ""}<div id="dar"><div class="panel empty">…</div></div>
     <p><button class="btn" data-go="${zpet}">← ${esc(t("back"))}</button></p>`));
   mountLive(view);
   view.querySelector("[data-go]").onclick = () => go(zpet);
+  view.querySelectorAll("[data-dkz]").forEach((b) => b.onclick = () => go(b.dataset.dkz));
   const kresli = (note = "") => {
     const box = $("#dar"); if (!box) return;
     const D = S.me.donated || 0, mam = S.me.coins || 0, ODZ = [[1000, ["Dobrodinec", "Benefactor"]], [10000, ["Velký dobrodinec", "Great benefactor"]]];
@@ -2864,6 +2867,59 @@ VIEWS.dar = async (view) => {
       catch { ok.disabled = false; } };
   };
   kresli();
+};
+
+// vlákno D (Pavel 2. 12. 2026): dar šperků, cenností a svatých obrázků kostelu — místo prodeje, počítá se do darů v plné ceně
+const DARVEC = { k: "sperky", vyber: "" };
+/** Dar kostelu: dvě záložky v jednom místě — groše (VIEWS.dar) a šperky a cennosti (VIEWS.darvec). */
+function darKostelZalozky(on) {
+  return `<div class="dk-zal">${[["grose", "dar/chram", ["Groše", "Coins"]], ["veci", "darvec/chram", ["Šperky a cennosti", "Jewellery & valuables"]]]
+    .map(([k, cil, n]) => `<button class="dk-zal-b${k === on ? " on" : ""}" data-dkz="${cil}"${k === on ? " disabled" : ""}>${esc(L(n))}</button>`).join("")}</div>`;
+}
+VIEWS.darvec = async (view) => {
+  view.replaceChildren(h(`${sceneHead("mesto-chram", L(["Dar kostelu svaté Barbory", "Gift to St Barbara's"]),
+      L(["Farář: „Šperk, svícen nebo svatý obrázek tu poslouží víc než v tvém batohu.“", "Priest: \"A ring or a holy picture serves better here than in your pack.\""]), true)}
+    ${darKostelZalozky("veci")}<div id="dv"><div class="panel empty">…</div></div>
+    <p><button class="btn" data-go="misto/chram">← ${esc(t("back"))}</button></p>`));
+  mountLive(view);
+  view.querySelector("[data-go]").onclick = () => go("misto/chram");
+  view.querySelectorAll("[data-dkz]").forEach((b) => b.onclick = () => go(b.dataset.dkz));
+  let D; try { D = await call("kostel_dary", {}); } catch { return; }
+  const kresli = (zprava = "") => {
+    const box = $("#dv"); if (!box) return;
+    const sk = D.skupiny.find((x) => x.k === DARVEC.k) || D.skupiny[0];
+    const vse = D.skupiny.flatMap((x) => x.veci);
+    const v = vse.find((x) => x.n === DARVEC.vyber) || sk.veci[0] || null;
+    if (v) DARVEC.vyber = v.n;
+    const nemam = sk.vse.filter((n) => !sk.veci.some((x) => x.n === n));
+    box.innerHTML = `${zprava ? `<div class="panel notice dv-diky">${dmd(zprava)}</div>` : ""}<div class="dv">
+      <div class="dv-hlava"><div class="dv-kat">${D.skupiny.map((x) => `<button class="chip${x.k === sk.k ? " on" : ""}" data-k="${x.k}">${esc(x.ik + " " + L([x.jm, { sperky: "Jewellery", cennosti: "Valuables", svate: "Holy pictures" }[x.k]]))}${x.veci.length ? ` <i>${x.veci.reduce((a, y) => a + y.q, 0)}</i>` : ""}</button>`).join("")}</div>
+        <small>${esc(L(["Daroval jsi celkem ", "Given in total "]) + (D.donated || 0) + " gr.")}</small></div>
+      <div class="dv-telo">
+        <div class="dv-mrizka">${sk.veci.map((x) => `<button class="dv-vec${x.n === DARVEC.vyber ? " on" : ""}" data-v="${esc(x.n)}">${icon(x.n)}<b>${esc(x.n)}</b><small>${x.q > 1 ? "×" + x.q + " · " : ""}${esc(L(["dar ", "gift "]))}${x.hod} gr.</small></button>`).join("")}
+          ${nemam.map((n) => `<div class="dv-vec ne" title="${esc(L(["Tohle u sebe nemáš — najdeš to na výpravách.", "You don't carry this — find it on expeditions."]))}">${icon(n)}<b>${esc(n)}</b><small>${esc(L(["nemáš", "none"]))}</small></div>`).join("")}</div>
+        <aside class="dv-volba">${v ? `<div class="dv-vybrano">${icon(v.n)}<div><b>${esc(v.n)}</b><small>${esc(L(["Za kus: do darů ", "Each: "]) + v.hod + L([" gr. · odškodnění ", " gr. to gifts · "]) + v.gr + " gr.")}${v.svate ? `<br><span class="dv-svate">${esc(L(["svatá věc — farář ji cení o polovinu víc", "holy item — worth half as much again"]))}</span>` : ""}</small></div></div>
+          ${v.q > 1 ? `<div class="dv-pocet"><button class="btn small" data-q="-1">−</button><b id="dv-q">1</b><button class="btn small" data-q="1">+</button><button class="btn small" data-q="all">${esc(L(["vše", "all"]))}</button></div>` : ""}
+          <p class="dv-zisk" id="dv-zisk"></p>
+          <button class="btn primary big" id="dv-ok"></button>
+          <p class="muted small">${esc(L(["Kostel věci nevykupuje. Dar se ti připíše k darům v plné ceně (pověst, Dobrodinci, odznaky), farář si ho zapamatuje a dá ti drobné odškodnění.", "The church does not buy. Gifts bring renown and a small compensation."]))}</p>`
+          : `<p class="muted">${esc(L(["Z této skupiny nic nemáš. Šperky a cennosti se dají najít na výpravách — v truhlách, u padlých a v pokladech.", "You carry nothing from this group yet."]))}</p>`}</aside></div></div>`;
+    box.querySelectorAll("[data-k]").forEach((b) => b.onclick = () => { DARVEC.k = b.dataset.k; DARVEC.vyber = ""; kresli(); });
+    box.querySelectorAll("[data-v]").forEach((b) => b.onclick = () => { DARVEC.vyber = b.dataset.v; kresli(); });
+    const ok = box.querySelector("#dv-ok"); if (!ok || !v) return;
+    let q = 1;
+    const nastav = (n) => { q = Math.max(1, Math.min(v.q, n)); const e = box.querySelector("#dv-q"); if (e) e.textContent = q;
+      ok.textContent = L(["Darovat kostelu", "Give to the church"]) + (q > 1 ? ` ×${q}` : "");
+      const p = box.querySelector("#dv-zisk"); if (p) p.textContent = L(["Do darů (pověst) +", "Gifts (renown) +"]) + q * v.hod + L([" gr. · odškodnění +", " gr. · compensation +"]) + q * v.gr + " gr."; };
+    box.querySelectorAll("[data-q]").forEach((b) => b.onclick = () => nastav(b.dataset.q === "all" ? v.q : q + +b.dataset.q));
+    nastav(1);
+    ok.onclick = async () => { ok.disabled = true;
+      try { const r = await call("kostel_darovat", { vec: v.n, qty: q }); if (r.me) S.me = r.me; D = r;
+        if (typeof Zvuk !== "undefined") Zvuk.sfx("mince"); DARVEC.vyber = ""; kresli(r.text); }
+      catch { ok.disabled = false; } };
+  };
+  kresli();
+  loadIcons(D.skupiny.flatMap((x) => x.vse));
 };
 
 // r27-6: výdaje a dluhy jako účet od rychtáře (místo starého textového panelu)
@@ -4079,7 +4135,7 @@ const PLACES = {
     opts: [
       { go: "misto/chram-pozehnani", ic: "🙏", obr: "domov/nahled-chram-pozehnani", n: ["Požehnání", "Blessings"], d: ["Síla, ochrana, moudrost", "Strength, protection, wisdom"] },
       { act: "pray:uzdraveni", ic: "❤️", obr: "domov/nahled-chram-uzdraveni", n: ["Uzdravení", "Healing"], d: ["+25 % životů hned", "+25% health now"] },
-      { go: "dar/chram", ic: "🎁", obr: "domov/nahled-chram-dar", n: ["Dar kostelu", "Gift to the church"], d: ["Pro dobrou pověst", "For your reputation"] },
+      { go: "dar/chram", ic: "🎁", obr: "domov/nahled-chram-cennosti", n: ["Dar kostelu", "Gift to the church"], d: ["Groše, šperky, cennosti a svaté obrázky", "Coins, jewellery, valuables, holy pictures"] },   // vlákno D: jedno tlačítko, uvnitř záložky
       { panel: "svatba", ic: "💍", obr: "domov/nahled-chram-snatek", n: ["Sňatek", "Wedding"], d: ["Muž a žena před oltářem, oba musí souhlasit", "A man and a woman, both must agree"] },   // r27-37
     ] },
   "chram-pozehnani": { img: "mesto-chram", n: ["Požehnání", "Blessings"], say: ["Kněz: „Pomodli se, synu. O jedno požehnání denně smíš prosit.“", "Priest: \"Pray, my child. One blessing a day.\""],
