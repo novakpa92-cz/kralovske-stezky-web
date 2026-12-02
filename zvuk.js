@@ -152,8 +152,23 @@ const Zvuk = (() => {
       return () => { stop(); s.stop(); };
     },
     night(g) { return LOOPS.crickets(g); },
+    // 1.0-3-75: strašidelný dům — temný bzučivý podkres (rozladěné basy), vrzání prken, vzdálené šepoty a údery
+    strasidlo(g) {
+      const lp = filt("lowpass", 320, .9), m = gain(.22); lp.connect(m).connect(g);
+      const os = [[55, "sawtooth"], [55.7, "sawtooth"], [82.4, "triangle"], [77.8, "triangle"]].map(([f, ty]) => { const o = ac.createOscillator(); o.type = ty; o.frequency.value = f;
+        const og = gain(ty === "sawtooth" ? .12 : .07); o.connect(og).connect(lp); o.start(); return o; });
+      const lfo = ac.createOscillator(), lg = gain(140); lfo.frequency.value = .05; lfo.connect(lg).connect(lp.frequency); lfo.start();
+      const s = noise(), b = filt("bandpass", 260, .7), sm = gain(.05); s.connect(b).connect(sm).connect(g); s.start();
+      const stop = timer(() => { const r = R();
+        if (r < .35) SFX.vrzani(g, .5);
+        else if (r < .55) SFX.septani(g, .4);
+        else if (r < .75) { const t = now(); [0, .5].forEach((d) => burst(g, { t: t + d, type: "lowpass", f: 120, a: .01, d: .3, v: .35 })); }
+        else tone(g, { f: 880 + R() * 300, fEnd: 620, type: "sine", a: 1.2, d: 2.5, v: .02 });   // tenký kvílivý tón
+      }, 4000, 11000);
+      return () => { stop(); os.forEach((o) => o.stop()); lfo.stop(); s.stop(); };
+    },
   };
-  const VOL = { field: .6, hens: .6, barn: .6, fire: .7, murmur: .6, wind: .5, rain: .6, birds: .7, crickets: .6, church: .8, forge: .8, water: .7, crowd: .6, forest: .7, night: .6, storm: .9, gale: .7 };
+  const VOL = { strasidlo: .8, field: .6, hens: .6, barn: .6, fire: .7, murmur: .6, wind: .5, rain: .6, birds: .7, crickets: .6, church: .8, forge: .8, water: .7, crowd: .6, forest: .7, night: .6, storm: .9, gale: .7 };
   LOOPS.storm = (g) => { const a = LOOPS.rain(g, 1.6), b = LOOPS.wind(g, .8); return () => { a(); b(); }; };
   LOOPS.gale = (g) => LOOPS.wind(g, 1.6);
 
@@ -291,6 +306,29 @@ const Zvuk = (() => {
     "zvire-koza"() { tone(busSfx, { f: 420, fEnd: 380, type: "sawtooth", a: .02, d: .5, v: .06 }); },
     "zvire-ovce"() { tone(busSfx, { f: 330, fEnd: 300, type: "sawtooth", a: .03, d: .6, v: .06 }); },
     "zvire-prase"() { burst(busSfx, { f: 450, q: 3, a: .01, d: .25, v: .35, fEnd: 300 }); },
+    // 1.0-3-75: strašidelný dům
+    vrzani(bus = busSfx, k = 1) { const t = now(); for (let i = 0; i < 3; i++) { const f = 260 + R() * 160;
+      tone(bus, { t: t + i * .28, f, fEnd: f * (.7 + R() * .5), type: "sawtooth", a: .06, d: .22, v: .025 * k }); burst(bus, { t: t + i * .28, f: f * 3, q: 9, a: .05, d: .2, v: .06 * k }); } },
+    septani(bus = busSfx, k = 1) { const t = now(); for (let i = 0; i < 5; i++) burst(bus, { t: t + i * .16 + R() * .08, type: "bandpass", f: 3500 + R() * 2500, q: 2, a: .04, d: .12, v: .07 * k }); },
+    netopyr() { const t = now(); for (let i = 0; i < 16; i++) burst(busSfx, { t: t + i * .05 + R() * .03, f: 700 + R() * 900, q: 1.5, a: .01, d: .05, v: .3 });
+      for (let i = 0; i < 6; i++) tone(busSfx, { t: t + R() * .8, f: 5500 + R() * 2500, fEnd: 4000, d: .03, v: .03 }); },
+    krysa() { const t = now(); for (let i = 0; i < 8; i++) burst(busSfx, { t: t + i * .04, f: 3000 + R() * 2000, q: 4, d: .015, v: .2 });
+      tone(busSfx, { t: t + .4, f: 2600, fEnd: 3400, type: "square", d: .12, v: .03 }); tone(busSfx, { t: t + .58, f: 2900, fEnd: 2200, type: "square", d: .1, v: .03 }); },
+    duch() { const t = now(); for (let i = 0; i < 4; i++) tone(busSfx, { t: t + .8, f: 600 + i * 113, fEnd: 1500 + i * 90, type: "sawtooth", a: .02, d: .9, v: .03 });   // výkřik při zjevení
+ [0, .015].forEach((dt, i) => tone(busSfx, { t: t + dt, f: 420 + i * 7, fEnd: 260, type: "sine", a: .6, d: 2.2, v: .09 }));
+      burst(busSfx, { t, type: "highpass", f: 2000, a: .5, d: 2, v: .12, fEnd: 600 }); },
+    lek() { const t = now(); burst(busSfx, { t, type: "lowpass", f: 200, a: .002, d: .6, v: .9 }); tone(busSfx, { t, f: 70, fEnd: 35, d: .7, v: .5 });
+      [0, 1, 2].forEach((i) => tone(busSfx, { t, f: 1100 + i * 67, type: "sawtooth", a: .005, d: .9, v: .025 })); },
+    tresk() { const t = now(); burst(busSfx, { t, f: 140, q: 1, a: .001, d: .35, v: 1 }); tone(busSfx, { t, f: 90, fEnd: 40, d: .4, v: .6 });
+      burst(busSfx, { t: t + .05, f: 900, q: 2, d: .25, v: .25 }); },
+    foukani() { burst(busSfx, { type: "bandpass", f: 700, q: .6, a: .15, d: .6, v: .5, fEnd: 300 }); },
+    opilec() { const t = now(); tone(busSfx, { t, f: 150, fEnd: 110, type: "sawtooth", a: .05, d: .6, v: .07 }); tone(busSfx, { t: t + .7, f: 170, fEnd: 120, type: "sawtooth", a: .05, d: .5, v: .06 }); },
+    kocka() { tone(busSfx, { f: 700, fEnd: 1100, type: "sawtooth", a: .05, d: .25, v: .04 }); tone(busSfx, { t: now() + .3, f: 1000, fEnd: 500, type: "sawtooth", d: .5, v: .05 }); },
+    sust() { burst(busSfx, { type: "highpass", f: 3000, a: .08, d: .4, v: .12, fEnd: 6000 }); },
+    srdce() { const t = now(); [0, .2].forEach((d) => tone(busSfx, { t: t + d, f: 55, fEnd: 38, a: .005, d: .13, v: .55 })); },
+    kroky() { const t = now(); for (let i = 0; i < 3; i++) { burst(busSfx, { t: t + i * .35, type: "lowpass", f: 380, a: .005, d: .12, v: .5 }); SFX.vrzani(busSfx, .35); } },
+    hledat() { const t = now(); for (let i = 0; i < 6; i++) burst(busSfx, { t: t + i * .07, f: 1500 + R() * 2000, q: 2, d: .04, v: .15 }); },
+    psani() { const t = now(); for (let i = 0; i < 12; i++) burst(busSfx, { t: t + i * .06 + R() * .03, type: "highpass", f: 2500, a: .01, d: .05, v: .12 }); },
     "zvire-krava"() { tone(busSfx, { f: 150, fEnd: 115, type: "sawtooth", a: .1, d: 1.2, v: .08 }); },
   };
   const SFX_VOL = { kokrhani: .55, kdakani: .5, smich: .5, bolest: .55, zaber: .5, rihnuti: .6, nalevani: .5, hrom: 1, zvon: .6, kovadlina: .35, dvere: .5, kostky: .8, kalisek: .8 };

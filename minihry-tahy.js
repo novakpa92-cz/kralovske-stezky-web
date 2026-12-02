@@ -205,16 +205,25 @@
 
   // ---------------------------------------------------------------- rovnováha: nes vědro / tác / tlač vozík, ať se nepřevrhne
   MP_TYPY.vyvaha = (sc, ovl, t, f, dalsi, setStop) => {
-    const P = platno(sc, 230, "vyvaha"), v = f.vzhled || "vedro", dur = 7000;
+    const P = platno(sc, 230, "vyvaha"), v = f.vzhled || "vedro", dur = f.dur || 7000, pomalu = f.pomalu || 1, PRIPRAVA = f.priprava || 0;
     const predmet = prop(v === "vozik" ? "vozik" : v === "tac" ? "tac" : v === "plizeni" ? "lucerna" : "vedro");
-    let naklon = 0, rych = 0, ruka = 0, uvnitr = 0, rozlito = 0, t0 = performance.now(), cesta = 0;
+    let naklon = 0, rych = 0, ruka = 0, uvnitr = 0, rozlito = 0, t0 = performance.now() + PRIPRAVA, cesta = 0;
     const cs = cas(sc);
     pokyn(ovl, f.p2 || ["Pohybuj myší (prstem) doleva a doprava proti kymácení — drž to rovně.", "Move left and right against the sway — keep it level."]);
     const mv = (e) => { const [px] = P.bod(e); ruka = clamp((px / P.W() - 0.5) * 2, -1, 1); };
     P.c.addEventListener("pointermove", mv); P.c.addEventListener("pointerdown", mv);
     const kl = (e) => { if (e.code === "ArrowLeft") ruka = clamp(ruka - 0.25, -1, 1); if (e.code === "ArrowRight") ruka = clamp(ruka + 0.25, -1, 1); }; addEventListener("keydown", kl);
     const stop = smycka((now, dt) => {
-      const tt = (now - t0) / 1000; cesta += dt;
+      if (now < t0) {                                     // 1.0-3-75: chvilka na přípravu s návodem, než se vozík rozjede
+        const x = P.x, W = P.W(), H = P.H(); x.clearRect(0, 0, W, H);
+        obr(x, predmet, W / 2, H * 0.56, Math.min(190, W * 0.4), 0);
+        x.fillStyle = "#f2d38a"; x.font = "600 16px serif"; x.textAlign = "center";
+        x.fillText(L(["Vozík se nakloní — posuň myš (prst) na stranu, KAM se naklání.", "When it tips, move toward the tipping side."]), W / 2, 26);
+        x.fillText(L([`Rozjíždí se za ${Math.ceil((t0 - now) / 1000)}…`, `Starting in ${Math.ceil((t0 - now) / 1000)}…`]), W / 2, 48);
+        return;
+      }
+      dt *= pomalu;
+      const tt = (now - t0) / 1000 * pomalu; cesta += dt;
       const vitr = Math.sin(tt * (1.1 + t)) * 0.9 + Math.sin(tt * 2.7 + 1) * (0.5 + t * 0.6) + (Math.random() - 0.5) * 0.6;
       rych += (vitr * (1 + t) - ruka * 2.2 + naklon * 1.3) * dt * 1.6; rych *= Math.pow(0.4, dt); naklon = clamp(naklon + rych * dt, -1, 1);
       const okk = Math.abs(naklon) < 0.28; if (okk) uvnitr += dt; else rozlito += dt * Math.abs(naklon);
@@ -225,8 +234,13 @@
       if (!obr(x, predmet, cx, cy, Math.min(190, W * 0.4), naklon * 0.7)) { x.save(); x.translate(cx, cy); x.rotate(naklon * 0.7); x.fillStyle = "#6b4a2a"; x.fillRect(-50, -40, 100, 80); x.restore(); }
       if (!okk && Math.random() < 0.5) { x.fillStyle = v === "vozik" ? "#7a7a7a" : "#8ab0d0"; x.fillRect(cx + naklon * 80 + (Math.random() - 0.5) * 20, cy - 30 + Math.random() * 30, 3, 3); }
       x.fillStyle = okk ? "#9be15d" : "#e0603a"; x.fillRect(cx - 60, H - 12, 120, 4); x.fillStyle = "#fff"; x.fillRect(cx + naklon * 60 - 2, H - 16, 4, 12);
+      if (Math.abs(naklon) > 0.14 && f.sipky) {             // 1.0-3-75: šipka, kam posunout ruku
+        const sm = Math.sign(naklon), ax = cx + sm * Math.min(W * 0.38, 210); x.fillStyle = Math.abs(naklon) > 0.28 ? "#ffb35c" : "#f2d38a99";
+        x.beginPath(); x.moveTo(ax + sm * 22, cy); x.lineTo(ax - sm * 4, cy - 20); x.lineTo(ax - sm * 4, cy + 20); x.closePath(); x.fill();
+        x.font = "600 13px serif"; x.textAlign = "center"; x.fillText(L(["sem", "here"]), ax, cy + 38);
+      }
       const pr = (now - t0) / dur; cs.style.width = Math.min(100, pr * 100) + "%";
-      if (pr >= 1 || rozlito > 2.2) { dalsi(clamp(uvnitr / (dur / 1000) * 1.25 - rozlito * 0.15, 0, 1)); return false; }
+      if (pr >= 1 || rozlito > 2.2 / pomalu) { dalsi(clamp(uvnitr / (dur / 1000 * pomalu) * 1.25 - rozlito * 0.15, 0, 1)); return false; }
     });
     setStop(() => { stop(); removeEventListener("keydown", kl); });
   };
@@ -270,6 +284,37 @@
     let sx = null; const sk = sc.querySelector(".tr-skluz"); sk.addEventListener("pointerdown", (e) => { sx = e.clientX; }); sk.addEventListener("pointerup", (e) => { if (sx !== null && Math.abs(e.clientX - sx) > 30) vyber(e.clientX < sx ? 0 : 1); sx = null; });
     tim = setTimeout(dalsiVec, 400);
     setStop(() => { clearTimeout(tim); removeEventListener("keydown", kl); });
+  };
+
+  // ---------------------------------------------------------------- naložit / vyhodit (1.0-3-75, Pavel): hromada kusů z rubání — hráč sám vybere,
+  // co naloží do vozíku (ruda) a co vyhodí na haldu (hlušina). Bez spěchu; kusy nejsou podepsané, ruda se pozná podle lesku a barvy.
+  MP_TYPY.nalozit = (sc, ovl, t, f, dalsi, setStop) => {
+    const RUDA = f.ruda || ["Stříbrná ruda", "Železná ruda"], HLUS = f.hlusina || ["Kámen"];
+    const N = 8 + Math.round(t * 4);
+    const kusy = Array.from({ length: N }, (_, i) => { const r = i < Math.ceil(N * 0.45) ? 1 : 0; return { r, jm: r ? RUDA[Math.floor(Math.random() * RUDA.length)] : HLUS[Math.floor(Math.random() * HLUS.length)], v: null,
+      rot: Math.round((Math.random() - .5) * 50), sc: (0.85 + Math.random() * 0.3).toFixed(2) }; }).sort(() => Math.random() - 0.5);
+    sc.innerHTML = `<div class="nl"><div class="nl-hromada">${kusy.map((k, i) => `<button type="button" class="nl-kus" data-i="${i}" style="--r:${k.rot}deg;--s:${k.sc}">
+        <img alt="" src="${ICON_SRC(k.jm)}"><em></em></button>`).join("")}</div>
+      <div class="nl-cile"><div class="nl-cil voz"><b>🛒 ${esc(L(["Do vozíku", "Into the cart"]))}</b><span data-n="1">0</span></div>
+        <div class="nl-cil halda"><b>🪨 ${esc(L(["Na haldu", "On the heap"]))}</b><span data-n="0">0</span></div></div>
+      <div class="nl-ovl"><small class="muted">${esc(L(["Klikni na kus: poprvé → do vozíku, podruhé → na haldu, potřetí zpět na hromadu.", "Click: cart → heap → back."]))}</small>
+        <button type="button" class="btn primary nl-hotovo" disabled>${esc(L(["Hotovo — odvézt", "Done"]))}</button></div></div>`;
+    pokyn(ovl, ["Z rubání je hromada kamení. Rudu naložíš do vozíku, hlušinu vyhodíš na haldu. Ruda se leskne nebo má rezavou či stříbrnou barvu; hlušina je matná šedá. Nespěchej — vybírej.",
+      "Load the ore into the cart, throw the waste on the heap. Ore shines or is rusty/silvery; waste is dull grey."]);
+    const btns = [...sc.querySelectorAll(".nl-kus")], hot = sc.querySelector(".nl-hotovo");
+    const pocty = () => { sc.querySelector('[data-n="1"]').textContent = kusy.filter((k) => k.v === 1).length; sc.querySelector('[data-n="0"]').textContent = kusy.filter((k) => k.v === 0).length;
+      hot.disabled = kusy.some((k) => k.v === null); hot.textContent = hot.disabled ? L([`Rozhodni ještě ${kusy.filter((k) => k.v === null).length} kusů`, "Sort the rest"]) : L(["Hotovo — odvézt", "Done"]); };
+    btns.forEach((b) => b.onclick = () => { const k = kusy[+b.dataset.i]; k.v = k.v === null ? 1 : k.v === 1 ? 0 : null;
+      b.classList.toggle("voz", k.v === 1); b.classList.toggle("halda", k.v === 0); b.querySelector("em").textContent = k.v === 1 ? "🛒" : k.v === 0 ? "🪨" : "";
+      Zvuk.sfx(k.v === 1 ? "kladivo" : "klik"); pocty(); });
+    pocty();
+    hot.onclick = () => { hot.disabled = true; let dobre = 0;
+      btns.forEach((b, i) => { const k = kusy[i], ok = k.v === k.r; if (ok) dobre++; b.classList.add(ok ? "ok" : "ne"); b.disabled = true;
+        b.title = k.jm; b.insertAdjacentHTML("beforeend", `<small>${esc(k.jm)}</small>`); });
+      Zvuk.sfx(dobre >= N * 0.8 ? "mince" : "klik");
+      hot.textContent = L([`Správně ${dobre} z ${N}`, `${dobre} of ${N} right`]);
+      setTimeout(() => dalsi(dobre / N), 1800); };
+    setStop(() => {});
   };
 
   // ---------------------------------------------------------------- nové postupy řemesel (místo stále stejných lišt)
@@ -321,8 +366,10 @@
   });
   POSTUP_DUL.splice(0, POSTUP_DUL.length,
     M("rytmus", ["Sekat do žíly", "Hit the vein"], ["Seč krumpáčem do lesklé žíly v rytmu.", "Strike the vein in rhythm."], { vzhled: "skala", zvuk: "klik", b: ["Seknout", "Strike"] }),
-    M("trideni", ["Přebrat rudu", "Sort the ore"], ["Rudu doleva, hlušinu doprava.", "Ore left, waste right."]),
-    M("vyvaha", ["Vytlačit vozík", "Push the cart"], ["Tlač vozík po kolejích, ať se nepřevrhne.", "Keep the cart upright."], { vzhled: "vozik" }));
+    M("nalozit", ["Naložit rudu", "Load the ore"], ["Vyber, co naložíš do vozíku a co vyhodíš na haldu.", "Choose what to load and what to throw away."]),
+    M("vyvaha", ["Vytlačit vozík", "Push the cart"], ["Vozík se kymácí. Když se nakloní, posuň myš (prst) na tu stranu, kam se naklání — tím ho vyrovnáš.", "When the cart tips, move toward the tipping side."],
+      { vzhled: "vozik", pomalu: 0.55, dur: 11000, priprava: 2500, sipky: true,
+        p2: ["Myš (prst) na tu stranu, kam se vozík naklání — šipka ukáže kam. Zelený proužek dole = vozík jede rovně.", "Move toward the tipping side — follow the arrow."] }));
   // hospoda: každá práce jinak
   PV_FAZE.splice(0, PV_FAZE.length,
     [M("michani", ["Drhnout korbele", "Scrub"], ["Drhni kartáčem dokola, až se korbel leskne.", "Scrub in circles."], { vzhled: "korbel" }),

@@ -62,9 +62,9 @@ function kampanKresli() {
   else if (R.stav === "lobby") html = kpLobby(s, R);
   else if (R.stav === "konec") html = kpKonec(s, R);
   else html = kpHra(s, R);
-  if (!chatRebuild(box, html, R && R.chat ? { ["kampan:" + R.id]: R.chat } : {})) return;
+  if (typeof setkaniIkona === "function") setkaniIkona(R && !R.solo && R.stav !== "konec" ? "kampan:" + R.id : "", "kampan");   // 1.0-3-75: chat skupiny vždy po ruce
+  if (!chatRebuild(box, html, {})) return;
   wireKp(box);
-  if (R && R.chat) wireChat(box, () => kampanNacti(true));
   if (R && R.mini) kpMiniPo(box, R.mini);
   const jb = box.querySelector("[data-jdi-boj]");                 // 1.0-3-33: boj z dobrodružství = okno boje výpravy
   if (jb) jb.onclick = () => go("vyprava");
@@ -92,7 +92,9 @@ function kpUvod(s) {
       <small>${k.hotovo ? "✔ odehráno" : k.odemceno ? (nf && nf.faze === k.n ? "▶ na řadě" : "odemčeno") : k.kdy ? "🔒 odemkne se " + esc(k.kdy) : "🔒 ve vývoji"}</small></li>`).join("")
     + `<li class="kp-kap zamceno"><b>Další kapitoly</b> <small>🔒 ve vývoji</small></li>`;
   const admin = s.admin ? `<div class="panel kp-admin"><h3>⚙ Testeři dobrodružství</h3><p class="muted small">Dokud není dobrodružství pro všechny, vidí ho jen správce, zkušební postava a tihle testeři: <b>${esc((s.testeri || []).join(", ") || "nikdo")}</b></p>
-    <form class="row" data-tester><input name="jm" placeholder="jméno postavy" required><button class="btn small" name="p" value="1">Přidat</button><button class="btn small" name="p" value="0">Odebrat</button></form></div>` : "";
+    <form class="row" data-tester><input name="jm" placeholder="jméno postavy" required><button class="btn small" name="p" value="1">Přidat</button><button class="btn small" name="p" value="0">Odebrat</button></form>
+    <h3>🔓 Odemčení kapitol pro všechny</h3><p class="row">${(s.kapitoly || []).map((k) => { const ot = (s.odemceno_rucne || []).includes(k.n);
+      return `<button class="btn small${ot ? " primary" : ""}" data-kp="kampan_odemknout" data-n="${k.n}" data-ano="${ot ? 0 : 1}" data-potvrd="${ot ? "Zamknout" : "Odemknout pro všechny hráče"} kapitolu ${k.n}?">${ot ? "🔓" : "🔒"} ${k.n}</button>`; }).join("")}</p></div>` : "";
   return `<div class="kp-uvod" style="--obr:url('${kobr("pribehy/pribeh-klaster")}')"><div class="kp-uvod-text"><small>Dobrodružství 1</small><h2>${esc(s.dil || "Falešné stříbro")}</h2>
       <p>V Kutné Hoře se objevují groše, které nezvoní — měď pod tenkou vrstvou stříbra. A jeden z nich máš i ty v měšci.</p>
       <p class="muted small">Příběh na pokračování: rozhovory, hádanky, minihry a volby s následky pro tvou postavu (vztahy ve městě, pověst, ceny). Hraje se sám, nebo ve skupině — o všem se hlasuje, rozhoduje vůdce. Od ${s.min_uroven}. úrovně, každá kapitola jednou za postavu a navazuje na předchozí.</p>
@@ -115,7 +117,7 @@ function kpLobby(s, R) {
       <p class="muted small">Po vyražení už se nikdo nepřidá. O každé volbě se hlasuje, rozhoduje vůdce. Každý má svou barvu.</p>
       <p class="row"><button class="btn primary" data-kp="kampan_vyrazit">▶ Vyrazit${R.clenove.length === 1 ? " (sám)" : ""}</button><button class="btn" data-kp="kampan_odejit">Rozpustit</button></p>`
       : `<p class="muted">Čeká se, až vůdce vyrazí.</p><p><button class="btn" data-kp="kampan_odejit">Odejít ze skupiny</button></p>`}
-    ${R.chat ? chatHtml("kampan:" + R.id, R.chat) : ""}</div>`;
+</div>`;
 }
 
 // ------------------------------------------------------------------ konec kapitoly
@@ -144,8 +146,8 @@ function kpHra(s, R) {
   else akce = kpVolby(R);
   const nal = (R.nalezy || []).length ? `<div class="kp-nalezy">${R.nalezy.map((n) => `<span>${esc(n)}</span>`).join("")}</div>` : "";
   return `<div class="kp-hra">${kpHlava(R)}${R.zprava ? `<p class="kp-zprava">${esc(R.zprava)}</p>` : ""}
-    <div class="kp-telo${R.mini || R.boj ? " s-mini" : ""}"><div class="kp-log">${log}</div><div class="kp-akce">${akce}</div></div>
-    ${nal}${R.chat ? chatHtml("kampan:" + R.id, R.chat) : ""}
+    <div class="kp-telo${R.mini || R.boj ? " s-mini" : ""}"><div class="kp-log">${R.mini ? "" : kpLide(R)}${log}</div><div class="kp-akce">${akce}</div></div>
+    ${nal}
     <p class="row kp-paticka"><button class="btn small" data-zpet>← Na bránu</button><button class="btn small" data-kp="kampan_odejit" data-potvrd="${R.solo ? "Opravdu skončit? Rozehrané dobrodružství se zahodí." : "Odejít ze skupiny? Zpátky se už nepřidáš."}">${R.solo ? "Skončit" : "Odejít ze skupiny"}</button></p></div>`;
 }
 
@@ -153,7 +155,7 @@ function kpVolby(R) {
   const vudce = R.clenove.find((c) => c.vudce);
   const tecky = (i) => R.clenove.filter((c) => c.hlas === i).map((c) => `<i class="kp-hlas" style="--b:${c.barva}" title="${esc(c.jm)}"></i>`).join("");
   const btn = (v) => `<button class="kp-volba${v.ok ? "" : " sedy"}" data-volba="${v.i}"${v.ok ? "" : ` disabled data-proc="${esc(v.proc || "Tuhle volbu teď nemáš — chybí ti potřebná věc, groše nebo vlastnost.")}"`}>
-      <span>${esc(v.t)}</span>${v.hod ? `<small>🎲 ${esc(v.hod.attr)} · ${esc(v.hod.obtiznost || "")}</small>` : ""}${v.cena ? `<small>🪙 ${v.cena} gr.</small>` : ""}${v.proc ? `<small>${esc(v.proc)}</small>` : ""}
+      <span>${esc(v.t)}</span>${v.hod ? `<small>🎲 ${esc(v.hod.attr)} · ${esc(v.hod.obtiznost || "")}</small>` : ""}${v.cena ? `<small>🪙 ${v.cena} gr.</small>` : ""}${v.dov ? `<small class="kp-dov">🎓 ${esc(v.dov)}</small>` : ""}${v.proc ? `<small>${esc(v.proc)}</small>` : ""}
       <span class="kp-tecky">${R.solo ? "" : tecky(v.i)}</span></button>`;
   return `<div class="kp-volby">${(R.volby || []).map(btn).join("")}</div>
     ${!R.solo ? `<p class="muted small">${R.vudce ? "👑 Rozhoduješ ty — ostatní vidíš podle barevných teček." : `Tvůj klik je hlas — rozhoduje ${esc(vudce ? vudce.jm : "vůdce")}.`}</p>` : ""}`;
@@ -164,46 +166,82 @@ function kpCas(M) { return M.zbyva != null ? `<span class="kp-cas${M.zbyva < 15 
 
 function kpMini(R, M) {
   const hl = `<div class="kp-mini-hl"><b>${esc(M.nazev)}</b>${kpCas(M)}</div><p class="kp-navod">${esc(M.navod)}</p>`;
-  const log = M.log && M.log.length ? `<ul class="kp-mini-log">${M.log.slice(-4).map((x) => `<li>${kmd(x).replace(/<\/?p>/g, "")}</li>`).join("")}</ul>` : "";
+  // 1.0-3-75 (Pavel: „hráč musí pořád vědět, co se děje a co jeho akce způsobila“): poslední událost velká nahoře, starší pod ní
+  const L = M.log || [];
+  const posl = L.length ? `<div class="kp-mini-posl">${kmd(L[L.length - 1]).replace(/<\/?p>/g, "")}</div>` : "";
+  const log = L.length > 1 ? `<details class="kp-mini-log-obal"><summary>Co se stalo předtím (${L.length - 1})</summary><ul class="kp-mini-log">${L.slice(-7, -1).reverse().map((x) => `<li>${kmd(x).replace(/<\/?p>/g, "")}</li>`).join("")}</ul></details>` : "";
   const f = { zvoneni: kpZvoneni, vahy: kpVahy, paceni: kpPaceni, prohledavani: kpPokoj, vyhen: kpVyhen, ulice: kpUlice, stavidla: kpStavidla, skladacka: kpSkladacka, vyslech: kpVyslech, sifra: kpSifra, plizeni: kpPlizeni }[M.typ];
-  return `<div class="kp-mini kp-${M.typ}">${hl}${f ? f(R, M) : ""}${log}</div>`;
+  return `<div class="kp-mini kp-${M.typ}">${hl}${M.typ === "prohledavani" ? "" : posl}${f ? f(R, M) : ""}${log}</div>`;
+}
+
+// 1.0-3-75: zkouška grošů — vybrat groš, pustit ho na pult (cink) nebo prohlédnout hranu lupou, pak ukázat na falešný
+const KP_LIDE = {   // portréty lidí z příběhu (jméno tučně v textu → obrázek)
+  "Šmejkal": "bytosti/npc-vetesnik", "Matouš Vrána": "bytosti/npc-smenarnik", "Vrána": "bytosti/npc-smenarnik", "Jíra": "kampan/kp-npc-jira",
+  "Havel": "kampan/kp-npc-havel", "Lidka": "kampan/kp-npc-lidka", "Bartoš": "bytosti/npc-hostinsky", "Lenhart": "kampan/kp-npc-lenhart",
+  "Radim": "bytosti/npc-kovar", "Ota": "kampan/kp-npc-ota", "Vojta": "kampan/kp-npc-vojta", "Dorota": "kampan/kp-npc-dorota",
+  "Pišťucha": "kampan/kp-npc-pistucha", "Kuba Pařez": "kampan/kp-npc-parez", "Ulricha z Míšně": "kampan/kp-npc-ulrich", "Ulrich": "kampan/kp-npc-ulrich",
+  "Šebestián": "bytosti/npc-lazebnik" };
+function kpPortret(jm, cls = "") { const o = KP_LIDE[jm]; return o ? `<span class="kp-portret ${cls}"><img alt="" src="${IMG_BASE}${o}-m.webp" onerror="this.parentNode.remove()"><b>${esc(jm.replace(/ z Míšně$/, "").replace(/^Ulricha$/, "Ulrich"))}</b></span>` : ""; }
+function kpLide(R) {      // kdo je ve scéně: jména tučně v posledním kroku deníku
+  const posl = (R.log || []).slice(-3).map((x) => x.t || "").join(" ");
+  const jm = [...new Set([...posl.matchAll(/\*\*([^*]+)\*\*/g)].map((m) => m[1]).filter((n) => KP_LIDE[n]))].slice(0, 3);
+  return jm.length ? `<div class="kp-lide">${jm.map((n) => kpPortret(n)).join("")}</div>` : "";
 }
 
 function kpZvoneni(R, M) {
-  const g = M["groše"].map((z, i) => `<button class="kp-gros${z ? " " + z : ""}" data-mini='{"gros":${i}}'${M.nasel ? " disabled" : ""}>
-      <img alt="" src="${kobr("predmety/ikony/sberatelsky-gros")}"><span>${z === "tupe" ? "ťuk…" : z === "jasne" ? "cink!" : ""}</span></button>`).join("");
+  const vyb = KAMP.pick.zv;
+  const g = [0, 1, 2, 3, 4, 5].map((i) => {
+    const c = M.cink[i], l = M.lupa[i], d = (M.lupa_druh || [])[i];
+    return `<button class="kp-gros${c ? " " + c : ""}${d === "fake" ? " med" : ""}${vyb === i ? " vybrany" : ""}" data-zv="${i}"${M.nasel ? " disabled" : ""}>
+      <img alt="" src="${kobr("predmety/ikony/sberatelsky-gros")}"><em>${i + 1}</em>
+      <span>${c === "tupe" ? "🔕 ťuk…" : c === "jasne" ? "🔔 cink!" : "&nbsp;"}</span>${l ? `<small>🔍 ${esc(l)}</small>` : ""}</button>`; }).join("");
+  const trp = [...Array(M.trp_max).keys()].map((i) => `<i class="${i < M.trp ? "on" : ""}"></i>`).join("");
   const ost = (M.ostatni || []).map((o) => `<span class="kp-ost${o.nasel ? " ok" : ""}">${esc(o.jm)} ${o.nasel ? "✔" : "…"}</span>`).join("");
-  return `<div class="kp-grose">${g}</div><p class="muted small">${M.nasel ? (M.minul ? "Kupec ti mince sebral — falešný jsi nenašel." : "Ten tvůj je měděný.") + " Čeká se na ostatní." : `Zbývá klepnutí: <b>${M.klep}</b> — víc ti jich nedovolí.`}</p>`
-    + `${ost ? `<div class="kp-ostatni">${ost}</div>` : ""}`;
+  const tl = M.nasel ? `<p class="kp-rada">${M.minul ? "Vedle — falešný ti utekl." : "Našel jsi ho: pod stříbrem měď."} Čeká se na ostatní.</p>`
+    : vyb == null ? `<p class="kp-rada">👆 Klepni na groš, se kterým chceš něco udělat.</p>`
+    : `<div class="kp-zv-tl"><b>Groš č. ${vyb + 1}:</b>
+        <button class="btn small" data-mini='{"gros":${vyb},"zkouska":"cink"}'${M.cink[vyb] || M.trp < M.cena.cink ? " disabled" : ""}>🔔 Pustit na pult <small>(${M.cena.cink})</small></button>
+        <button class="btn small" data-mini='{"gros":${vyb},"zkouska":"lupa"}'${M.lupa[vyb] || M.trp < M.cena.lupa ? " disabled" : ""}><img class="kp-ik" alt="" src="${IMG_BASE}mini/kp-lupa-m.webp"> Hrana pod lupou <small>(${M.cena.lupa})</small></button>
+        <button class="btn small primary" data-mini='{"gros":${vyb},"ukazat":1}'>👉 Tohle je ten falešný</button></div>`;
+  return `<div class="kp-zv-scena" style="--obr:url('${kobr("kampan/kp-vetesnik")}')">${kpPortret("Šmejkal", "maly")}
+      <div class="kp-zv-trp"><small>Šmejkalova trpělivost</small><span class="kp-trp">${trp}</span></div><div class="kp-grose">${g}</div></div>
+    ${tl}<p class="muted small">Pravý groš zvoní jasně. Falešný ťukne tupě — ale tupě ťuká i prasklý pravý. Lupa řekne jistě, co je pod stříbrem, jen stojí víc trpělivosti.</p>
+    ${ost ? `<div class="kp-ostatni">${ost}</div>` : ""}`;
 }
 
+// 1.0-3-75 (Pavel: „vážení nikdo nechápe“): klepnutí posílá groš pult → levá → pravá → pult; hra vede záznam podezřelých
 function kpVahy(R, M) {
-  const naMisce = (s) => M.misky[s] || [];
   const posledni = M.vazeni[M.vazeni.length - 1];
-  const naklon = M.misky.l.length || M.misky.r.length ? 0 : posledni ? -posledni.vys * 9 : 0;   // levá těžší → levá dolů
-  const mince = (i, mala) => `<img class="kp-m${mala ? " mala" : ""}" alt="" src="${kobr("predmety/ikony/sberatelsky-gros")}"><b>${i + 1}</b>`;
-  const misku = (s) => `<div class="kp-miska ${s}">${naMisce(s).map((i) => `<button class="kp-mince" data-vg="${i}">${mince(i, true)}</button>`).join("")}</div>`;
-  const tray = [...Array(M.grosu).keys()].filter((i) => !M.misky.l.includes(i) && !M.misky.r.includes(i)).map((i) => {
-    const zn = (M.znacky[i] || []).map((z) => `<i class="kp-zn ${z.s}" title="${z.k + 1}. vážení: ${z.s === "l" ? "levá" : "pravá"}"></i>`).join("");
-    return `<button class="kp-mince${KAMP.pick.vahy === i ? " vybrana" : ""}" data-vg="${i}">${mince(i)}<span class="kp-zns">${zn}</span></button>`;
-  }).join("");
-  const hist = M.vazeni.map((v, k) => `<li>${k + 1}. ${v.l.map((x) => x + 1).join(",")} ⚖ ${v.r.map((x) => x + 1).join(",")} — ${v.vys === 1 ? "levá klesla" : v.vys === -1 ? "pravá klesla" : "rovnováha"}</li>`).join("");
-  const ja = M.tah;
-  return `<div class="kp-vahy-scena"><svg class="kp-vahy-svg" viewBox="0 0 400 210">
-      <rect x="190" y="40" width="20" height="150" rx="4" fill="#7a5a2a"/><rect x="140" y="186" width="120" height="16" rx="4" fill="#5b3e1c"/>
-      <g style="transform:rotate(${naklon}deg);transform-origin:200px 44px;transition:transform .8s cubic-bezier(.3,1.6,.5,1)">
-        <rect x="40" y="38" width="320" height="10" rx="5" fill="#c9a24a"/><circle cx="200" cy="43" r="10" fill="#e0bd62"/>
-        <line x1="60" y1="46" x2="40" y2="120" stroke="#8a7240" stroke-width="2"/><line x1="60" y1="46" x2="80" y2="120" stroke="#8a7240" stroke-width="2"/>
-        <line x1="340" y1="46" x2="320" y2="120" stroke="#8a7240" stroke-width="2"/><line x1="340" y1="46" x2="360" y2="120" stroke="#8a7240" stroke-width="2"/>
-        <ellipse cx="60" cy="122" rx="40" ry="9" fill="#b8913c"/><ellipse cx="340" cy="122" rx="40" ry="9" fill="#b8913c"/>
-      </g></svg>
-      <div class="kp-misky" style="--nl:${naklon}deg">${misku("l")}${misku("r")}</div></div>
-    <div class="kp-tray">${tray}</div>
-    <p class="kp-vahy-stav">${ja ? `<b>Jsi na tahu.</b> Klepni na groš a pak na misku (nebo ho přetáhni). ` : `Na tahu je <b>${esc(M.tah_jm)}</b>. `}${M.pokus > 1 ? `Pokus ${M.pokus}. ` : ""}Vážení ${M.vazeni.length}/${M.max}. Falešný může být lehčí i těžší.${M.napoveda ? ` <span class="muted">Nápověda: ${esc(M.napoveda)}</span>` : ""}</p>
-    ${ja ? `<p class="row"><button class="btn small" data-vmis="l">← Na levou</button><button class="btn small" data-vmis="r">Na pravou →</button><button class="btn small" data-vmis="x">Zpět na pult</button>
-      <button class="btn small primary" data-mini='{"vazit":1}'${M.misky.l.length && M.misky.r.length && M.vazeni.length < M.max ? "" : " disabled"}>⚖ Vážit</button>
-      <button class="btn small" data-vukaz${M.vazeni.length && KAMP.pick.vahy != null && !M.misky.l.includes(KAMP.pick.vahy) && !M.misky.r.includes(KAMP.pick.vahy) ? "" : " disabled"}>👉 Falešný a lehčí${KAMP.pick.vahy != null ? " (č. " + (KAMP.pick.vahy + 1) + ")" : ""}</button>
-      <button class="btn small" data-vukaz="tezsi"${M.vazeni.length && KAMP.pick.vahy != null && !M.misky.l.includes(KAMP.pick.vahy) && !M.misky.r.includes(KAMP.pick.vahy) ? "" : " disabled"}>👉 Falešný a těžší</button></p>` : ""}
+  const prazdne = !M.misky.l.length && !M.misky.r.length;
+  const naklon = prazdne && posledni ? -posledni.vys * 9 : (M.misky.l.length || M.misky.r.length) ? 0 : 0;
+  const ZN = { "?": ["podezrely", "?"], T: ["tezsi", "↑"], L: ["lehci", "↓"], ok: ["ciste", "✓"] };
+  const mince = (i) => { const [c, z] = ZN[M.stav[i]] || ZN["?"];
+    return `<button class="kp-mince ${c}" data-vg="${i}"${M.tah ? "" : " disabled"}><img alt="" src="${kobr("predmety/ikony/sberatelsky-gros")}"><b>${i + 1}</b>${M.znacky_on ? `<span class="kp-mz">${z}</span>` : ""}</button>`; };
+  const ukaz = prazdne && posledni;            // po vážení zůstanou na miskách (vybledlé) groše z posledního vážení
+  const misku = (s) => { const g = ukaz ? posledni[s] : M.misky[s];
+    return `<div class="kp-miska ${s}${ukaz ? " minule" : ""}" data-cil="${s}"><small>${s === "l" ? "levá" : "pravá"} (${g.length})${ukaz ? " · minulé vážení" : ""}</small>${ukaz ? g.map((i) => `<span class="kp-mince ${({ "?": "podezrely", T: "tezsi", L: "lehci", ok: "ciste" })[M.stav[i]]}"><img alt="" src="${kobr("predmety/ikony/sberatelsky-gros")}"><b>${i + 1}</b></span>`).join("") : g.map(mince).join("")}</div>`; };
+  const tray = [...Array(M.grosu).keys()].filter((i) => !M.misky.l.includes(i) && !M.misky.r.includes(i)).map(mince).join("");   // po vážení jsou všechny zpět na pultu
+  const hist = M.vazeni.map((v, k) => `<li>${v.l.map((x) => x + 1).join(", ")} ⚖ ${v.r.map((x) => x + 1).join(", ")} → <b>${v.vys === 1 ? "levá těžší" : v.vys === -1 ? "pravá těžší" : "rovnováha"}</b></li>`).join("");
+  const kandidati = M.stav.map((z, i) => z !== "ok" ? i : -1).filter((i) => i >= 0);   // bez značek = všech 12
+  const vyber = (smer) => kandidati.filter((i) => M.stav[i] === "?" || M.stav[i] === (smer === "tezsi" ? "T" : "L"))
+    .map((i) => `<button class="btn small" data-mini='{"ukazat":${i},"smer":"${smer}"}'>${i + 1}</button>`).join("");
+  // 1.0-3-75 (Pavel: „misky udělej graficky, přetahování jako u předmětů“): malované váhy — stojan, rameno a dvě misky
+  // 1.0-3-75 (Pavel: „pozice naklonění na jednu i druhou stranu, ať je animace“): vykreslí se v předchozí poloze
+  // a v kpMiniPo se váhy plynule překlopí do nové (rovnováha / levá dolů / pravá dolů) s dohoupnutím
+  const uhel = KAMP.vahyUhel ?? 0, kx = (s) => kpVahyXY(s, uhel)[0], ky = (s) => kpVahyXY(s, uhel)[1];
+  return `${M.napoveda ? `<div class="kp-vahy-rada">${kpPortret("Jíra", "maly")}<div><b>Jíra radí:</b> ${esc(M.napoveda)}</div></div>`
+      : `<p class="row"><button class="btn small" data-mini='{"rada":1}'>💡 Zeptat se Jíry</button><span class="muted small">Jíra poradí, ale Vrána se při tom ušklíbne.</span></p>`}
+    <div class="kp-vahy-hra" data-uhel="${naklon}">
+      <img class="kp-vh-stojan" alt="" src="${kobr("kampan/kp-vahy-stojan")}">
+      <img class="kp-vh-rameno" alt="" src="${kobr("kampan/kp-vahy-rameno")}" style="transform:translateX(-50%) rotate(${uhel}deg)">
+      ${["l", "r"].map((sd) => `<div class="kp-vh-miska" style="left:${kx(sd)}%;top:${ky(sd)}%"><img alt="" src="${kobr("kampan/kp-vahy-miska")}">${misku(sd)}</div>`).join("")}
+    </div>
+    <div class="kp-tray" data-cil="pult"><small>Na pultu — groš přetáhni na misku (nebo klepni: levá → pravá → pult)</small>${tray}</div>
+    <p class="kp-vahy-legenda">${M.znacky_on ? `<span class="kp-mz podezrely">?</span> podezřelý <span class="kp-mz tezsi">↑</span> jen těžší <span class="kp-mz lehci">↓</span> jen lehčí <span class="kp-mz ciste">✓</span> pravý · podezřelých <b>${M.podezreli}</b> · ` : ""}vážení ${M.vazeni.length}/${M.max}${M.pokus > 1 ? ` · pokus ${M.pokus}` : ""}</p>
+    ${M.tah ? `<p class="row"><button class="btn primary" data-mini='{"vazit":1}'${M.misky.l.length && M.misky.r.length && M.vazeni.length < M.max ? "" : " disabled"}>⚖ Zvážit</button>
+      ${M.misky.l.length || M.misky.r.length ? `<button class="btn small" data-vsmaz>Vrátit vše na pult</button>` : ""}</p>
+      ${M.vazeni.length ? `<div class="kp-vahy-ukaz"><span>👉 Falešný je <b>lehčí</b>:</span>${vyber("lehci") || "—"}<span>👉 Falešný je <b>těžší</b>:</span>${vyber("tezsi") || "—"}</div>` : ""}`
+      : `<p>Na vahách je <b>${esc(M.tah_jm)}</b>.</p>`}
     ${hist ? `<ol class="kp-hist">${hist}</ol>` : ""}`;
 }
 
@@ -217,13 +255,25 @@ function kpPaceni(R, M) {
     ${M.tah ? `<p><button class="btn primary kp-pustit" data-pustit="${volny}">🔓 Pustit</button></p>` : ""}`;
 }
 
+// 1.0-3-75: prohledávání — stopy (👁) vedou dál, nálezy, kroky na schodech, na konci závěr
 function kpPokoj(R, M) {
-  const m = M.mista.map((x) => `<button class="kp-misto${x.prohledano ? " hotovo" : ""}${x.moje ? "" : " cizi"}" style="left:${x.x}%;top:${x.y}%" data-mini='{"misto":"${x.id}"}'${x.prohledano || !x.moje || !M.tahy ? " disabled" : ""}><i></i><span>${esc(x.jm)}</span></button>`).join("");
+  if (M.zaver) return `<div class="kp-pokoj kroky" style="--obr:url('${kobr(M.obr || "kampan/kp-pokoj-ulrich")}')"></div>
+    <div class="kp-zaver"><p><b>${esc(M.zaver.otazka)}</b></p>${M.nasel.length ? `<p class="muted small">Našli jste: ${esc(M.nasel.join(", "))}</p>` : ""}
+      ${M.zaver.vudce ? M.zaver.moznosti.map((t, i) => `<button class="kp-volba" data-mini='{"zaver":${i}}'><span>${esc(t)}</span></button>`).join("") : `<p class="muted">Závěr řekne vůdce…</p>`}</div>`;
+  const m = M.mista.map((x) => `<button class="kp-misto${x.x < 15 ? " vlevo" : x.x > 85 ? " vpravo" : ""}${x.prohledano ? " hotovo" : ""}${x.moje ? "" : " cizi"}${x.stopa ? " stopa" : ""}${x.cich ? " cich" : ""}${x.nalez ? " nalez" : ""}" style="left:${x.x}%;top:${x.y}%" data-mini='{"misto":"${x.id}"}'${x.prohledano || !x.moje || !M.tahy ? " disabled" : ""}>
+      <i>${x.prohledano ? (x.ikona || "·") : x.stopa ? "👁" : ""}</i><span>${esc(x.jm)}</span></button>`).join("");
+  const tahy = [...Array(Math.max(M.tahy_max, M.tahy)).keys()].map((i) => `<i class="${i < M.tahy ? "on" : ""}"></i>`).join("");
   const ost = (M.ostatni || []).map((o) => `<span class="kp-ost">${esc(o.jm)}: ${o.tahy} tahy</span>`).join("");
-  return `<div class="kp-pokoj${M.kroky ? " kroky" : ""}" style="--obr:url('${kobr(M.obr || "kampan/kp-pokoj-ulrich")}')">${m}${M.kroky ? `<div class="kp-kroky">👣 Kroky na schodech!</div>` : ""}</div>
-    <p class="row">Zbývá tahů: <b>${M.tahy}</b>${M.schovan ? " · 🫣 schovaný" : ""}
-      <button class="btn small" data-mini='{"schovat":1}'${M.tahy && !M.schovan ? "" : " disabled"}>🫣 Schovat se (1 tah)</button>
-      <button class="btn small" data-mini='{"hotovo":1}'${M.tahy ? "" : " disabled"}>Dost hledání</button></p>${ost ? `<div class="kp-ostatni">${ost}</div>` : ""}`;
+  return `<div class="kp-pokoj-obal"><div class="kp-pokoj${M.kroky ? " kroky" : ""}" style="--obr:url('${kobr(M.obr || "kampan/kp-pokoj-ulrich")}')">${m}${M.kroky ? `<div class="kp-kroky">👣 Kroky na schodech!</div>` : ""}</div></div>
+    <p class="muted small kp-jen-mobil">↔ Místností se dá posouvat prstem.</p>
+    ${M.posledni ? `<div class="kp-vysledek${M.posledni.nic ? " nic" : ""}"><b>${esc(M.posledni.misto)}:</b> ${M.posledni.nic ? "<span class=\"kp-nic\">Nic jsi nenašel.</span> " : ""}${kmd(M.posledni.t).replace(/<\/?p>/g, "")}
+      ${M.posledni.stopa ? `<em>👁 Stopa vede k místu: ${esc(M.posledni.stopa)}</em>` : ""}</div>` : `<div class="kp-vysledek nic">Klepni na místo v pokoji — dozvíš se, co jsi tam našel, nebo že nic.</div>`}
+    <p class="row kp-pokoj-stav"><span>Tahy <span class="kp-trp">${tahy}</span></span>${M.kroky ? `<b class="kp-zle">👣 Někdo jde po schodech!</b>` : `<span class="muted small">👣 kroky na schodech asi za ${M.do_kroku} ${M.do_kroku === 1 ? "tah" : M.do_kroku < 5 ? "tahy" : "tahů"}</span>`}${M.schovan ? " · 🫣 schovaný" : ""}</p>
+    ${M.kroky && M.tahy ? `<p class="kp-rada">Kroky jsou blízko. Můžeš ještě hledat (riskuješ, že tě zastihne uprostřed pokoje), schovat se, utéct oknem, nebo zůstat a postavit se mu.</p>` : ""}
+    <p class="row"><button class="btn small" data-mini='{"schovat":1}'${M.tahy && !M.schovan ? "" : " disabled"}>🫣 Schovat se</button>
+      ${M.utek ? `<button class="btn small" data-mini='{"utek":1}'${M.tahy ? "" : " disabled"}>🪟 Utéct oknem</button>` : ""}
+      <button class="btn small" data-mini='{"hotovo":1}'${M.tahy ? "" : " disabled"}>${M.kroky ? "Počkat na něj" : "Dost hledání"}</button></p>
+    ${M.nasel.length ? `<p class="kp-nasel">🔎 Stopy: ${esc(M.nasel.join(" · "))}</p>` : ""}${ost ? `<div class="kp-ostatni">${ost}</div>` : ""}`;
 }
 
 function kpVyhen(R, M) {   // 1.0-3-32: tři fáze — rozpálit, kovat, kalit; zakázka a příhoda
@@ -252,26 +302,33 @@ function kpVyhen(R, M) {   // 1.0-3-32: tři fáze — rozpálit, kovat, kalit; 
     ${tl.length ? `<div class="kp-vy-tl">${tl.join("")}</div>` : `<p class="muted">Měch: ${esc(M.kdo.mech || "")} · kladivo: ${esc(M.kdo.kladivo || "")}${M.kdo.uhli ? " · uhlí: " + esc(M.kdo.uhli) : ""}</p>`}`;
 }
 
+// 1.0-3-75 (Pavel: „pronásledování nikdo nechápe“): co Vojta uvidí po příštím kroku, je vidět předem (červeně),
+// stopy ukazují, kudy šel, a ukazatel vzdálenosti říká, kdy se ztratí
 function kpUlice(R, M) {
   const ja = (M.hraci || []).find((x) => x.ja) || { p: [0, 0] };
-  const vidi = new Set((M.vidi || []).map((p) => p.join(",")));
+  const vidi = new Set((M.vidi || []).map((p) => p.join(","))), pristi = new Set((M.pristi_vidi || []).map((p) => p.join(",")));
+  const stopy = new Set((M.stopy || []).map((p) => p.join(",")));
   const H = M.mapa.length, W = M.mapa[0].length;
-  const dosah = (x, y) => Math.abs(x - ja.p[0]) + Math.abs(y - ja.p[1]) <= 2;
+  const dosah = (x, y) => Math.abs(x - ja.p[0]) + Math.abs(y - ja.p[1]) <= (M.dosah || 2);
   let cells = "";
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const c = M.mapa[y][x], k = x + "," + y;
-    const kdo = M.hraci.filter((p) => p.p[0] === x && p.p[1] === y).map((p) => `<i class="kp-fig" style="--b:${p.barva}" title="${esc(p.jm)}"></i>`).join("");
-    const vojta = M.vojta && M.vojta[0] === x && M.vojta[1] === y ? `<i class="kp-vojta${M.otoceny ? " otoceny" : ""}" title="Vojta">V</i>` : "";
+    const kdo = M.hraci.filter((p) => p.p[0] === x && p.p[1] === y).map((p) => `<i class="kp-fig${p.ja ? " ja" : ""}" style="--b:${p.barva}" title="${esc(p.jm)}"></i>`).join("");
+    const vojta = M.vojta && M.vojta[0] === x && M.vojta[1] === y ? `<i class="kp-vojta${M.otoceny ? " otoceny" : ""}" style="--obr:url('${IMG_BASE}kampan/kp-npc-vojta-m.webp')" title="Vojta"></i>` : "";
     const muj = M.muj_tah && M.muj_tah[0] === x && M.muj_tah[1] === y;
-    const lze = c !== "#" && dosah(x, y);
-    cells += `<button class="kp-pole p-${c === "#" ? "dum" : c === "u" ? "ukryt" : c === "B" ? "brana" : "ulice"}${vidi.has(k) ? " videno" : ""}${M.cil && M.cil[0] === x && M.cil[1] === y ? " cil" : ""}${muj ? " muj" : ""}${lze ? " lze" : ""}" data-pole="${x},${y}"${lze ? "" : " disabled"}>${c === "u" ? "<s class=\"sud\"></s>" : c === "B" ? "<s class=\"brana\">brána</s>" : ""}${vojta}${kdo}</button>`;
+    const lze = c !== "#" && dosah(x, y) && !M.muj_tah;
+    cells += `<button class="kp-pole p-${c === "#" ? "dum" : c === "u" ? "ukryt" : c === "B" ? "brana" : "ulice"}${vidi.has(k) ? " videno" : ""}${pristi.has(k) ? " pristi" : ""}${stopy.has(k) ? " stopa" : ""}${M.cil && M.cil[0] === x && M.cil[1] === y ? " cil" : ""}${muj ? " muj" : ""}${lze ? " lze" : ""}" data-pole="${x},${y}"${lze ? "" : " disabled"}>${c === "u" ? "<s class=\"sud\"></s>" : c === "B" ? "<s class=\"brana\">brána</s>" : ""}${vojta}${kdo}</button>`;
   }
   const vedle = M.vojta && M.hraci.some((p) => Math.abs(p.p[0] - M.vojta[0]) + Math.abs(p.p[1] - M.vojta[1]) <= 1);
-  const oko = `<span class="kp-oko">${[0, 1, 2].map((i) => `<i class="${i < M.oko ? "on" : ""}"></i>`).join("")}</span>`;
-  return `<div class="kp-mesto" style="--w:${W};--obr:url('${kobr("kampan/kp-ctvrt-mapa")}')">${cells}</div>
-    <p class="row">Podezření ${oko} ${M.muj_tah ? "· tah zadán, čeká se na ostatní" : "· klepni na pole, kam jdeš (nejvýš 2 po ulici)"}
-      ${vedle ? `<button class="btn small primary" data-mini='{"chytit":1}'>✋ Chytit ho!</button>` : ""}</p>
-    ${!M.vojta ? `<p class="muted small">Vojtu teď nevidíš — je moc daleko!</p>` : ""}`;
+  const oko = `<span class="kp-oko">${[...Array(M.oko_max || 3).keys()].map((i) => `<i class="${i < M.oko ? "on" : ""}"></i>`).join("")}</span>`;
+  const vz = Math.max(0, Math.min(100, Math.round(100 * (1 - (M.vzdal || 0) / ((M.ztrata || 7) + 1)))));
+  const varov = (M.beh ? `<p class="kp-ul-varovani zle">🏃 <b>Vojta tě zahlédl a utíká!</b> Teď běžíte oba — dvě pole za kolo.</p>` : "") + (!M.vojta ? `<p class="kp-ul-varovani zle">Vojtu nevidíš — je moc daleko! Pospěš si po jeho stopách.</p>`
+    : M.pristi_otocka ? `<p class="kp-ul-varovani">⚠️ <b>Po příštím kroku se Vojta ohlédne.</b> Červeně šrafovaná pole uvidí — postav se za sud, nebo jinam.</p>`
+    : `<p class="kp-ul-varovani klid">Vojta se po příštím kroku neohlédne — můžeš jít volně.</p>`);
+  return `${varov}<div class="kp-mesto-obal"><div class="kp-mesto${W > 12 ? " velka" : ""}" style="--dl:url('${IMG_BASE}kampan/kp-tex-dlazba-m.webp');--st:url('${IMG_BASE}kampan/kp-tex-strecha-m.webp');--sud:url('${IMG_BASE}mini/kp-sud-m.webp');--w:${W};--obr:url('${kobr("kampan/kp-ctvrt-mapa")}')">${cells}</div></div>
+    <div class="kp-ul-stav"><span>Podezření ${oko}</span><span class="kp-vzdal" title="Když bude dál než ${M.ztrata} polí, ztratíš ho"><small>blízko</small><i style="--v:${vz}%"></i><small>ztratíš ho</small></span>
+      ${vedle ? `<button class="btn small primary" data-mini='{"chytit":1}'>✋ Chytit ho!</button>` : ""}</div>
+    <p class="muted small">${M.muj_tah ? "Tah zadán — čeká se na ostatní." : (M.dosah > 1 ? "Klepni na světlé pole (až dvě pole). " : "Klepni na sousední světlé pole. ") + "Za sudem ▢ tě nikdo nevidí. Tečky ukazují, kudy Vojta šel — zkratkou ho dohoníš."}</p>`;
 }
 
 // 1.0-3-19: stavidla — šachta, odvodní štola, potok; každý tah jedno ovládání
@@ -312,7 +369,7 @@ function kpVyslech(R, M) {
   if (M.tazatel && M.ceka_soud) tl = `<p class="row"><b>Lže?</b><button class="btn small primary" data-mini='{"soud":"lez"}'>✋ Lže!</button><button class="btn small" data-mini='{"soud":"pravda"}'>✔ Věřím</button></p>`;
   else if (M.tazatel) tl = `<div class="kp-vs-otazky">${M.otazky.map((q) => `<button class="kp-volba" data-mini='{"otazka":${q.i}}'><span>„${esc(q.t)}“</span></button>`).join("")}</div>`;
   else tl = `<p class="muted">Ptá se <b>${esc(M.role.tazatel)}</b>${M.vidi_tik ? " — ty sleduj tvář a řekni mu, kdy lže." : "."}</p>`;
-  return `<div class="kp-vyslech"><div class="kp-vs-hl">${esc(M.kdo)} · otázka ${Math.min(M.kola.length + (M.ceka_soud ? 0 : 1), M.max)}/${M.max} · trpělivost <span class="kp-oko">${duv}</span></div>
+  return `<div class="kp-vyslech">${kpPortret(M.kdo, "velky")}<div class="kp-vs-hl">${esc(M.kdo)} · otázka ${Math.min(M.kola.length + (M.ceka_soud ? 0 : 1), M.max)}/${M.max} · trpělivost <span class="kp-oko">${duv}</span></div>
     <ol class="kp-vs-kola">${kola}</ol>${tl}
     ${R.solo ? "" : `<p class="muted small">Ptá se ${esc(M.role.tazatel)}, tvář sleduje ${esc(M.role.pozorovatel)}.</p>`}</div>`;
 }
@@ -333,24 +390,27 @@ function kpSifra(R, M) {
 }
 
 // 1.0-3-22: plížení — mřížka se strážemi a jejich pohledem v příštím kole
+// 1.0-3-75: plížení — červeně kam stráže vidí teď, šrafovaně kam se podívají po tahu (už se nemusí hádat)
 function kpPlizeni(R, M) {
   const ja = (M.hraci || []).find((x) => x.ja) || { p: [0, 0] };
-  const vidi = new Set(M.vidi.map((p) => p.join(",")));
+  const vidi = new Set(M.vidi.map((p) => p.join(","))), pristi = new Set((M.pristi || []).map((p) => p.join(",")));
   const H = M.mapa.length, W = M.mapa[0].length;
   const sipka = { l: "◀", p: "▶", n: "▲", d: "▼" };
   let cells = "";
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const c = M.mapa[y][x], k = x + "," + y;
     const st = M.straze.find((s) => s.p[0] === x && s.p[1] === y);
-    const kdo = M.hraci.filter((p) => p.p[0] === x && p.p[1] === y).map((p) => `<i class="kp-fig" style="--b:${p.barva}" title="${esc(p.jm)}"></i>`).join("");
+    const kdo = M.hraci.filter((p) => p.p[0] === x && p.p[1] === y).map((p) => `<i class="kp-fig${p.ja ? " ja" : ""}" style="--b:${p.barva}" title="${esc(p.jm)}"></i>`).join("");
     const lze = !M.doma && !M.muj_tah && c !== "#" && !st && Math.abs(x - ja.p[0]) + Math.abs(y - ja.p[1]) <= 1;
     const muj = M.muj_tah && M.muj_tah[0] === x && M.muj_tah[1] === y;
-    cells += `<button class="kp-pole p-${c === "#" ? "dum" : c === "u" ? "ukryt" : "ulice"}${vidi.has(k) ? " videno" : ""}${M.cil[0] === x && M.cil[1] === y ? " cil" : ""}${muj ? " muj" : ""}${lze ? " lze" : ""}" data-pole="${x},${y}"${lze ? "" : " disabled"}>${c === "u" ? "<s class=\"sud\"></s>" : ""}${st ? `<i class="kp-straz">${sipka[st.smer]}</i>` : ""}${kdo}</button>`;
+    cells += `<button class="kp-pole p-${c === "#" ? "dum" : c === "u" ? "ukryt" : "ulice"}${vidi.has(k) ? " videno" : ""}${pristi.has(k) ? " pristi" : ""}${M.cil[0] === x && M.cil[1] === y ? " cil" : ""}${muj ? " muj" : ""}${lze ? " lze" : ""}" data-pole="${x},${y}"${lze ? "" : " disabled"}>${c === "u" ? "<s class=\"sud\"></s>" : ""}${st ? `<i class="kp-straz${st.img ? " s-obr" : ""}" ${st.img ? `style="--obr:url('${IMG_BASE}${st.img}-m.webp')"` : ""} title="${esc(st.jm)}"><b>${sipka[st.smer]}</b></i>` : ""}${M.cil[0] === x && M.cil[1] === y ? "<s class=\"brana\">schody</s>" : ""}${kdo}</button>`;
   }
   const pop = `<span class="kp-oko">${[0, 1].map((i) => `<i class="${i < M.poplach ? "on" : ""}"></i>`).join("")}</span>`;
-  return `<div class="kp-mesto kp-tvrz" style="--w:${W}">${cells}</div>
-    <p class="row">Poplach ${pop} · kolo ${M.kolo + 1}/${M.max} ${M.doma ? "· jsi u cíle, čekáš na ostatní" : M.muj_tah ? "· tah zadán" : "· šipky ukazují, kam se stráže dívají teď — po tahu se otočí podle své obchůzky"}</p>
-    <p class="muted small">Červeně je, kam se stráže podívají po vašem tahu (šipka = směr). Ve stínu za sudy (▢) tě neuvidí.</p>`;
+  const otocky = M.straze.map((s) => `${esc(s.jm)} ${sipka[s.smer]} → ${sipka[s.pristi]}`).join(" · ");
+  return `<p class="kp-ul-varovani">Po tvém kroku se otočí: <b>${otocky}</b>. Šrafovaná pole uvidí pak — tam nestůj.</p>
+    <div class="kp-mesto kp-tvrz" style="--dl:url('${IMG_BASE}kampan/kp-tex-dlazba-m.webp');--st:url('${IMG_BASE}kampan/kp-tex-strecha-m.webp');--sud:url('${IMG_BASE}mini/kp-sud-m.webp');--w:${W}">${cells}</div>
+    <p class="row">Poplach ${pop} · kolo ${M.kolo + 1}/${M.max} ${M.doma ? "· jsi u schodů, čekáš na ostatní" : M.muj_tah ? "· tah zadán" : "· klepni na sousední světlé pole"}</p>
+    <p class="muted small">Červeně = vidí teď, šrafovaně = uvidí po tahu. Za sudem ▢ tě nikdo nevidí. Dojdi ke schodům na pavlač.</p>`;
 }
 
 function kpBoj(R, B) {
@@ -373,6 +433,7 @@ function wireKp(box) {
     const d = {};
     if (b.dataset.solo != null) d.solo = b.dataset.solo === "1";
     if (b.dataset.rid) { d.rid = b.dataset.rid; d.ano = b.dataset.ano === "1"; }
+    if (b.dataset.n) { d.n = Number(b.dataset.n); d.ano = b.dataset.ano === "1"; }
     if (b.dataset.kp === "kampan_zalozit") Zvuk.sfx("dvere");
     kampanAkce(b.dataset.kp, d);
   });
@@ -387,14 +448,11 @@ function wireKp(box) {
     if (d.kladivo === "uder") Zvuk.sfx("kovadlina");
     kampanAkce("kampan_mini", { data: d });
   });
-  // váhy: výběr groše a miska
-  box.querySelectorAll("[data-vg]").forEach((b) => b.onclick = () => { const i = Number(b.dataset.vg); KAMP.pick.vahy = KAMP.pick.vahy === i ? null : i; kampanKresli(); });
-  box.querySelectorAll("[data-vmis]").forEach((b) => b.onclick = () => {
-    if (KAMP.pick.vahy == null) { toast("Nejdřív klepni na groš."); return; }
-    const i = KAMP.pick.vahy; KAMP.pick.vahy = null; Zvuk.sfx("mince");
-    kampanAkce("kampan_mini", { data: { miska: b.dataset.vmis === "x" ? null : b.dataset.vmis, gros: i } });
-  });
-  box.querySelectorAll("[data-vukaz]").forEach((vuk) => vuk.onclick = () => { const i = KAMP.pick.vahy; KAMP.pick.vahy = null; kampanAkce("kampan_mini", { data: { ukazat: i, smer: vuk.dataset.vukaz === "tezsi" ? "tezsi" : "lehci" } }); });
+  // váhy (1.0-3-75): groš se přetáhne na misku / pult (myší i prstem), klepnutí ho posune pult → levá → pravá → pult
+  box.querySelectorAll(".kp-mince[data-vg]").forEach((b) => { b.onclick = null; b.onpointerdown = (ev) => kpTahni(ev, b); });
+  const vsm = box.querySelector("[data-vsmaz]");
+  if (vsm) vsm.onclick = async () => { const M = KAMP.st.rel.mini; for (const i of [...M.misky.l, ...M.misky.r]) await kampanAkce("kampan_mini", { data: { gros: i, miska: null } }); };
+  box.querySelectorAll("[data-zv]").forEach((b) => b.onclick = () => { const i = Number(b.dataset.zv); KAMP.pick.zv = KAMP.pick.zv === i ? null : i; Zvuk.sfx("mince"); kampanKresli(); });
   box.querySelectorAll("[data-pole]").forEach((b) => b.onclick = () => { const [x, y] = b.dataset.pole.split(",").map(Number); Zvuk.sfx("klik"); kampanAkce("kampan_mini", { data: { x, y } }); });
   box.querySelectorAll("[data-cil]").forEach((b) => b.onclick = () => { KAMP.pick.cil = Number(b.dataset.cil); kampanKresli(); });
   box.querySelectorAll("[data-boj]").forEach((b) => b.onclick = () => {
@@ -418,10 +476,60 @@ function wireKp(box) {
   if (pus) pus.onclick = () => { const i = Number(pus.dataset.pustit); Zvuk.sfx("klik"); kampanAkce("kampan_mini", { data: { kolik: i, pos: kpJazPoz() } }); };
 }
 
+function kpTahni(ev, b) {
+  if (b.disabled) return;
+  ev.preventDefault();
+  const i = Number(b.dataset.vg), M = (KAMP.st.rel || {}).mini || {};
+  const kde = (M.misky || { l: [], r: [] }).l.includes(i) ? "l" : M.misky.r.includes(i) ? "r" : "pult";
+  const x0 = ev.clientX, y0 = ev.clientY;
+  let duch = null, cil = null;
+  const pohyb = (e) => {
+    if (!duch && Math.hypot(e.clientX - x0, e.clientY - y0) < 7) return;
+    if (!duch) { duch = b.cloneNode(true); duch.classList.add("kp-duch"); document.body.append(duch); b.classList.add("tazeny"); KAMP.busy = true; }
+    duch.style.left = e.clientX + "px"; duch.style.top = e.clientY + "px";
+    duch.style.display = "none"; const pod = document.elementFromPoint(e.clientX, e.clientY); duch.style.display = "";
+    const t = pod && pod.closest("[data-cil]");
+    document.querySelectorAll("[data-cil].kp-nad").forEach((x) => x !== t && x.classList.remove("kp-nad"));
+    if (t) t.classList.add("kp-nad");
+    cil = t ? t.dataset.cil : null;
+  };
+  const konec = () => {
+    removeEventListener("pointermove", pohyb); removeEventListener("pointerup", konec); removeEventListener("pointercancel", konec);
+    document.querySelectorAll(".kp-nad").forEach((x) => x.classList.remove("kp-nad"));
+    if (duch) { duch.remove(); b.classList.remove("tazeny"); KAMP.busy = false; }
+    let kam;
+    if (!duch) kam = kde === "pult" ? "l" : kde === "l" ? "r" : null;      // klepnutí
+    else if (cil && cil !== kde) kam = cil === "pult" ? null : cil;
+    else return;
+    Zvuk.sfx("mince");
+    kampanAkce("kampan_mini", { data: { gros: i, miska: kam } });
+  };
+  addEventListener("pointermove", pohyb); addEventListener("pointerup", konec); addEventListener("pointercancel", konec);
+}
+
+function kpVahyXY(s, uhel) {                 // poloha háčku na konci ramene (v % šířky / výšky scény 4:3)
+  const rad = uhel * Math.PI / 180, L = 33, z = s === "l" ? -1 : 1;
+  return [50 + z * L * Math.cos(rad), 20 + z * L * Math.sin(rad) * 1.333];
+}
+function kpVahyAnim(box) {
+  const sc = box.querySelector(".kp-vahy-hra");
+  if (!sc) return;
+  const cil = Number(sc.dataset.uhel || 0);
+  if (cil === (KAMP.vahyUhel ?? 0)) return;
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    const ram = sc.querySelector(".kp-vh-rameno");
+    if (ram) ram.style.transform = `translateX(-50%) rotate(${cil}deg)`;
+    sc.querySelectorAll(".kp-vh-miska").forEach((m, k) => { const [x, y] = kpVahyXY(k ? "r" : "l", cil); m.style.left = x + "%"; m.style.top = y + "%"; });
+    if (cil) Zvuk.sfx("mince");
+    KAMP.vahyUhel = cil;
+  }));
+}
+
 // páčení: jazýček jezdí tam a zpět (trojúhelníková vlna 2,4 s); pozice se čte při stisku
 function kpJazPoz() { const t = (performance.now() % 2400) / 2400; return Math.round((t < 0.5 ? t * 2 : 2 - t * 2) * 1000) / 10; }
 function kpMiniPo(box, M) {
   cancelAnimationFrame(KAMP.anim || 0);
+  if (M.typ === "vahy") return kpVahyAnim(box);
   if (M.typ !== "paceni") return;
   const krok = () => {
     const p = kpJazPoz();
