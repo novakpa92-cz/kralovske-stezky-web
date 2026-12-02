@@ -7324,6 +7324,7 @@ VIEWS.obchod = async (view) => {
       ${data.vztah ? `<div class="ob-vztah ${esc(data.vztah.st)}" title="${esc(L(["Deník → Vztahy → Lidé ve městě", "Journal → Relationships"]))}"><small>${esc(L(["Vztah k tobě", "Attitude to you"]))}</small>
         <b>${esc(data.vztah.jm + (data.vztah.zap ? " 🔒" : ""))}</b><span class="li-body ${esc(data.vztah.st)}"><i style="left:50%;width:${Math.abs(data.vztah.b || 0) / 2}%;${(data.vztah.b || 0) < 0 ? "transform:translateX(-100%)" : ""}"></i></span><em>${esc(data.vztah.txt)}</em>${data.vztah.souper ? `<em class="ob-souper">⚔️ ${esc(data.vztah.souper)}</em>` : ""}${data.vztah.dalsi && !data.vztah.zap ? `<em class="dim">${esc(L([`do stupně ${data.vztah.dalsi.jm} chybí ${data.vztah.dalsi.chybi}`, `${data.vztah.dalsi.chybi} to ${data.vztah.dalsi.jm}`]))}</em>` : ""}</div>` : ""}
       ${drobnaHtml(data.vztah && data.vztah.drobna)}
+      ${data.smuggler && data.tip_cena ? `<div class="row ps-tip"><button class="btn danger" id="pstip" title="${esc(L(["Pašerák prozradí nejplnější cizí truhlu — ve vloupání v hostinci bude označená ⭐", "The smuggler names the fullest chest in town"]))}">${esc(L(["🕵️ Tip na plnou truhlu · ", "🕵️ Tip on a full chest · "]) + t("coins", data.tip_cena))}</button></div>` : ""}
       <div class="row">${DILNA[shopId] !== undefined ? `<button class="btn" id="oprava" title="${esc(L(["Opotřebená výbava zpět na 100 %, zušlechtění nasazené", "Worn gear back to 100 %, improve what you wear"]))}">${esc(L(["Opravit a zušlechtit", "Repair and improve"]))}</button>` : ""}
       <input class="search" id="shop-q" type="search" placeholder="${esc(t("search"))}"></div></div>
     <div class="obchod-prepinac${data.prebarvit || data.lecba ? " tri" : ""}" role="tablist">
@@ -7339,6 +7340,8 @@ VIEWS.obchod = async (view) => {
         <p class="muted small">${esc(L(["Každý obchodník dá nejvíc za své zboží, jinde jen polovic.", "Each merchant pays most for his own trade."]))}</p>
         <div class="items" id="shop-mine"></div></div>
     </div>`));
+  const pst = $("#pstip"); if (pst) pst.onclick = () => { pst.disabled = true;   // 1.0-3-76: tip na plnou truhlu
+    call("paserak_tip", {}).then((r) => { Zvuk.sfx("mince"); toast(noEmoji(r.text).replace(/\*\*/g, "")); S.me.coins -= data.tip_cena; render(); }).catch(() => { pst.disabled = false; }); };
   box.querySelectorAll("[data-drobna]").forEach((b) => b.onclick = () => { b.disabled = true;   // 1.0-3-38: drobná zakázka
     call(b.dataset.drobna, { shop: shopId }).then((r) => { Zvuk.sfx("mince"); toast(r.text); render(); }).catch(() => { b.disabled = false; }); });
   box.querySelectorAll("[data-strana]").forEach((b) => b.onclick = () => {   // r27-11: na mobilu Koupit / Prodat přepínačem (bez dlouhého scrollování)
