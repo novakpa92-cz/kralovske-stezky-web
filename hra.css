@@ -5468,19 +5468,33 @@ body.tah-bezi [data-drop],body.tah-bezi .truhla-sloupce>.panel{outline:2px dashe
 /* 1.0-3-75: šnečí závod */
 .snek-panel{background:linear-gradient(#1c140ce8,#1c140cf2),var(--obr,none);}
 .snek-hl{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
-.snek-trat{display:flex;flex-direction:column;gap:6px;background:linear-gradient(90deg,#5b3e1c,#7a5a2a 50%,#5b3e1c);border-radius:8px;padding:8px;box-shadow:inset 0 0 20px #000a}
+.snek-trat{display:flex;flex-direction:column;gap:0;background:linear-gradient(#0000001a,#00000033),var(--prkno,linear-gradient(90deg,#5b3e1c,#7a5a2a 50%,#5b3e1c)) center/cover;border:1px solid #6b5631;border-radius:3px;padding:6px 10px;box-shadow:inset 0 0 30px #000c}
 .snek-draha{display:grid;grid-template-columns:minmax(90px,150px) 1fr;align-items:center;gap:8px}
-.snek-jm{font-size:.85rem;color:#f6e7c1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.snek-jm{font:600 .85rem var(--serif);color:#f6e7c1;text-shadow:0 1px 3px #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .snek-jm i,.snek-volba i{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--b);margin-right:5px;vertical-align:middle}
-.snek-pruh{position:relative;height:42px;border-bottom:2px dashed #e9d29a55;background:repeating-linear-gradient(90deg,#00000014 0 18px,transparent 18px 36px)}
-.snek-cil{position:absolute;right:3%;top:0;bottom:0;width:4px;background:repeating-linear-gradient(#fff 0 6px,#111 6px 12px)}
+.snek-pruh{position:relative;height:46px;border-bottom:2px solid #f3eee2aa;filter:none}.snek-draha:last-child .snek-pruh{border-bottom:0}
+.snek-draha:first-child .snek-pruh{border-top:2px solid #f3eee2aa}
+.snek-cil{position:absolute;right:3%;top:-2px;bottom:-2px;width:6px;background:#f3eee2;opacity:.85;box-shadow:0 0 3px #fff8;border-radius:2px}
 .snek{position:absolute;bottom:2px;transform:translateX(-10%);transition:none}
 .snek img{height:38px;filter:drop-shadow(0 2px 2px #000a)}
 .snek .snek-em{font-size:30px}
 .snek em{position:absolute;left:30%;top:-6px;font-style:normal;font-weight:700;font-size:.7rem;background:var(--b,#c9a24a);color:#fff;border-radius:50%;width:16px;height:16px;display:flex;align-items:center;justify-content:center}
 .snek-draha .snek em{background:var(--b)}
 .snek-udalost{min-height:1.4em;font-style:italic;color:var(--gold2);margin:6px 0}
-.snek-sazka{background:#2b2115;border-radius:8px;padding:8px 10px;margin-top:6px}.snek-sazka .row{flex-wrap:wrap;gap:6px;margin:6px 0}
+.snek-sazka{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(240px,1fr);gap:14px;margin-top:10px}
+.snek-sk{border:1px solid #6b5631;border-radius:3px;background:#140d08e8;padding:12px 14px}
+.snek-sk h4{margin:0 0 10px;font:600 .8rem var(--serif);letter-spacing:.16em;text-transform:uppercase;color:var(--gold2);border-bottom:1px solid #8a6a3c55;padding-bottom:6px}
+.snek-karty{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.snek-karta{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 6px 8px;border:1px solid #6b5631;border-top:3px solid var(--b);border-radius:3px;background:#1a110acc;color:#f1e2bd;font-family:var(--serif);cursor:pointer;transition:transform .15s,border-color .15s}
+.snek-karta:hover{transform:translateY(-2px)}
+.snek-karta img{height:40px;filter:drop-shadow(0 2px 2px #000a)}.snek-karta .snek-em{font-size:28px}
+.snek-karta b{font-size:.82rem;text-align:center;line-height:1.15}
+.snek-karta.vyb{border-color:#c9a45c;box-shadow:0 0 0 1px #c9a45c,0 0 14px #c9a45c44;background:#2a1c11}
+.snek-kc{position:absolute;left:6px;top:4px;width:18px;height:18px;border-radius:50%;background:var(--b);color:#fff;font:700 .7rem var(--serif);display:grid;place-items:center}
+.snek-vklady{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.snek-souhrn{display:flex;flex-direction:column;gap:10px;border-top:1px dashed #8a6a3c55;padding-top:10px;font-family:var(--serif)}
+.snek-souhrn .btn{align-self:stretch}
+@media (max-width:760px){.snek-sazka{grid-template-columns:1fr}.snek-karty{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .terc-10 .tz-pas{}.terc-10.klik .tz-z:hover{fill:#ffe9a855;stroke:#ffd27a;stroke-width:.4;stroke-dasharray:none}
 
 /* 1.0-3-75: Strašidelný dům — stejné prvky jako ostatní sázky (panel, kurz, chip, výdrž), jen ponuřejší */
@@ -5604,3 +5618,12 @@ body.tah-bezi [data-drop],body.tah-bezi .truhla-sloupce>.panel{outline:2px dashe
 .por-stupne.obr .por-st.m1 .por-medaile i{--my:63%}.por-stupne.obr .por-st.m2 .por-medaile i{color:#1e2430}.por-stupne.obr .por-st.m3 .por-medaile i{color:#2a140a}
 .por-stupne.obr .por-st b{text-shadow:0 2px 4px #000}
 @media (max-width:600px){.por-stupne.obr{margin-top:150px}.por-stupne.obr .por-medaile{width:46px}.por-stupne.obr .por-st.m1 .por-medaile{width:58px}.por-stupne.obr .por-st b{font-size:.9rem}}
+
+/* 1.0-3-75 (Pavel): šnečí dráha — prkna z hospody, dráhy, start a cíl křídou */
+.snek-trat{position:relative;padding:28px 10px 8px}
+.snek-trat::before,.snek-trat::after{position:absolute;top:6px;font:700 .8rem var(--serif);letter-spacing:.3em;color:#f3eee2dd;text-shadow:0 0 2px #fff6;transform:rotate(-2deg)}
+.snek-trat::before{content:"START";left:calc(var(--jm-w,150px) + 14px)}
+.snek-trat::after{content:"CÍL";right:2%}
+.snek-pruh::before{content:"";position:absolute;left:0;top:-2px;bottom:-2px;width:4px;background:#f3eee2;opacity:.8;border-radius:2px;box-shadow:0 0 3px #fff8}
+.snek-pruh{border-bottom-style:solid;border-image:none}
+.snek-draha .snek-pruh{background-image:radial-gradient(#ffffff10 1px,transparent 1.5px);background-size:9px 7px}

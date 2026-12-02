@@ -9854,7 +9854,7 @@ document.addEventListener("click", (e) => {
 const SNEK = { st: null, timer: null, anim: 0, t0: 0, sazka: { snek: null, vklad: 5 } };
 VIEWS.snek = async (view) => {
   clearInterval(SNEK.timer); cancelAnimationFrame(SNEK.anim);
-  const obr = artReady("domov/sazky-snek-draha") ? "domov/sazky-snek-draha" : "mesto-hostinec";
+  const obr = "domov/sazky-snek-draha";                 // 1.0-3-75: malovaná dráha (dřív hostinec, než se obrázek načetl)
   view.replaceChildren(h(`<div class="skop-hlava" style="--obr:url('${IMG_BASE}${obr}.webp')"><h2>${esc(L(["Šnečí závod", "Snail race"]))}</h2>
       <p>${esc(L(["Na prkně mezi dvěma sudy leze pět šneků. Kdo první přeleze křídovou čáru, vyhrál — a s ním ten, kdo na něj vsadil.", "Five snails crawl along a plank. First over the chalk line wins."]))}</p></div>
     <div class="panel snek-panel" id="snek"><div class="empty">…</div></div>
@@ -9879,16 +9879,22 @@ function snekKresli() {
   const moje = z.moje ? `<p class="snek-moje">${esc(L(["Tvoje sázka: ", "Your bet: "]))}<b>${esc(t("coins", z.moje.vklad))}</b> ${esc(L(["na", "on"]))} <b style="color:${z.barvy[z.moje.snek]}">${esc(z.jmena[z.moje.snek])}</b>
       ${z.faze === "vysledek" ? (z.moje.vyhra ? ` — <b class="hod-ok">${esc(L(["vyhráváš ", "you win "]) + z.moje.vyhra + " gr.!")}</b>` : ` — <span class="hod-ne">${esc(L(["prohra.", "lost."]))}</span>`) : ""}</p>` : "";
   let ovl = "";
-  if (z.faze === "sazky" && !z.moje) {
-    ovl = `<div class="snek-sazka"><p><b>${esc(L(["Na koho vsadíš?", "Pick your snail"]))}</b> <span class="muted small">${esc(L([`výhra ${String(z.vyhra).replace(".", ",")}× vklad`, `pays ${z.vyhra}×`]))}</span></p>
-      <div class="row">${z.jmena.map((jm, i) => `<button class="btn small snek-volba${SNEK.sazka.snek === i ? " primary" : ""}" data-sv="${i}" style="--b:${z.barvy[i]}"><i></i>${esc(jm)}</button>`).join("")}</div>
-      <div class="row">${z.vklady.map((v) => `<button class="btn small${SNEK.sazka.vklad === v ? " primary" : ""}" data-vk="${v}">${v} gr.</button>`).join("")}
-        <button class="btn primary" data-vsadit${SNEK.sazka.snek == null ? " disabled" : ""}>🪙 ${esc(L(["Vsadit", "Bet"]))}</button></div></div>`;
+  if (z.faze === "sazky" && !z.moje) {                 // 1.0-3-75 (Pavel): dvě části — Na koho sázíš · Kolik sázíš — a souhrn s tlačítkem
+    const sn = SNEK.sazka.snek, vk = SNEK.sazka.vklad;
+    ovl = `<div class="snek-sazka">
+      <div class="snek-sk"><h4>${esc(L(["1 · Na koho sázíš", "1 · Pick a snail"]))}</h4>
+        <div class="snek-karty">${z.jmena.map((jm, i) => `<button class="snek-karta${sn === i ? " vyb" : ""}" data-sv="${i}" style="--b:${z.barvy[i]}">
+          <span class="snek-kc">${i + 1}</span>${snekImg}<b>${esc(jm)}</b></button>`).join("")}</div></div>
+      <div class="snek-sk"><h4>${esc(L(["2 · Kolik sázíš", "2 · Stake"]))}</h4>
+        <div class="snek-vklady">${z.vklady.map((v) => `<button class="chip${vk === v ? " on" : ""}" data-vk="${v}">${v} gr.</button>`).join("")}</div>
+        <div class="snek-souhrn">${sn == null ? `<span class="muted">${esc(L(["Vyber šneka vlevo.", "Pick a snail."]))}</span>`
+          : `<span>${esc(L(["Sázíš ", "Bet "]))}<b>${vk} gr.</b> ${esc(L(["na", "on"]))} <b style="color:${z.barvy[sn]}">${esc(z.jmena[sn])}</b><br><small class="muted">${esc(L([`Když vyhraje, dostaneš ${Math.round(vk * z.vyhra)} gr. (${String(z.vyhra).replace(".", ",")}× vklad).`, `Pays ${Math.round(vk * z.vyhra)} gr.`]))}</small></span>`}
+          <button class="btn primary" data-vsadit${sn == null ? " disabled" : ""}>🪙 ${esc(L(["Vsadit", "Bet"]))}</button></div></div></div>`;
   }
   const hl = z.faze === "sazky" ? L([`Sázky běží — start za ${z.do_startu} s`, `Betting — start in ${z.do_startu} s`]) : z.faze === "zavod" ? L(["Šneci lezou!", "They're off!"])
     : L([`Vyhrál ${z.jmena[z.vitez]}! Další závod za ${z.do_dalsiho} s`, `${z.jmena[z.vitez]} wins!`]);
   box.innerHTML = `<div class="snek-hl"><b>${esc(hl)}</b><span class="muted small">${esc(L(["sázek: ", "bets: "]) + z.sazek)}</span></div>
-    <div class="snek-trat">${drahy}</div><p class="snek-udalost" id="snek-ud">&nbsp;</p>${moje}${ovl}
+    <div class="snek-trat" style="--prkno:url('${IMG_BASE}domov/snek-prkno.webp')">${drahy}</div><p class="snek-udalost" id="snek-ud">&nbsp;</p>${moje}${ovl}
     ${z.historie && z.historie.length ? `<p class="muted small">${esc(L(["Minulé závody: ", "Past races: "]))}${z.historie.map((x) => esc(x.vitez)).join(" · ")}</p>` : ""}`;
   box.querySelectorAll("[data-sv]").forEach((b) => b.onclick = () => { SNEK.sazka.snek = Number(b.dataset.sv); Zvuk.sfx("klik"); snekKresli(); });
   box.querySelectorAll("[data-vk]").forEach((b) => b.onclick = () => { SNEK.sazka.vklad = Number(b.dataset.vk); Zvuk.sfx("mince"); snekKresli(); });
