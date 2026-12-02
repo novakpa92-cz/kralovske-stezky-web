@@ -5589,3 +5589,18 @@ body.tah-bezi [data-drop],body.tah-bezi .truhla-sloupce>.panel{outline:2px dashe
 .nl-cil{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;border:1px solid #6b5631;border-radius:6px;background:#1a110acc;font-family:var(--serif)}
 .nl-cil span{font:700 1.2rem var(--serif);color:var(--gold2)}
 .nl-ovl{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+
+/* 1.0-3-75 (Pavel): pořadí — malované medaile a stupně vítězů; jména stojí přímo na stupních */
+.por-stupne.obr{position:relative;display:block;max-width:720px;margin:170px auto 6px;padding:0}
+.por-podium{display:block;width:100%;height:auto;filter:drop-shadow(0 8px 14px #000a)}
+.por-stupne.obr .por-st{position:absolute;left:calc(var(--sx) - 16%);width:32%;bottom:var(--sy);gap:0}
+.por-stupne.obr .por-st[style*="--i:0"]{--sx:15.5%;--sy:63%}
+.por-stupne.obr .por-st[style*="--i:1"]{--sx:49%;--sy:97%}
+.por-stupne.obr .por-st[style*="--i:2"]{--sx:82.5%;--sy:48%}
+.por-stupne.obr .por-medaile{position:relative;width:64px;height:auto;background:none;box-shadow:none;border-radius:0;margin:0 0 2px}
+.por-stupne.obr .por-st.m1 .por-medaile{width:80px}
+.por-stupne.obr .por-medaile img{width:100%;display:block;filter:drop-shadow(0 4px 6px #000c)}
+.por-stupne.obr .por-medaile i{position:absolute;left:50%;top:var(--my,68%);transform:translate(-50%,-50%);font:700 1.25rem var(--serif);font-style:normal;color:#2a1a08;text-shadow:0 1px 0 #fff6}
+.por-stupne.obr .por-st.m1 .por-medaile i{--my:63%}.por-stupne.obr .por-st.m2 .por-medaile i{color:#1e2430}.por-stupne.obr .por-st.m3 .por-medaile i{color:#2a140a}
+.por-stupne.obr .por-st b{text-shadow:0 2px 4px #000}
+@media (max-width:600px){.por-stupne.obr{margin-top:130px}.por-stupne.obr .por-medaile{width:46px}.por-stupne.obr .por-st.m1 .por-medaile{width:58px}.por-stupne.obr .por-st b{font-size:.9rem}}
