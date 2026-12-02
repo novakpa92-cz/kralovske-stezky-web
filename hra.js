@@ -4080,15 +4080,19 @@ const PLACES = {
       { go: "predat", obr: "mesto-trziste", n: ["Předat hráči", "Give to a player"], d: ["Pošli věc jinému hráči", "Hand an item to another player"] },   // 1.0-3-37
       { go: "kapsa/trziste", obr: "mesto-trziste", n: ["Sáhnout do cizího měšce", "Pick a pocket"], d: ["Jen lapka · v tlačenici na trhu", "Thief only"], when: (m) => m.origin === "lapka" },   // 1.0-3-41
       { go: "obchod/Pašerák", obr: "mesto-paserak", n: ["Pašerák", "Smuggler"], d: ["Jen v noci", "Night only"] }] },
-  apatyka: { img: "domov/podnik-apatyka", n: ["Tvá apatyka", "Your apothecary"], say: ["Křivule, hmoždíře a bylinková zahrádka — tvoje dílna.", "Alembics, mortars and a herb garden — your workshop."],
+  apatyka: { redirect: (m) => m.business && BIZ_BACK[BIZT()] === "misto/apatyka" ? "podnik" : "",   // 1.0-3-83 (Pavel): vlastní podnik = rovnou dílna jako místnost
+    img: "domov/podnik-apatyka", n: ["Tvá apatyka", "Your apothecary"], say: ["Křivule, hmoždíře a bylinková zahrádka — tvoje dílna.", "Alembics, mortars and a herb garden — your workshop."],
     opts: PODNIK_KARTY },
-  dilna: { img: "domov/podnik-strelmistrova-dilna", n: ["Tvá střelmistrova dílna", "Your bowyer's workshop"], say: ["Ponk, napínací stolice a sudy s pery — tvoje dílna.", "Bench, bending stool and barrels of feathers."],
+  dilna: { redirect: (m) => m.business && BIZ_BACK[BIZT()] === "misto/dilna" ? "podnik" : "",   // 1.0-3-83 (Pavel): vlastní podnik = rovnou dílna jako místnost
+    img: "domov/podnik-strelmistrova-dilna", n: ["Tvá střelmistrova dílna", "Your bowyer's workshop"], say: ["Ponk, napínací stolice a sudy s pery — tvoje dílna.", "Bench, bending stool and barrels of feathers."],
     opts: PODNIK_KARTY },
   // r27-4: Kovárna na mapě je podnik kováře — zamčená, dokud si ji nekoupí; kovář prodává na tržišti
-  kovar: { img: "domov/podnik-kovarna", n: ["Tvá kovárna", "Your smithy"], say: ["Výheň, kovadlina a měchy — tvoje dílna.", "Forge, anvil and bellows — your workshop."],
+  kovar: { redirect: (m) => m.business && BIZ_BACK[BIZT()] === "misto/kovar" ? "podnik" : "",   // 1.0-3-83 (Pavel): vlastní podnik = rovnou dílna jako místnost
+    img: "domov/podnik-kovarna", n: ["Tvá kovárna", "Your smithy"], say: ["Výheň, kovadlina a měchy — tvoje dílna.", "Forge, anvil and bellows — your workshop."],
     opts: PODNIK_KARTY.map((o) => ({ ...o, when: (m) => m.origin === "kovar" && m.business })) },
   // 1.0-3-67 (Pavel): krejčovská dílna — podnik pro všechny původy (úr. 8, pověst Vážený, 1 400 gr.), každý jen jeden podnik
-  krejcovna: { img: "mesto-krejcovna", n: ["Krejčovská dílna", "Tailor's workshop"], say: ["Šicí stůl, napínací rámy a kádě s barvivem.", "A sewing table, stretching frames and dye vats."],
+  krejcovna: { redirect: (m) => m.business && BIZ_BACK[BIZT()] === "misto/krejcovna" ? "podnik" : "",   // 1.0-3-83 (Pavel): vlastní podnik = rovnou dílna jako místnost
+    img: "mesto-krejcovna", n: ["Krejčovská dílna", "Tailor's workshop"], say: ["Šicí stůl, napínací rámy a kádě s barvivem.", "A sewing table, stretching frames and dye vats."],
     opts: [
       ...PODNIK_KARTY.map((o) => ({ ...o, when: (m) => BIZT() === "krejci" && m.business })),
       { cid: "ks:hall:shop:krejci", ic: "🧵", obr: "mesto-krejcovna", n: ["Koupit dílnu", "Buy the workshop"], d: ["1 400 gr. · šiješ, spravuješ a vylepšuješ oděvy, pláště a látkové zbroje · denně 2× len", "1,400 gr."],
@@ -4186,7 +4190,7 @@ const PLACES = {
       { go: "obchod/Starý lovčí", ic: "🥩", obr: "domov/nahled-brana-lovci", n: ["Starý lovčí Hynek", "Hynek the old huntsman"], d: ["Maso, kůže, šípy a návnady · lekce lovectví pro lovčí", "Meat, hides, arrows, bait · hunting lessons"] },   // 1.0-3-29 (Pavel)
       { go: "ohniste", ic: "🔥", obr: "domov/nahled-brana-ohniste", n: ["Ohniště", "Campfire"], d: ["Opeč si syrové maso — zdarma, jen ať se nepřipálí", "Roast raw meat — free, just don't burn it"] },   // 1.0-3-66 (Pavel)
       { sect: ["Za hradbami", "Outside the walls"] },          // r27-4: vidět jsou vždy, otevřít jdou až po koupi
-      ...PODNIK_KARTY.map((o) => ({ ...o, n: { podnikprace: ["Výroba na usedlosti", "Farm crafting"], podnikuloziste: ["Komora usedlosti", "Farm storage"], podnikstav: ["Stav usedlosti", "Farm upkeep"] }[o.go], when: (m) => m.origin === "sedlak" && m.business })),
+      { go: "podnik", ic: "🏠", obr: "domov/podnik-usedlost", n: ["Dílna usedlosti", "Farm workshop"], d: ["Vybavení, výroba, komora a správa", "Equipment, crafting, storage, upkeep"], when: (m) => m.origin === "sedlak" && m.business },   // 1.0-3-83
       { go: "statek", ic: "🌾", obr: "domov/podnik-usedlost", n: ["Usedlost", "Farmstead"], d: ["Statek sedláka: pole, chlév, dvůr a výroba.", "The peasant's farm: fields, barn, yard"],
         lock: (m) => !(m.origin === "sedlak" && m.business), why: (m) => m.origin === "sedlak" ? ["Usedlost si koupíš na radnici (Nemovitosti → Koupit podnik).", "Buy the farmstead at the town hall."] : ["Usedlost je podnik pro sedláky.", "The farmstead belongs to peasants."] },
       { go: "domov", ic: "🛖", obr: "domov/chalupa-venku", n: ["Chalupa", "Cottage"], d: ["Roubená chalupa: spánek, jídlo ze spíže, vaření a truhla.", "Log cottage outside the walls"],
@@ -4599,7 +4603,7 @@ VIEWS.misto = (view) => {
   const p0 = PLACES[S.arg];
   const p = p0 && S.me.podnik_jmeno && BIZ_BACK[BIZT()] === "misto/" + S.arg && S.arg !== "brana" ? { ...p0, n: [S.me.podnik_jmeno, S.me.podnik_jmeno] } : p0;   // 1.0-1: vlastní jméno podniku
   if (!p || (S.arg === "dum" && S.me.house !== "dum") || (PODNIK_ZAMEK[S.arg] && PODNIK_ZAMEK[S.arg]())) { go("mesto"); return; }
-  { const rd = typeof p.redirect === "function" ? p.redirect(S.me) : p.redirect; if (rd) { go(rd); return; } }   // 1.0-3-41: lapka vidí ve směnárně i loupež
+  { const rd = typeof p.redirect === "function" ? p.redirect(S.me) : p.redirect; if (rd) { NAV.cur = NAV.stack.length ? NAV.stack.pop() : "mesto"; go(rd); return; } }   // 1.0-3-83: přesměrování se do historie nezapíše (Zpět by vedlo zpátky sem)   // 1.0-3-41: lapka vidí ve směnárně i loupež
   if (typeof DOMOV !== "undefined") DOMOV.zpet = S.arg === "dum" || S.arg === "brana" ? "misto/" + S.arg : "";   // 1.0-1-5: kam vede Zpět z podstránek domova
   const card = (o) => {
     if (o.shop) {
@@ -6085,9 +6089,14 @@ VIEWS.domov = async (view) => {   // 1.0-3-78 (Pavel): přehledně — vlevo mí
   DOMOV_REZIM.upravit = up;
   if (!R.kusy.some((k) => k.klic === DOMOV_ED.vyber)) DOMOV_ED.vyber = "";
   if (DOMOV_ED.vynest !== DOMOV_ED.vyber) DOMOV_ED.vynest = "";
-  const zalozky = D.rooms.length > 1 ? `<div class="ms-zalozky">${D.rooms.map((r) => `<button class="btn small${r.key === room ? " on" : ""}" data-room="${esc(r.key)}">${esc(L(ROOM_NAZ[r.key] || [r.key, r.key]))}</button>`).join("")}</div>` : "";
+  const zalozky = "";   // 1.0-3-83 (Pavel): místnosti jako dlaždice s náhledem v pravém panelu (jako dřív)
+  const pokojImg = (r) => chal ? (artReady("domov/chalupa-svetnice") ? "domov/chalupa-svetnice" : "domov/dum-svetnice") : r === "světnice" ? "domov/dum-svetnice" : ROOM_IMG[r] || "domov/dum-svetnice";
+  const mistnosti = D.rooms.length > 1 ? `<div class="dm-mistnosti">${D.rooms.map((r) => `<button class="dm-mist${r.key === room ? " on" : ""}" data-room="${esc(r.key)}">
+      <span class="dm-nah" style="background-image:url('${ART_SRC(domovStena(D, r.key, pokojImg(r.key)))}')"></span>
+      <span class="dm-mtxt"><b>${esc(L(ROOM_NAZ[r.key] || [r.key, r.key]))}</b><small>${esc(r.used + " / " + r.slots + L([" míst", " slots"]))}</small>
+      <em>${esc(r.kusy.map((x) => x.name).join(", ") || L(["prázdná", "empty"]))}</em></span></button>`).join("")}</div>` : "";
   view.replaceChildren(h(`<div class="scene dm-scena pudorys ms-scena">
-      <div class="ms-hlava">${zalozky}<div class="ms-rezim"><button class="btn small${up ? "" : " on"}" data-msrez="0">${esc(L(["Používat", "Use"]))}</button><button class="btn small${up ? " on" : ""}" data-msrez="1">${esc(L(["Upravit místnost", "Arrange"]))}</button></div></div>
+      <div class="ms-hlava"><b class="ms-nazev">${esc(L(ROOM_NAZ[room] || ["Domov", "Home"]))}</b><div class="ms-rezim"><button class="btn small${up ? "" : " on"}" data-msrez="0">${esc(L(["Používat", "Use"]))}</button><button class="btn small${up ? " on" : ""}" data-msrez="1">${esc(L(["Upravit místnost", "Arrange"]))}</button></div></div>
       <div class="ms-mist ${up ? "uprav" : "pouzij"}" id="msmist"></div>
       <div class="ms-pata"><b>${esc(L(ROOM_NAZ[room] || ["Domov", "Home"]))}</b> <span class="muted">${esc(D.teplota + " °C · " + D.teplota_slovem + " · " + L(["útulnost ", "cosy "]) + D.utulnost + " %")}</span>
         <small class="muted">${esc(up ? L(["Klikni na kus a táhni ho. Zlatý roh = velikost, R = otočit, F = překlopit.", "Click and drag. Gold corner = size, R = rotate, F = flip."]) : R.kusy.length ? L(["Klikni na nábytek — postel, stůl, pec, truhlu, stojan…", "Click the furniture to use it."]) : L(["Místnost je prázdná — přepni na Upravit místnost a kup nábytek.", "Empty — switch to Arrange and buy furniture."]))}</small></div></div>
@@ -6095,6 +6104,7 @@ VIEWS.domov = async (view) => {   // 1.0-3-78 (Pavel): přehledně — vlevo mí
     <div class="panel dm-panel" id="dmprehled"><div class="dm-vnitr">
       <div class="dm-hlava"><h3>${esc(D.name)}${up ? ` <small class="muted">· ${esc(L(["úprava", "arranging"]))}</small>` : ""}</h3>
         ${D.decayed ? `<p class="notice">${esc(L(["Dům chátrá (nezaplacená údržba) — spí se tu jako na slamníku a pec je studená.", "The house is decaying."]))}</p>` : ""}</div>
+      ${mistnosti}
       ${up ? domovUpravaHtml(D, room, R, chal) : domovStavHtml(D)}
     </div></div>
     <div class="panel dpanel" id="dpanel" hidden></div>
@@ -6907,7 +6917,7 @@ VIEWS.podnik = async (view) => {
     <p class="dm-zpet"><button class="btn" id="pback">← ${esc(t("back"))}</button></p></div>`));
   mountLive(view);
   view.querySelectorAll("[data-go]").forEach((b) => b.onclick = () => { Zvuk.sfx("klik"); go(b.dataset.go); });
-  $("#pback").onclick = () => go(up ? "podnik" : podnikZpet());
+  $("#pback").onclick = () => go(up ? "podnik" : podnikZpet() === "misto/brana" ? "misto/brana" : "mesto");   // místo podniku by přesměrovalo zpět sem
   view.querySelectorAll("[data-msrez]").forEach((b) => b.onclick = () => { Zvuk.sfx("klik"); go(b.dataset.msrez === "1" ? "podnik/uprava" : "podnik"); });
     view.querySelectorAll("[data-mspodlaha]").forEach((b) => b.onclick = async () => { Zvuk.sfx("klik"); try { await call("podnik_podlaha", { podlaha: b.dataset.mspodlaha }); } catch { return; } render(); });
   const root = view.querySelector("#msmist");
