@@ -18,15 +18,16 @@ const Mistnost = (() => {
 
   // ---------------------------------------------------------------- geometrie
   function geo(C) {
-    const vyskaZdi = C.zed + (C.podnik ? C.ra : 0), W = C.sl + 2 * PRESAH, H = STENA_V + C.ra, ZED_OD = 1 - C.zed / STENA_V;
-    const jeDole = (k) => k.dvere || (k.dole && !C.podnik);
+    const vyskaZdi = C.zed + C.ra, W = C.sl + 2 * PRESAH, H = STENA_V + C.ra, ZED_OD = 1 - C.zed / STENA_V;   // 1.0-3-84 (Pavel): co chce kam chce — zeď i podlaha pro všechno
+    const nadPodlahou = STENA_V * (1 - ZED_OD);   // kus shora smí i nahoru na zeď (záporné y v políčkách podlahy)
+    const jeDole = (k) => !!k.dvere;
     const rozmer = (k) => k.stena ? [k.w, k.d] : k.rot % 2 ? [k.d, k.w] : [k.w, k.d];
     const misto = (k, x, y, w, d) => {
       if (k.stena) { const rv = STENA_V * (1 - ZED_OD) / C.zed, t = STENA_V * ZED_OD + y * rv, v = jeDole(k) ? STENA_V - t : d * rv;
         return { l: (PRESAH + x) / W * 100, t: t / H * 100, s: w / W * 100, v: v / H * 100 }; }
       return { l: (PRESAH + x) / W * 100, t: (STENA_V + y) / H * 100, s: w / W * 100, v: d / H * 100 };
     };
-    return { W, H, vyskaZdi, ZED_OD, jeDole, rozmer, misto };
+    return { W, H, vyskaZdi, ZED_OD, nadPodlahou, jeDole, rozmer, misto };
   }
 
   // ---------------------------------------------------------------- kus z dat serveru
@@ -83,7 +84,7 @@ const Mistnost = (() => {
       plovak.innerHTML = `<div class="ms-pl-n"><b>${esc(k.n || (C.otvoryKat[k.typ] || [""])[0])}</b></div><div class="ms-pl-tl">
         ${!k.stena ? `<button data-t="otoc" title="Otočit o 90° (R)">⟳<small>Otočit</small></button>` : ""}
         ${!k.id ? `<button data-t="zrc" title="Překlopit (F)">⇋<small>Překlopit</small></button>` : ""}
-        ${dvoji ? `<button data-t="prest">⇄<small>${k.pohled === "pod" ? "Ke zdi" : "Na podlahu"}</small></button>` : ""}
+        ${dvoji ? `<button data-t="prest" title="Přepnout obrázek: shora / zepředu">⇄<small>${k.pohled === "pod" ? "Zepředu" : "Shora"}</small></button>` : ""}
         ${k.ohen ? `<button data-t="ohen">${k.hori ? "💨<small>Uhasit</small>" : "🔥<small>Zapálit</small>"}</button>` : ""}
         ${(k.kat || {}).vyst ? `<button data-t="vyst">🛡<small>Vystavit</small></button>` : ""}
         ${k.id && !k.dvere ? `<button data-t="pryc" class="cerv">✕<small>Zazdít</small></button>` : ""}
@@ -119,7 +120,7 @@ const Mistnost = (() => {
       u.addEventListener("pointerdown", (e) => {
         e.preventDefault(); e.stopPropagation();
         const bunka = pk.getBoundingClientRect().width / G.W, [w0, d0] = G.rozmer(k), sx = e.clientX, sy = e.clientY, pomer = d0 / w0;
-        const maxW = k.stena ? Math.min(C.sl - k.x, (G.vyskaZdi - (G.jeDole(k) ? 0 : k.y)) / pomer) : Math.min(C.sl - k.x, (C.ra - k.y) / pomer);
+        const maxW = k.stena ? Math.min(C.sl - k.x, (G.vyskaZdi - (G.jeDole(k) ? 0 : k.y)) / pomer) : Math.min(C.sl - k.x, (C.ra - k.y) / pomer, 8);
         const mv = (ev) => {
           const dx = (ev.clientX - sx) / bunka, dy = (ev.clientY - sy) / bunka;
           let nw = Math.max(0.3, Math.min(maxW, w0 + (Math.abs(dx) >= Math.abs(dy / pomer) ? dx : dy / pomer)));
@@ -148,7 +149,7 @@ const Mistnost = (() => {
           const kr = (v) => Math.round(v * 20) / 20;
           nx = Math.max(0, Math.min(C.sl - w, k.x + kr(dx / bunka)));
           const rv = k.stena ? bunka * STENA_V * (1 - G.ZED_OD) / C.zed : bunka;
-          ny = G.jeDole(k) ? C.zed - d : Math.max(0, Math.min((k.stena ? G.vyskaZdi : C.ra) - d, k.y + kr(dy / rv)));
+          ny = G.jeDole(k) ? C.zed - d : Math.max(k.stena ? 0 : -G.nadPodlahou, Math.min((k.stena ? G.vyskaZdi : C.ra) - d, k.y + kr(dy / rv)));
           const m = G.misto(k, nx, ny, w, d); Object.assign(cil.style, { left: m.l + "%", top: m.t + "%", width: m.s + "%", height: m.v + "%" });
         };
         const up = () => {
