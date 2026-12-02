@@ -11,16 +11,19 @@ const Postava = (() => {
     // 1.0-1-15: nové oděvy (zatím za NOVINKY_VYBAVA); ženské šaty bez mužského protějšku nosí muž jako měšťanský kabát
     "Krátký kabátec": ["muz", "kratky-kabatec"], "Měšťanský kabát": ["muz", "mestansky-kabat"], "Živůtek se sukní": ["zena", "zivutek-se-sukni"],
     "Měšťanské šaty": ["zena", "mestanske-saty"], "Sváteční šaty se zlatým lemem": ["zena", "svatecni-saty-se-zlatym-lemem"],
-    "Šaty s vlečkou a kožešinou": ["zena", "saty-s-vleckou-a-kozesinou"] };
+    "Šaty s vlečkou a kožešinou": ["zena", "saty-s-vleckou-a-kozesinou"],
+    "Brokátový kabátec": ["muz", "brokatovy-kabatec"] };   // 1.0-3-73: mistrovský kus krejčího (žena: brokátové šaty)
   const PAIR = { "lnena-kosile": "lnena-kosilka", "suknice": "saty", "vlneny-kabatec": "vlnene-saty", "kozich": "kozisek",
-    "kratky-kabatec": "zivutek-se-sukni", "mestansky-kabat": "mestanske-saty" };
+    "kratky-kabatec": "zivutek-se-sukni", "mestansky-kabat": "mestanske-saty", "brokatovy-kabatec": "brokatove-saty" };
   const JEN_ZENSKE = { "svatecni-saty-se-zlatym-lemem": "mestansky-kabat", "saty-s-vleckou-a-kozesinou": "mestansky-kabat" };   // muž místo nich
   const ZBROJ = { "Brigantina": "brigantina", "Gotický plát": "goticky-plat", "Kapitánova brigantina": "kapitanova-brigantina", "Kožená zbroj": "kozena",
     "Kroužková zbroj": "krouzkova", "Plát Černého rytíře": "cerny-plat", "Plátová zbroj": "platova", "Plátový kyrys": "platovy-kyrys",
     "Prošívaná zbroj": "prosivana", "Purkrabího brigantina": "purkrabiho-brigantina", "Uherská brigantina": "purkrabiho-brigantina", "Zbroj z medvědí kůže": "medvedi",
     // 1.0-1-15: nové zbroje (zatím za NOVINKY_VYBAVA)
     "Lovecký kabátec": "lovecky-kabatec", "Vycpávaná kazajka": "vycpavana-kazajka", "Kroužková košile": "krouzkova-kosile", "Šupinová zbroj": "supinova-zbroj",
-    "Brigantina s plátovými rameny": "brigantina-s-platovymi-rameny", "Milánská zbroj": "milanska-zbroj" };
+    "Brigantina s plátovými rameny": "brigantina-s-platovymi-rameny", "Milánská zbroj": "milanska-zbroj",
+    // 1.0-3-73: mistrovské kusy podniků
+    "Brigantina kutnohorského cechu": "kutnohorska-brigantina", "Kabátec z jelenice": "kabatec-z-jelenice", "Prošívanice s vyšívaným erbem": "prosivanice-s-erbem" };
   const HELMA = { "Batvat": "batvat", "Havířská helma": "havirska", "Kroužková kukla": "krouzkova-kukla", "Helmice": "helmice", "Kapalín": "kapalin",
     "Rytířský helm": "rytirsky-helm", "Nosová přilba": "nosova", "Bascinet": "bascinet", "Velká přilba": "velka",
     // 1.0-1-15: čepice a nové helmy (zatím za NOVINKY_VYBAVA) — samostatná vrstva přes vlasy podle postavy
@@ -35,12 +38,13 @@ const Postava = (() => {
   // jinak je kryje maska helma-<x>-skryva.webp (vlasy pod čepicí a nad jejím okrajem), věneček sedí na vlasech bez masky.
   const SKRYJE_VLASY = new Set(["krouzkova-kukla", "bascinet", "velka", "rytirsky-helm", "barbuta", "bascinet-s-psi-kuklou", "batvat", "havirska"]);
   const SKRYJE_VOUSY = new Set(["velka", "rytirsky-helm"]);
-  const PLAST = { "Cestovní plášť": "cestovni", "Lehký plášť": "lehky", "Vlněný plášť s kápí": "vlneny-s-kapi", "Kožešinový plášť": "kozesinovy", "Plášť s kápí a lemem": "s-kapi-a-lemem" };
+  const PLAST = { "Cestovní plášť": "cestovni", "Lehký plášť": "lehky", "Vlněný plášť s kápí": "vlneny-s-kapi", "Kožešinový plášť": "kozesinovy", "Plášť s kápí a lemem": "s-kapi-a-lemem",
+    "Plášť nočních cest": "nocnich-cest", "Plášť s hermelínovým lemem": "s-hermelinem" };   // 1.0-3-73
   const STIN_CLS = new Set(["odev", "zbroj", "plast", "helma"]);
-  const DLOUHY_PLAST = new Set(["vlneny-s-kapi", "cestovni", "kozesinovy"]);   // 1.0-2-2: zavřené pláště po kotníky — ruce pod nimi
+  const DLOUHY_PLAST = new Set(["vlneny-s-kapi", "cestovni", "kozesinovy", "nocnich-cest"]);   // 1.0-2-2: zavřené pláště po kotníky — ruce pod nimi
   const VNITR_STIN = new Set(["bascinet", "krouzkova-kukla", "havirska", "batvat"]);   // 1.0-2-2 (Pavel): v otvoru helmy u spánků stín
-  const PLAST_ZADA = new Set(["s-kapi-a-lemem"]);   // 1.0-2-2 (Pavel): mezi tělem a pláštěm nesmí prosvítat pozadí
-  const PLAST_BEZ_HELMY = new Set(["s-kapi-a-lemem"]);              // 1.0-1-15: plášť bez masky „helma pod pláštěm“
+  const PLAST_ZADA = new Set(["s-kapi-a-lemem", "s-hermelinem"]);   // 1.0-2-2 (Pavel): mezi tělem a pláštěm nesmí prosvítat pozadí
+  const PLAST_BEZ_HELMY = new Set(["s-kapi-a-lemem", "s-hermelinem"]);              // 1.0-1-15: plášť bez masky „helma pod pláštěm“
   const VLASY = { "Krátké": "kratke", "Střední": "stredni", "Dlouhé": "dlouhe", "Ofina": "ofina", "Kudrnaté": "kudrnate", "Copánek": "copanek", "Tonzura": "tonzura" };
   const VOUSY = { "Strniště": "strniste", "Knírek": "knirek", "Bradka": "bradka", "Knír s bradkou": "knir-s-bradkou", "Plnovous": "plnovous",
     "Dlouhý vous": "dlouhy", "Rozdvojený vous": "rozdvojeny" };
@@ -51,25 +55,28 @@ const Postava = (() => {
   const VYSKA = { "Nízká": .95, "Normální": 1, "Vysoká": 1.04 };
   const STIT = { "Lehký dřevěný štít": "stit-lehky-dreveny", "Těžký dřevěný štít": "stit-tezky-dreveny", "Pavéza": "stit-paveza",
     "Okovaný štít": "stit-okovany", "Rytířský štít": "stit-rytirsky",
-    "Pěstní štít": "stit-pestni", "Jezdecký štít": "stit-jezdecky", "Malovaná pavéza": "stit-malovana-paveza", "Mistrovský štít": "stit-mistrovsky" };   // 1.0-1-15
+    "Pěstní štít": "stit-pestni", "Jezdecký štít": "stit-jezdecky", "Malovaná pavéza": "stit-malovana-paveza", "Mistrovský štít": "stit-mistrovsky",
+    "Štít s kutnohorským erbem": "stit-s-kutnohorskym-erbem" };   // 1.0-3-73   // 1.0-1-15
   // r27-4: zbraně, které postava drží v ruce (vrstvy zbran-ruka-<slug>-<sx>); luk drží levá, ostatní pravá
   const ZBRAN_RUKA = Object.fromEntries(["dlouhy-mec", "kratky-mec", "jeskuv-mec", "cepel-cerneho-rytire", "bastard", "dvourucni-mec", "savle", "tesak",
     "krysaruv-tesak", "dyka", "palcat", "hejtmanuv-palcat", "sekyrka", "valecne-kladivo", "dutohlavova-sekera", "prak", "halapartna", "kopi", "sudlice",
     "vidle", "kosa", "cep", "obourucni-sekera", "obourucni-kladivo", "lehka-kuse", "tezka-kuse", "arbalest", "hakovnice", "pistala",
     "rondel", "lovecky-tesak", "jezdecky-mec", "remdih", "bojova-sekera", "cakan", "rytirsky-mec", "kropac", "partyzana", "dvourucni-cakan",
-    "kuse-s-heverem"].map((k) => [k, "prava"])
-    .concat(["dlouhy-luk", "kratky-luk", "kompozitni-luk", "valecny-luk"].map((k) => [k, "luk"])));
+    "kuse-s-heverem", "kutnohorsky-mec", "lapkovsky-rondel", "okovany-cep", "kuse-s-rohovym-lucistem"].map((k) => [k, "prava"])
+    .concat(["dlouhy-luk", "kratky-luk", "kompozitni-luk", "valecny-luk", "lovciho-tisovy-luk"].map((k) => [k, "luk"])));
   // 1.0-1-15 (Pavel 27. 11.): pěst natočená se zbraní — úhel podle druhu (vrstvy ruka-pest-prava-<sx>-<m51…>, zbraň se štítem zbran-ruka-<slug>-<sx>-stit)
-  const DYKY = new Set(["dyka", "rondel", "tesak", "krysaruv-tesak", "lovecky-tesak"]);
+  const DYKY = new Set(["dyka", "rondel", "tesak", "krysaruv-tesak", "lovecky-tesak", "lapkovsky-rondel"]);
   const HLAVICE = new Set(["sekyrka", "palcat", "hejtmanuv-palcat", "valecne-kladivo", "remdih", "bojova-sekera", "cakan"]);
   const ROVNE = new Set(["dlouhy-mec", "jeskuv-mec", "cepel-cerneho-rytire", "dvourucni-mec", "prak", "dutohlavova-sekera", "halapartna", "kopi", "sudlice",
-    "vidle", "kosa", "cep", "obourucni-sekera", "obourucni-kladivo", "kropac", "partyzana", "dvourucni-cakan"]);   // hrotem na zemi / svisle — pěst rovně
-  const KUSE = new Set(["lehka-kuse", "tezka-kuse", "arbalest", "hakovnice", "pistala", "kuse-s-heverem"]);
+    "vidle", "kosa", "cep", "obourucni-sekera", "obourucni-kladivo", "kropac", "partyzana", "dvourucni-cakan", "okovany-cep"]);   // hrotem na zemi / svisle — pěst rovně
+  // 1.0-3-73 (Pavel 2. 12.): kuše opřená o zem — ruka položená na konci pažby (vlastní poloha dlaně ruka-pest-prava-<sx>-opora)
+  const KUSE_PEST = "-opora", PALNE = new Set(["hakovnice", "pistala"]);
+  const KUSE = new Set(["lehka-kuse", "tezka-kuse", "arbalest", "hakovnice", "pistala", "kuse-s-heverem", "kuse-s-rohovym-lucistem"]);
   // 1.0-2-2 (Pavel 27. 11.): dlouhé zbraně (luky, ratišťové) se s nasazeným pláštěm nekreslí vůbec
   const SKRYT_V_PLASTI = new Set(["halapartna", "kopi", "sudlice", "partyzana", "vidle", "kosa", "cep", "kropac", "dvourucni-cakan",
-    "dlouhy-luk", "kratky-luk", "kompozitni-luk", "valecny-luk"]);
+    "dlouhy-luk", "kratky-luk", "kompozitni-luk", "valecny-luk", "okovany-cep", "lovciho-tisovy-luk"]);
   const SE_STITEM = (z) => !DYKY.has(z) && !ROVNE.has(z) && !KUSE.has(z);
-  const UHEL = (z, stit) => ROVNE.has(z) ? "" : KUSE.has(z) ? "-p35" : DYKY.has(z) ? "-m60" : HLAVICE.has(z) ? "-m67" : stit ? "-m61" : "-m51";
+  const UHEL = (z, stit) => ROVNE.has(z) ? "" : KUSE.has(z) ? (PALNE.has(z) ? "-p35" : KUSE_PEST) : DYKY.has(z) ? "-m60" : HLAVICE.has(z) ? "-m67" : stit ? "-m61" : "-m51";
   const LEVA = { "Dýka": "dyka", "Rondel": "rondel", "Tesák": "tesak", "Lovecký tesák": "lovecky-tesak", "Krysařův tesák": "krysaruv-tesak" };   // druhá zbraň v levé ruce
 
   const ZBRAN_ALIAS = { "imrovo-valecne-kladivo": "valecne-kladivo" };   // r27-10: legendy kreslené jako běžná zbraň
@@ -129,7 +136,7 @@ const Postava = (() => {
     zaPlastem.forEach((l) => out.splice(out.indexOf(l), 1));        // přesune se až za plášť
     const helm = HELMA[eq.hlava];
     const hair = L.vlasy === "Bez vlasů" ? null : (VLASY[L.vlasy] || "kratke");   // r27-6: tělo je holé, vlasy nese jen vrstva účesu
-    const kape = PLAST[eq["plášť"]] === "vlneny-s-kapi";          // r27-3: v kápi je hlava uvnitř — vlasy pod kápí, ne přes ni
+    const kape = ["vlneny-s-kapi", "nocnich-cest"].includes(PLAST[eq["plášť"]]);   // 1.0-3-73: plášť nočních cest je ušitý stejně          // r27-3: v kápi je hlava uvnitř — vlasy pod kápí, ne přes ni
     const sVlasy = hair && !SKRYJE_VLASY.has(helm);                  // 1.0-1-15: pod čepicí a otevřenou helmou vlasy zůstanou
     const vlasy = () => { if (sVlasy) out.push({ src: P("vlasy-" + sx + "-" + hair), filter: BARVA[L["barva vlasů"]] || "none", cls: "vlasy",
       maskIn: kape ? P("plast-vlneny-s-kapi-vlasy") : "" });
@@ -149,7 +156,7 @@ const Postava = (() => {
     if (kape) helma();                                             // r27-3: v kápi je helma pod pláštěm, jinak přes něj (plášť má výřez krku)
     if (PLAST[eq["plášť"]]) out.push({ src: P("plast-muz-" + PLAST[eq["plášť"]]), cls: "plast", bar: bar["plášť"] });
     if (loucVrstvy.length && PLAST[eq["plášť"]]) out.push(...loucVrstvy.filter((l) => !zaPlastem.includes(l)));   // louč a pěst přes plášť
-    if (kape) out.push({ src: P("plast-muz-vlneny-s-kapi-kape"), cls: "stin" });   // 1.0-2-2 (Pavel): v kápi je stín — tváře a spánky u okraje kápě ztmavené   // ženské pláště nekryly ruce — mužské sedí na obě těla
+    if (kape) out.push({ src: P("plast-muz-" + PLAST[eq["plášť"]] + "-kape"), cls: "stin" });   // 1.0-2-2 (Pavel): v kápi je stín — tváře a spánky u okraje kápě ztmavené   // ženské pláště nekryly ruce — mužské sedí na obě těla
     if (me.gear?.batoh && BATOH_HOTOVY && !PLAST[eq["plášť"]]) brasna();
     if (!kape) vlasy();
     if (!kape) helma();

@@ -140,7 +140,8 @@ const h = (html) => { const d = document.createElement("template"); d.innerHTML 
 const kusAttr = (i) => i && i.kus != null ? ` data-kus="${esc(String(i.kus))}"${i.count ? ` data-q="${Number(i.count)}"` : ""}` : "";
 /** Počet pro řádek bez posuvníku: u konkrétního kusu jen jeho počet (jinak by šel celý stoh). */
 const kolikRadek = (b) => { const it = b.closest(".item"), r = it && it.querySelector("[data-kolik]"); return r ? +r.value : (it && it.dataset.q ? +it.dataset.q : 1); };   // 1.0-3-47: řádek bez posuvníku = 1 kus (dřív „vše“)
-const kusTag = (i) => i && i.kus != null ? (Number(i.enh) ? ` <span class="kus-st">+${Number(i.enh)}</span>`
+const kusTag = (i) => (i && i.jmeno ? ` <span class="kus-jmeno">„${esc(i.jmeno)}“</span>` : "") + kusTag0(i);   // 1.0-3-73: pojmenovaný výrobek
+const kusTag0 = (i) => i && i.kus != null ? (Number(i.enh) ? ` <span class="kus-st">+${Number(i.enh)}</span>`
     : (!i.color || i.color === "Přírodní") && !(i.wear < 100) ? ` <span class="kus-st obyc">${esc(L(["obyčejná", "plain"]))}</span>` : "")
   + (i.color && i.color !== "Přírodní" ? barvaStitek(i.color, i.hex || "") : "")
   + (i.wear != null && i.wear < 100 ? ` <span class="kus-st ${i.wear <= 0 ? "rozb" : "opotr"}">${esc(i.wear <= 0 ? L(["rozbitá", "broken"]) : i.wear + " %")}</span>` : "") : "";
@@ -1719,7 +1720,7 @@ VIEWS.bag = (view) => {
     }
     const nas = V.k !== "eq" && it.equip && eq[it.slot] && eq[it.slot].id !== id ? eq[it.slot] : null;   // porovnání s tím, co máš na sobě
     const kde = { eq: L(["Máš na sobě", "Equipped"]), belt: L(["Na opasku", "On the belt"]), pockets: L(["V kapsách", "In pockets"]), backpack: L(["V batohu", "In the backpack"]) }[V.k];
-    detail = `<div class="pn-det-kus"${V.x && kusNeb(V.x) != null ? kusAttr({ kus: kusNeb(V.x) }) : ""}><div class="pn-det-hl">${icon(id)}<div><div class="nm">${esc(it.name)}${q > 1 ? ` <span class="muted">× ${q}</span>` : ""}${it.enh ? ` <span class="muted">+${it.enh}${q > 1 && it.enh_kusy && it.enh_kusy.length < q ? L([` (zušlechtěno ${it.enh_kusy.length} z ${q})`, ` (${it.enh_kusy.length} of ${q} improved)`]) : ""}</span>` : ""}${barvaStitek(barva, hx)}</div>
+    detail = `<div class="pn-det-kus"${V.x && kusNeb(V.x) != null ? kusAttr({ kus: kusNeb(V.x) }) : ""}><div class="pn-det-hl">${icon(id)}<div><div class="nm">${esc(it.name)}${(() => { const j = (V.x && V.x.jmeno) || (V.k === "eq" && eq[it.slot] && eq[it.slot].jmeno); return j ? ` <span class="kus-jmeno">„${esc(j)}“</span>` : ""; })()}${q > 1 ? ` <span class="muted">× ${q}</span>` : ""}${it.enh ? ` <span class="muted">+${it.enh}${q > 1 && it.enh_kusy && it.enh_kusy.length < q ? L([` (zušlechtěno ${it.enh_kusy.length} z ${q})`, ` (${it.enh_kusy.length} of ${q} improved)`]) : ""}</span>` : ""}${barvaStitek(barva, hx)}</div>
         <div class="meta">${esc([it.slot_name, kde, it.merchant_name ? t("sell_to", it.merchant_name) : ""].filter(Boolean).join(" · "))}</div>${it.fx ? `<div class="meta"><b class="fx">${esc(it.fx)}</b></div>` : ""}</div></div>
       ${it.popis ? `<p class="pn-popis">${esc(it.popis)}</p>` : ""}
       ${it.k_cemu && it.k_cemu !== it.slot && it.k_cemu !== it.fx ? `<p class="pn-kcemu"><b>${esc(L(["K čemu je: ", "Use: "]))}</b>${esc(it.k_cemu)}</p>` : ""}
@@ -6582,7 +6583,7 @@ VIEWS.vareni = async (view) => {
   view.querySelectorAll("[data-var]").forEach((b) => b.onclick = async () => {
     const box = $("#varbox"), rec = b.dataset.var;
     // 1.0-3-59: vaření jako živá scéna — plotna, hrnec, bubliny a pára (skóre 0–5 → 0–3 pro server)
-    const sk5 = await miniPostup(box, { nazev: rec, ikona: IMG_BASE + "domov/nab/pec.webp", t: Math.max(0.2, 0.5 - (V.skill || 0) * 0.03), scena: "vareni", faze: [
+    const sk5 = await miniPostup(box, { nazev: rec, ikona: IMG_BASE + "domov/nab/pec.webp", t: Math.max(0.2, 0.5 - (V.skill || 0) * 0.03), scena: "vareni", faze: window.FAZE_VARENI || [
       MPF("drz", ["Rozpálit plotnu", "Heat the stove"], ["Přikládej pod plotnu — hrnec má táhnout, ne překypět.", "Stoke the fire — simmer, don't boil over."], { b: ["Přiložit", "Stoke"] }),
       MPF("terce", ["Zamíchat", "Stir"], ["Míchej tam, kde se začíná připékat.", "Stir where it starts to stick."], { vzhled: "hrnec", zvuk: "klik" }),
       MPF("okamzik", ["Sundat včas", "Take it off"], ["Sundej z plotny, až je hotové — ne syrové, ne připálené.", "Take it off when it's done."], { vzhled: "peceni", b: ["Sundat z plotny", "Take off"] })] });
@@ -6615,7 +6616,9 @@ VIEWS.dilnadoma = async (view) => {
   mountLive(view);
   $("#pback").onclick = () => go("domov/funkce");
   const hraj = async (item) => {
-    const skore = await miniTrefa($("#dlbox"), { kola: 5, zona: 20, uz: 0.88, rychlost: 1.2, ikona: IMG_BASE + "domov/nab/" + SPR + ".webp",
+    // 1.0-3-73: místo lišty skutečná práce — brus (kolo + ostří po čáře), ponk (údery v rytmu + lem), figurína (výpady + kryt)
+    const skore = window.FAZE_DILNA ? await miniPostup($("#dlbox"), { nazev: L(TXT[0]), ikona: IMG_BASE + "domov/nab/" + SPR + ".webp", faze: window.FAZE_DILNA[co], t: 0.45 })
+      : await miniTrefa($("#dlbox"), { kola: 5, zona: 20, uz: 0.88, rychlost: 1.2, ikona: IMG_BASE + "domov/nab/" + SPR + ".webp",
       nazvy: Array.from({ length: 5 }, (_, i) => (co === "brus" ? L(["Tah ", "Stroke "]) : co === "ponk" ? L(["Úder ", "Blow "]) : L(["Výpad ", "Strike "])) + (i + 1) + " / 5") });
     try { toast((await call("dilna_doma", { co, item, skore })).zprava); } catch { /* toast */ }
     render();
@@ -6671,8 +6674,8 @@ VIEWS.podnikprace = async (view) => {
         <div class="pk-objevy">${P.pokus.objevy.map((o) => `<span>${icon(o.name)}<b>${esc(o.name)}</b><small>${esc(o.z.join(" + "))}</small></span>`).join("") || `<small class="muted">${esc(L(["Zatím nic — zkoušej.", "Nothing yet — experiment."]))}</small>`}</div>`
       : PZAL.z === "vyroba" ? `<div class="pp-vykresy"><span>${esc(L(["Umíš ", "You know "]) + P.recepty.length + L([" výrobků. Další ", " items. "]) + druhy[0] + L([" (zbývá ", " left: "]) + P.neznam + L([") prodává písař na tržišti.", " — sold by the scribe."]))}</span>
           ${P.neznam ? `<button class="btn small" data-go2="vykresy">${esc(L(["Koupit u písaře", "Buy from the scribe"]))}</button>` : ""}</div>
-        <div class="var-recepty pp-list">${P.recepty.map((r) => `<div class="var-r${r.ok ? "" : " chybi"}">
-          <div class="pp-hl">${icon(r.name)}<div><b>${esc(r.name + (r.qty > 1 ? " ×" + r.qty : ""))}</b><small class="muted">${esc(L(["řemeslo ", "craft "]) + r.need + (r.chance ? " · " + L(["šance ~", "chance ~"]) + r.chance + " %" : "") + (r.kvalita ? " · " + L([`při 5/5 šance na ${r.vybava ? "mistrovský kus (až +" + P.strop + ")" : "víc kusů"}: `, "5/5 masterwork chance "]) + r.kvalita + " %" : ""))}</small></div></div>
+        <div class="var-recepty pp-list">${P.recepty.map((r) => `<div class="var-r${r.ok ? "" : " chybi"}${r.mistr ? " mistr" : ""}">
+          <div class="pp-hl">${icon(r.name)}<div><b>${r.mistr ? `<span class="pp-mistr">${esc(L(["Mistrovský kus", "Master piece"]))}</span> ` : ""}${esc(r.name + (r.qty > 1 ? " ×" + r.qty : ""))}</b><small class="muted">${esc(L(["řemeslo ", "craft "]) + r.need + (r.chance ? " · " + L(["šance ~", "chance ~"]) + r.chance + " %" : "") + (r.kvalita ? " · " + L([`při 5/5 šance na ${r.vybava ? "mistrovský kus (až +" + P.strop + ")" : "víc kusů"}: `, "5/5 masterwork chance "]) + r.kvalita + " %" : ""))}</small></div></div>
           <small>${mat(r.mats)}</small>${!r.ok ? `<small class="nema">${esc(r.why)}</small>` : ""}
           <button class="btn small${r.ok ? " primary" : ""}" data-vyrob="${esc(r.name)}" data-need="${r.need}"${r.ok && !unav ? "" : " disabled"}>${esc(unav ? L(["unavený", "too tired"]) : L(["Vyrobit", "Craft"]))}</button></div>`).join("")}</div>`
       : PZAL.z === "vylepseni" ? `<p class="muted small">${esc(V.popis + L([" Na +1 potřebuješ řemeslo 3, na +2 řemeslo 7, na +3 řemeslo 11. Nezdar spotřebuje suroviny a na +2 a +3 předmět poškodí. Nejvýš " + V.max + "× za herní den (dnes zbývá " + V.zbyva + ")." + (V.zbyva > 0 ? "" : " Dnes jsi na zušlechťování už příliš unavený — dělej něco jiného."), " +1 needs craft 3, +2 craft 7, +3 craft 11."]))}</p>
@@ -6728,7 +6731,7 @@ VIEWS.vykresy = async (view) => {
       : `<p class="muted">${esc(X.nazev + " · " + L(["řemeslo ", "craft "]) + X.skill + " · " + L(["máš ", "you have "]) + X.coins + " gr. · " + X.druh + L([" se naučíš hned — nenosíš ho.", " is learnt at once."]))}</p>
         <div class="var-recepty vyk-list">${X.seznam.map((r) => `<div class="var-r${r.zna ? " zna" : ""}"><div class="pp-hl">${icon(r.name)}<div><b>${esc(r.name + (r.qty > 1 ? " ×" + r.qty : ""))}</b>
             <small class="muted">${esc(L(["řemeslo ", "craft "]) + r.need + " · " + r.mats.map((m) => m.name + " " + m.q).join(", "))}</small></div></div>
-          ${r.zna ? `<small class="ma">${esc(L(["Umíš", "Known"]))}</small>` : `<button class="btn small primary" data-vyk="${esc(r.name)}"${X.coins < r.cena ? " disabled" : ""}>${esc(X.druh + " · " + r.cena + " gr.")}</button>`}</div>`).join("")}</div>`}
+          ${r.zna ? `<small class="ma">${esc(L(["Umíš", "Known"]))}</small>` : r.mistr ? `<small class="muted">${esc(L(["Mistrovský kus — výkres neexistuje, naučíš se ho sám", "Master piece — no plan, you learn it yourself"]))}</small>` : `<button class="btn small primary" data-vyk="${esc(r.name)}"${X.coins < r.cena ? " disabled" : ""}>${esc(X.druh + " · " + r.cena + " gr.")}</button>`}</div>`).join("")}</div>`}
     </div></div>
     <p><button class="btn" id="pback">← ${esc(t("back"))}</button></p>`));
   mountLive(view);
@@ -6744,7 +6747,7 @@ VIEWS.podnikuloziste = async (view) => {
   if (S.tab !== "podnikuloziste") return;
   const vec = (i, act, lbl) => `<div class="item"${kusAttr(i)}>${icon(i.id)}<div><div class="nm">${esc(i.name)}${kusTag(i)}${i.count > 1 ? ` <span class="muted">× ${i.count}</span>` : ""}</div>
       ${i.count > 1 ? `<label class="kolik"><input type="range" min="1" max="${i.count}" value="${i.count}" data-kolik><b>${i.count}</b></label>` : ""}</div>
-    <div class="acts"><button class="btn small${act === "podnik_vezmi" ? " primary" : ""}" data-pu="${act}" data-v="${esc(i.id)}">${esc(lbl)}</button></div></div>`;
+    <div class="acts">${act === "podnik_vezmi" && i.jmenovat ? `<button class="btn small" data-pojm="${esc(i.id)}" data-kus="${esc(i.kus || "")}" data-jm="${esc(i.jmeno || "")}" title="${esc(L(["Pojmenovat výrobek", "Name the item"]))}">✎</button>` : ""}<button class="btn small${act === "podnik_vezmi" ? " primary" : ""}" data-pu="${act}" data-v="${esc(i.id)}">${esc(lbl)}</button></div></div>`;
   const truhla = { kovar: "Okovaná truhla", lovci: "Truhla", apatykar: "Truhla", lapka: "Truhla", sedlak: "Truhla" }[BIZT()] || "Truhla";
   // 1.0-1-5: stejně jako u domova — nahoře truhla podniku s obrázkem, pod ní klasický inventář (u sebe · v truhle)
   view.replaceChildren(h(`${sceneHead(podnikObr("uloziste")(), L(["Úložiště", "Storage"]), P.name + " · " + L(["truhla ", "chest "]) + P.chest.length + " / " + P.slots + L([" druhů", " kinds"]), true)}
@@ -6764,6 +6767,14 @@ VIEWS.podnikuloziste = async (view) => {
   $("#pback").onclick = () => go(BIZT() === "lapka" ? "podnik" : podnikZpet());
   view.querySelectorAll("[data-us]").forEach((b) => b.onclick = () => { ULOZ.strana = b.dataset.us; Zvuk.sfx("klik"); render(); });
   view.querySelectorAll("[data-kolik]").forEach((r) => r.oninput = () => { r.nextElementSibling.textContent = r.value; });
+  // 1.0-3-73 (Pavel): pojmenování vlastního výrobku — malé pole místo tlačítek
+  view.querySelectorAll("[data-pojm]").forEach((b) => b.onclick = () => {
+    const acts = b.closest(".acts"), puv = acts.innerHTML;
+    acts.innerHTML = `<form class="pojm-form"><input maxlength="32" value="${esc(b.dataset.jm)}" placeholder="${esc(L(["Jméno výrobku", "Item name"]))}"><button class="btn small primary">OK</button><button type="button" class="btn small" data-zrus>✕</button></form>`;
+    const f = acts.querySelector("form"); f.querySelector("input").focus();
+    f.querySelector("[data-zrus]").onclick = () => { acts.innerHTML = puv; render(); };
+    f.onsubmit = async (e) => { e.preventDefault();
+      try { toast((await call("podnik_pojmenovat", { name: b.dataset.pojm, kus: b.dataset.kus, jmeno: f.querySelector("input").value })).zprava); Zvuk.sfx("stranka"); } catch { return; } render(); }; });
   view.querySelectorAll("[data-pu]").forEach((b) => b.onclick = async () => { b.disabled = true; const r = b.closest(".item").querySelector("[data-kolik]");
     try { toast((await call(b.dataset.pu, { name: b.dataset.v, qty: kolikRadek(b) })).zprava); } catch { b.disabled = false; return; } render(); });
   loadIcons([...P.chest, ...P.carried].map((i) => i.id));
