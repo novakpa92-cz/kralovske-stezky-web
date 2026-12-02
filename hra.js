@@ -852,6 +852,7 @@ function vypravaTab(st) {
 }
 function render() {
   if (typeof zavriList === "function") zavriList();
+  document.documentElement.classList.remove("boj-jev");
   document.documentElement.classList.remove("bez-menu");   // r27-12: spodní menu se skryje jen na probíhající výpravě
   const view = $("#view");
   if (!S.me) { view.innerHTML = ""; return; }
@@ -8191,14 +8192,18 @@ VIEWS.vyprava = async (view) => {
   }
   drawRaid(view);
   clearInterval(RAID.timer);
-  RAID.timer = setInterval(async () => {                 // družina může hrát z Discordu — stav se obnovuje
+  RAID.timer = setInterval(async () => {                 // tahy druhů a nepřátel – stav se obnovuje
     if (S.tab !== "vyprava") { clearInterval(RAID.timer); return; }
     if (document.visibilityState !== "visible" || RAID.busy) return;
+    const ms = RAID.st && RAID.st.mission, boj = ms && ms.phase === "combat";   // Pavel: v boji plynule – tah druha se ukáže hned, ne až za 3 s
+    if (!boj && Date.now() - (RAID.posl || 0) < 3000) return;
+    if (boj && (JEV.scena && JEV.scena.hraje())) return;
+    RAID.posl = Date.now();
     const r = await raidLoad();
     if (r && !r.mission && RAID.st && RAID.st.mission && RAID.st.mission.status !== "lobby" && !r.kampan_zpet && !r.loupez_zpet) {   // 1.0-3-65 (Pavel): po skončení výpravy záložka zmizí — zpět do města
       clearInterval(RAID.timer); RAID.st = null; go("mesto"); return; }
     if (r && JSON.stringify(r.mission) !== JSON.stringify(RAID.st && RAID.st.mission)) { animateDiff(RAID.st, r); RAID.st = r; drawRaid($("#view")); }
-  }, 3000);
+  }, 700);
 };
 
 // 1.0-3-58 (Pavel: „vzhled souboje a i skupinový“): souboj jako živá scéna (PixiJS) — družina vlevo (skutečné postavy hráčů),
@@ -8214,10 +8219,11 @@ function boj3Konec() {
 function boj3Obraz(p) {                                   // složená postava člena družiny (podle vzhledu a výbavy), v mezipaměti
   if (!p.postava || typeof Postava === "undefined" || !Postava.platno) return null;   // Postava je const (není na window)
   const k = JSON.stringify(p.postava);
-  if (BOJ3.obrazy.has(k)) return BOJ3.obrazy.get(k) || null;
+  BOJ3.posledni = BOJ3.posledni || {};
+  if (BOJ3.obrazy.has(k)) { const o = BOJ3.obrazy.get(k); if (o) BOJ3.posledni[p.id] = o; return o || BOJ3.posledni[p.id] || null; }   // 1.0-3-85: do složení nového obrázku ten předchozí (žádný černý ovál)
   BOJ3.obrazy.set(k, null);
-  Postava.platno({ ...p.postava, name: p.name }, IMG_BASE).then((cv) => { BOJ3.obrazy.set(k, cv); if (BOJ3.scena && RAID.st && RAID.st.mission) boj3Data(RAID.st.mission, true); }).catch(() => {});
-  return null;
+  Postava.platno({ ...p.postava, name: p.name }, IMG_BASE).then((cv) => { BOJ3.obrazy.set(k, cv); BOJ3.posledni[p.id] = cv; if (BOJ3.scena && RAID.st && RAID.st.mission) boj3Data(RAID.st.mission, true); }).catch(() => { setTimeout(() => BOJ3.obrazy.delete(k), 5000); });   // chyba → za chvíli zkusí znovu, ne navždy ovál
+  return BOJ3.posledni[p.id] || null;
 }
 function boj3Jmeno(n) { const [a, b] = String(n || "").split(" — "); return b ? b.charAt(0).toUpperCase() + b.slice(1) : a; }
 function boj3Data(m, bezAnimace) {
@@ -8290,7 +8296,37 @@ function boj3Sync(vs, m) {
 // 1.0-3-76 (Pavel: souboj jako v Swords & Sandals): jeviště z boku — pozice, pohyb, cíle, ovládání přímo v obraze.
 // Pravidla počítá server; scéna přehrává kroky tahu (m.anim) a ukazuje akce postavy na tahu ve skupinách Útok, Speciální, Podpora, Ostatní, Pohyb.
 const JEV = { scena: null, host: null, klic: "", nacita: null };
-function jevKonec() { if (JEV.scena) JEV.scena.znic(); if (JEV.host) JEV.host.remove(); JEV.scena = null; JEV.host = null; JEV.klic = ""; JEV.nacita = null; }
+// Pavel: pod tlačítky dva panely jako v návrhu – vlevo krátké vyprávění boje, vpravo kdo je na tahu (po najetí na akci její popis)
+function jevLogHtml(m) {
+  const log = ((m.stret && m.stret.log) || (m.enemy && m.enemy.log) || []).flatMap((x) => String(x).split("\n")).map((x) => noEmoji(x).replace(/\*\*|^-#\s*|[_*`]/g, "").trim()).filter(Boolean).slice(-4).reverse();
+  if (!log.length) return `<p><b>${esc(noEmoji(m.node || m.location || ""))}</b> – ${esc(L(["Boj začíná. Iniciativa rozhodla o pořadí.", "The fight begins."]))}</p>`;
+  return log.map((t) => `<p>${esc(t)}</p>`).join("");
+}
+function jevNaTahuHtml(m) {
+  const p = (m.members || []).find((x) => x.id === m.turn);
+  if (!p) return `<h3>${esc(L(["Tah nepřítele…", "Enemy turn…"]))}</h3>`;
+  const zbr = ((p.postava && p.postava.equipped) || []).find((x) => x.slot === "zbraň");
+  const puv = { sedlak: "Sedlák", kovar: "Kovář", lovci: "Lovčí", apatykar: "Ranhojič", lapka: "Lapka" }[p.origin] || "";
+  const st = p.stamina || [];
+  return `<h3>${esc(p.name)}${puv ? ` (${esc(puv)})` : ""} ${esc(p.id === m.me ? L(["– jsi na tahu", "– your turn"]) : L(["je na tahu", "is on turn"]))}</h3>
+    <p class="mut">${esc(L(["Životy ", "HP "]))}${p.health}/${p.max_health}${st.length ? ` · ${esc(L(["výdrž ", "stamina "]))}⚡ ${st[0]}/${st[1]}` : ""}${zbr ? " · " + esc(zbr.name) : ""}${p.id === m.me ? ". " + esc(L(["Vyber akci.", "Pick an action."])) : ""}</p>`;
+}
+// Pavel: celý boj (jeviště, tlačítka i oba panely) má být vidět bez posouvání na každém displeji – jeviště se zmenší podle volné výšky
+function jevVejdi() {
+  const vs = document.querySelector(".vyp.v2.jev .vscene"), telo = document.querySelector(".vyp.v2.jev .vyp-telo");
+  if (!vs || !telo) return;
+  const r = vs.getBoundingClientRect(), t = telo.getBoundingClientRect();
+  if (t.top < r.bottom - 10) { vs.style.removeProperty("width"); return; }        // telefon na šířku: panel stojí vedle jeviště
+  const nad = r.top + scrollY, mezera = t.top - r.bottom, rodic = vs.parentElement.clientWidth;
+  const dole = telo.querySelector(".jev-dole"), obsah = dole ? dole.getBoundingClientRect().bottom - t.top : telo.offsetHeight;   // telo může být natažené – počítá se jen to, co je v něm vidět
+  const vyska = innerHeight - nad - mezera - obsah - 10;
+  const w = Math.max(Math.min(rodic, 280), Math.min(rodic, 1400, vyska * 16 / 9));
+  if (Math.abs(w - r.width) > 2) vs.style.setProperty("width", Math.floor(w) + "px", "important");
+  if (scrollY > 0 && document.documentElement.scrollHeight <= innerHeight + 4) scrollTo(0, 0);
+}
+addEventListener("resize", () => requestAnimationFrame(jevVejdi));
+const JEV_RO = typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => requestAnimationFrame(jevVejdi)) : null;
+function jevKonec() { document.documentElement.classList.remove("boj-jev"); if (JEV.scena) JEV.scena.znic(); if (JEV.host) JEV.host.remove(); JEV.scena = null; JEV.host = null; JEV.klic = ""; JEV.nacita = null; }
 const JEV_DALSI = { useitem: ["brasna", ["Brašna", "Bag"]], flee: ["utek", ["Útěk", "Flee"]], flee_no: ["utok", ["Bojovat dál", "Keep fighting"]], withdraw: ["utek", ["Ustoupit", "Withdraw"]], panel: ["ruka", ["Družina", "Party"]] };
 function jevDalsi(m) {
   return (m.controls || []).filter((c) => JEV_DALSI[String(c.id).split(":").pop()]).map((c) => {
@@ -8321,6 +8357,7 @@ function jevSync(vs, m) {
         obrazNepritele: jevObrazNepritele,
         obrazMazlicka: (kind, stage) => IMG_BASE + "bytosti/zvire-" + (ZVIRE_SLUG[kind] || Postava.slug(kind)) + "-" + (stage ?? 2) + (innerWidth < 760 ? "-m" : "") + ".webp",
         panelHost: panel,
+        popisHost: () => document.querySelector(".vyp.jev .jev-popis"),   // 1.0-3-85 (Pavel): pod tlačítky dva panely jako v návrhu – vyprávění a popis akce
         dalsi: () => jevDalsi((RAID.st && RAID.st.mission) || {}),
         klik: (akce) => raidClick(`ks:mission:${(RAID.st.mission || {}).id}:${akce}`),
       });
@@ -8408,6 +8445,7 @@ function stretSync(vs, m) {
         obrazHrdiny: (uid) => stretObraz(((STRET.m && STRET.m.stret.my) || []).find((x) => x.id === uid)),
         moznosti: () => stretMoznosti(STRET.m || {}),
         panelHost: () => document.querySelector(".vyp.jev .vyp-akce"),
+        popisHost: () => document.querySelector(".vyp.jev .jev-popis"),
         klik: (akce) => raidClick(akce),
       });
       stretAnim(m);
@@ -8535,8 +8573,9 @@ function drawRaid(view) {
       ${combat ? `<div class="vturn${myTurn && !busy ? " moje" : ""}">${busy ? esc(L(["Probíhá tah…", "Turn in progress…"])) : myTurn ? esc(L(["Jsi na tahu", "Your turn"])) : esc(L(["Na tahu je jiný člen družiny", "Another member's turn"]))}</div>` : ""}
     </div>
     <div class="vyp-telo">
-      ${vp.text ? `<article class="vyp-pergamen"><div class="vtext">${dmd(vp.text)}</div></article>` : ""}
-      <div class="vyp-akce">${jev ? "" : raidControlsHtml(ovl, busy || ovl !== m.controls, combat, m.exit_dirs || [])}</div>
+      ${jev ? `<div class="vyp-akce"></div><div class="jev-dole"><div class="jev-log">${jevLogHtml(m)}</div><div class="jev-popis">${jevNaTahuHtml(m)}</div></div>`
+        : `${vp.text ? `<article class="vyp-pergamen"><div class="vtext">${dmd(vp.text)}</div></article>` : ""}
+      <div class="vyp-akce">${raidControlsHtml(ovl, busy || ovl !== m.controls, combat, m.exit_dirs || [])}</div>`}
     </div></div><div id="vpanel"></div>`));
   vypPergamen(view.querySelector(".vyp-pergamen"), m);
   pomaluPosouvej(view.querySelector(".vyp-pergamen"));   // 1.0-3-57 (Pavel): dlouhý text se sám pomalu posune
@@ -8550,7 +8589,9 @@ function drawRaid(view) {
   const s = mountLive(view, { still: m.phase === "combat" });
   if (s && m.under) s.el.classList.add("is-night");
   if (stret) { boj3Konec(); jevKonec(); stretSync(view.querySelector(".vscene"), m); }
-  else if (jev) { boj3Konec(); stretKonec(); jevSync(view.querySelector(".vscene"), m); } else { jevKonec(); stretKonec(); boj3Sync(view.querySelector(".vscene"), m); }
+  else if (jev) { boj3Konec(); stretKonec(); jevSync(view.querySelector(".vscene"), m); }
+  document.documentElement.classList.toggle("boj-jev", jev);   // Pavel: boj přes celou obrazovku jako v návrhu – horní lišta a menu se během boje schovají
+  if (jev) { const telo = view.querySelector(".vyp-telo"); if (JEV_RO && telo) { JEV_RO.disconnect(); JEV_RO.observe(telo); } requestAnimationFrame(jevVejdi); } else { jevKonec(); stretKonec(); boj3Sync(view.querySelector(".vscene"), m); }
   Zvuk.scene(m.under ? ["fire"] : ["forest"], { ...(S.me || {}), weather: m.weather || (S.me || {}).weather }, !!m.under);
   Zvuk.music(combat ? (e.boss ? "boss" : "boj") : "vyprava");
   if (RAID.panel) showRaidPanel(RAID.panel);
@@ -8884,6 +8925,7 @@ async function raidClick(id, values = [], el = null) {
 
 /** Animace podle změny stavu: zásah do nepřítele, zranění družiny, konec boje. */
 function animateDiff(a, b) {
+  if (b && b.mission && (b.mission.jev || b.mission.stret)) return;   // jeviště si zásahy a čísla kreslí samo
   const ea = a && a.mission && a.mission.enemy, eb = b && b.mission && b.mission.enemy;
   const pop = (txt, cls, x) => setTimeout(() => {
     const host = document.querySelector(".vscene"); if (!host) return;

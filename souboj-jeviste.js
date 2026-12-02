@@ -136,7 +136,11 @@
     const r = (n) => 1 + Math.floor(Math.random() * n);
     const IMGS = new Map();
     const obr = (u) => {
-      if (u.strana === "d" && !u.pet) return opt.obrazHrdiny ? opt.obrazHrdiny(u.uid) : null;
+      if (u.strana === "d" && !u.pet) {   // 1.0-3-85 (Pavel: „místo postavy černý ovál“): než se složí nový obrázek (změna výbavy), drží se ten předchozí
+        const im = opt.obrazHrdiny ? opt.obrazHrdiny(u.uid) : null;
+        if (im) u.posl = im;
+        return im || u.posl || null;
+      }
       if (!u.src) return null;
       if (typeof u.src !== "string") return u.src.width ? u.src : null;       // kolbiště: soupeř je složená postava (plátno)
       let im = IMGS.get(u.src); if (!im) { im = new Image(); im.crossOrigin = "anonymous"; im.src = u.src; IMGS.set(u.src, im); }
@@ -579,7 +583,8 @@
       b.className = "jev-ak " + a.tr + (off ? " off" : "") + (vybrano && vybrano.akce === a.akce ? " sel" : "");
       b.innerHTML = svg(IKONA_AKCE(a)) + `<span>${esc(a.jm)}</span>` + (a.cena > 0 ? `<b>⚡${a.cena}</b>` : "");
       b.title = `${a.jm}${a.cena > 0 ? ` (⚡${a.cena})` : ""} – ${a.pop || ""}${duvod ? " · " + duvod : ""}`;
-      b.onclick = () => { if (off) { info(duvod || a.pop); return; } volba(u, a); };
+      b.onclick = () => { if (off) { info(duvod || a.pop); return; } volba(u, a); if (vybrano === a) popis(a.jm, (a.pop || "") + (a.cena > 0 ? ` Stojí ⚡${a.cena}.` : "") + " Teď vyber cíl."); };
+      naHover(b, a.jm + (a.cena > 0 ? ` (⚡${a.cena})` : ""), () => (a.pop || "") + (duvod ? " · " + duvod : ""));
       return b;
     }
     // Pavel: krok do stran a skok jsou vidět vždy — když nejdou, jsou zašedlé s důvodem (vedle stojí druh, nepřítel, konec jeviště)
@@ -614,10 +619,21 @@
           : `Krok ${kam}, zdarma, tah tím nekončí. Pozor – sevření: odejdeš-li krokem od nepřítele, dostaneš od něj volný úder (skokem ne).`;
       if (p.nejde) b.title = (skok ? "Skok " : "Krok ") + kam + " – " + p.nejde;
       b.onclick = () => { if (draho) { info(p.nejde || "Málo výdrže."); return; } odesli(p.k); };
+      naHover(b, p.typ === "swap" ? "Výměna místa" : skok ? "Skok" : "Krok", () => b.title);
       return b;
     }
     let infoT = 0;
-    function info(text) { const el = root.querySelector(".jev-info"); if (!el) return; el.textContent = text || ""; el.hidden = !text; clearTimeout(infoT); if (text) infoT = setTimeout(() => { el.hidden = true; }, 4000); }
+    // 1.0-3-85 (Pavel): popis akce v pravém panelu pod jevištěm (jako v návrhu) – drží se, dokud nenajedeš na jinou akci
+    const popisy = new WeakMap();   // výchozí obsah panelu (kdo je na tahu) pro každé vykreslení stránky
+    function popis(nadpis, text) {
+      const el = opt.popisHost ? opt.popisHost() : null; if (!el) return false;
+      if (!popisy.has(el)) popisy.set(el, el.innerHTML);
+      if (!nadpis && !text) { el.innerHTML = popisy.get(el); return true; }
+      el.innerHTML = `<h3>${esc(nadpis || "Ovládání")}</h3><p>${esc(text || "")}</p>`; return true;
+    }
+    function naHover(b, nadpis, text) { const f = () => popis(nadpis, text()); b.addEventListener("mouseenter", f); b.addEventListener("focus", f);
+      b.addEventListener("mouseleave", () => { if (!vybrano) popis(); }); }
+    function info(text) { if (popis("Pozor", text)) return; const el = root.querySelector(".jev-info"); if (!el) return; el.textContent = text || ""; el.hidden = !text; clearTimeout(infoT); if (text) infoT = setTimeout(() => { el.hidden = true; }, 4000); }
     async function odesli(akce) {
       vybrano = null; hrac = false; kresliMenu(); zvukInit();
       try { await opt.klik(akce); } catch (err) { console.warn(err); hrac = true; kresliMenu(); }
@@ -660,7 +676,9 @@
         const sk = SK.map(([k, jm]) => [jm, k === "pohyb" ? poh.map(mkPohyb).concat(akce.filter((a) => a.sk === k).map((a) => mkAk(a, u))) : akce.filter((a) => a.sk === k).map((a) => mkAk(a, u))]).filter((x) => x[1].length);
         const skupina = ([jm, btns]) => { const g = document.createElement("div"); g.className = "jev-skup" + (jm === "Pohyb" ? " poh" : ""); g.innerHTML = `<small>${jm}</small>`; const q = document.createElement("div"); q.className = "btns"; btns.forEach((b) => q.append(b)); g.append(q); return g; };
         const gs = sk.map(skupina);
-        rady = mob() || kompakt() ? [gs] : [gs.filter((g, i) => ["Útok", "Speciální"].includes(sk[i][0])), gs.filter((g, i) => !["Útok", "Speciální"].includes(sk[i][0]))];
+        // Pavel: jako v návrhu – nahoře útok, speciální a podpora, pod tím ostatní a pohyb
+        const prvni = ["Útok", "Speciální", "Podpora"];
+        rady = kompakt() && !mob() ? [gs] : [gs.filter((g, i) => prvni.includes(sk[i][0])), gs.filter((g, i) => !prvni.includes(sk[i][0]))];
       }
       const sestav = (cil) => { const inf = document.createElement("div"); inf.className = "jev-info"; inf.hidden = true; cil.append(inf);
         rady.forEach((rr) => { if (!rr.length) return; const d = document.createElement("div"); d.className = "rada"; rr.forEach((b) => d.append(b)); cil.append(d); }); };
@@ -752,7 +770,7 @@
         const [zk0, txt0] = ZAMER[u.zamer], zk = u.vlk && zk0 === "utok" ? "kousnuti" : zk0;
         const text = UIS > 1.15 ? "" : (u.vlk && u.zamer === "attack" ? "Kousne" : txt0) + (u.cil && !["guard", "roar"].includes(u.zamer) ? " → " + u.cil : "");
         const iv2 = 18 * UIS; c.font = `600 ${15 * UIS}px 'EB Garamond', Georgia, serif`;
-        const tw = c.measureText(text).width + iv2 + (text ? 22 : 12), by = hlava(u) - 30 * UIS, hroz = u.zamer === "crush";
+        const tw = c.measureText(text).width + iv2 + (text ? 22 : 12), by = hlava(u) - 30 * UIS - (POLI > 9 && u.slot % 2 ? 34 * UIS : 0), hroz = u.zamer === "crush";   // sousední záměry nad sebou, ať se nepřekrývají
         c.fillStyle = "#1a120bd8"; c.strokeStyle = hroz ? "#ff5a3c" : "#7a3a30"; c.lineWidth = 2;
         c.beginPath(); c.roundRect(u.x - tw / 2, by - 20 * UIS, tw, 28 * UIS, 8); c.fill(); c.stroke();
         kresliIk(zk, u.x - tw / 2 + 6 + iv2 / 2, by - 6 * UIS, iv2, hroz ? "#ff6a4a" : "#f3e7cc");
@@ -920,7 +938,7 @@
     }
     requestAnimationFrame(smycka);
 
-    return {
+    return { _ladeni: () => U.map((u) => ({ id: u.id, a: +(u.alpha ?? 1).toFixed(2), sy: u.sy, yo: u.yo, lean: u.lean, x: Math.round(u.x), vys: u.vys, mrtvy: u.mrtvy, obr: !!obr(u), tmavy: u.tmavy })),
       nastav(m, pozadiUrl) {
         if (pozadiUrl && (!pozadi || pozadi.dataset.src !== pozadiUrl)) { const im = new Image(); im.dataset.src = pozadiUrl; im.src = pozadiUrl; pozadi = im; }
         if (anim) { ST = m; return; }
