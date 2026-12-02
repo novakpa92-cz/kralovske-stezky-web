@@ -74,7 +74,7 @@ const Postava = (() => {
   const KUSE = new Set(["lehka-kuse", "tezka-kuse", "arbalest", "hakovnice", "pistala", "kuse-s-heverem", "kuse-s-rohovym-lucistem"]);
   // 1.0-2-2 (Pavel 27. 11.): dlouhé zbraně (luky, ratišťové) se s nasazeným pláštěm nekreslí vůbec
   const SKRYT_V_PLASTI = new Set(["halapartna", "kopi", "sudlice", "partyzana", "vidle", "kosa", "cep", "kropac", "dvourucni-cakan",
-    "dlouhy-luk", "kratky-luk", "kompozitni-luk", "valecny-luk", "okovany-cep", "lovciho-tisovy-luk"]);
+    "okovany-cep"]);   // 1.0-3-74 (Pavel 2. 12.): kuše vždy, luk jen bez dlouhého pláště
   const SE_STITEM = (z) => !DYKY.has(z) && !ROVNE.has(z) && !KUSE.has(z);
   const UHEL = (z, stit) => ROVNE.has(z) ? "" : KUSE.has(z) ? (PALNE.has(z) ? "-p35" : KUSE_PEST) : DYKY.has(z) ? "-m60" : HLAVICE.has(z) ? "-m67" : stit ? "-m61" : "-m51";
   const LEVA = { "Dýka": "dyka", "Rondel": "rondel", "Tesák": "tesak", "Lovecký tesák": "lovecky-tesak", "Krysařův tesák": "krysaruv-tesak" };   // druhá zbraň v levé ruce
@@ -110,7 +110,8 @@ const Postava = (() => {
     if (!me.gear?.batoh || !BATOH_HOTOVY) sekeraHlava();
     // r27-4: zbraň, štít a louč v rukou — sevřená pěst přes rukojeť; otevřenou dlaň těla (a kovovou rukavici zbroje) schová maska „ruka-dlan“
     const zbSlug = ZBRAN_ALIAS[slug(eq["zbraň"] || "")] || slug(eq["zbraň"] || "");
-    const zb = PLAST[eq["plášť"]] && SKRYT_V_PLASTI.has(zbSlug) ? null : ZBRAN_RUKA[zbSlug], st = STIT[eq["štít"]];
+    const lukVPlasti = ZBRAN_RUKA[zbSlug] === "luk" && DLOUHY_PLAST.has(PLAST[eq["plášť"]]);   // 1.0-3-74 (Pavel): luk v dlouhém plášti vůbec ne
+    const zb = (PLAST[eq["plášť"]] && SKRYT_V_PLASTI.has(zbSlug)) || lukVPlasti ? null : ZBRAN_RUKA[zbSlug], st = STIT[eq["štít"]];
     const pravaZb = zb && zb !== "luk", levaZb = zb === "luk", louc = (eq["světlo"] === "Louč" || eq["štít"] === "Louč") && !st && !levaZb && !LEVA[eq["štít"]];   // 1.0-3-14: louč i v ruce místo štítu
     const kov = !fem && ["platova", "goticky-plat", "cerny-plat", "milanska-zbroj"].includes(ZBROJ[eq.zbroj]);   // 1.0-1-15: milánská má plátové rukavice
     const levaDyka = LEVA[eq["štít"]] && !st ? LEVA[eq["štít"]] : null;      // 1.0-1-15: druhá dýka v levé pěsti
