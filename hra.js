@@ -3134,6 +3134,7 @@ VIEWS.napoje = async (view) => {
   let r; try { r = await call("napoje"); } catch { return; }
   const box = $("#napoje"); if (!box) return;
   const O = r.opilost || { value: 0 };
+  const sg = (n) => (n >= 0 ? "+" : "") + n;   // 1.0-3-88: chyběla (byla jen v VIEWS.hero) – opilému hráči nalévárna spadla
   let host = "";
   const kresli = () => {
     box.innerHTML = `<div class="panel truhla-stav"><div class="ts-info"><b>${esc(L(["Tvoje opilost", "Your drunkenness"]))}: ${O.value} %</b>
