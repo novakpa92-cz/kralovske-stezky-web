@@ -6400,9 +6400,9 @@ VIEWS.uloziste = async (view) => {
   let U; try { U = (await call("uloziste", {}, true)).uloziste; } catch { return; }
   if (S.tab !== "uloziste") return;
   const vec = (i, act, lbl) => `<div class="item"${kusAttr(i)}>${icon(i.id)}<div><div class="nm">${esc(i.name)}${kusTag(i)}${i.count > 1 ? ` <span class="muted">× ${i.count}</span>` : ""}</div>
-      ${i.count > 1 ? `<label class="kolik"><input type="range" min="1" max="${i.count}" value="${i.count}" data-kolik><b>${i.count}</b></label>` : ""}</div>
-    <div class="acts"><button class="btn small${act === "vezmi_doma" ? " primary" : ""}" data-ul="${act}" data-v="${esc(i.id)}">${esc(lbl)}</button>
-      ${act === "vezmi_doma" ? U.kusy.filter((x) => x !== K).map((x) => `<button class="btn small ul-pres" data-pres="${esc(x.klic)}" data-v="${esc(i.id)}" title="${esc(L(["Přenést do: ", "Move to: "]) + x.name)}">→ ${esc(x.name)}</button>`).join("") : ""}</div></div>`;
+      ${i.count > 1 ? `<label class="kolik"><input type="range" min="1" max="${i.count}" value="${i.count}" data-kolik><b>${i.count}</b></label>` : ""}
+      ${act === "vezmi_doma" && U.kusy.length > 1 ? `<div class="ul-presun"><small class="muted">${esc(L(["Přenést do:", "Move to:"]))}</small>${U.kusy.filter((x) => x !== K).map((x) => `<button class="ul-pres" data-pres="${esc(x.klic)}" data-v="${esc(i.id)}">${esc(x.name)}</button>`).join("")}</div>` : ""}</div>
+    <div class="acts"><button class="btn small${act === "vezmi_doma" ? " primary" : ""}" data-ul="${act}" data-v="${esc(i.id)}">${esc(lbl)}</button></div></div>`;   // 1.0-3-87: přenášecí tlačítka pod názvem, ať název nezmáčknou
   const nic = !U.kusy.length;
   if (ULOZ.klic) { const i = U.kusy.findIndex((k) => k.klic === ULOZ.klic); if (i >= 0) ULOZ.kus = i; ULOZ.klic = ""; }   // 1.0-3-79: otevřená truhla z místnosti
   if (!(ULOZ.kus >= 0 && ULOZ.kus < U.kusy.length)) ULOZ.kus = 0;   // 1.0-1-5: nahoře panel truhel, pod ním klasický inventář otevřené truhly

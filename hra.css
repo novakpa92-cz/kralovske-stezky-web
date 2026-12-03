@@ -5827,7 +5827,8 @@ html.mobil .pd-pokoj{width:100%!important;height:auto!important}
 .ms-vyber.vybava small{text-transform:none;letter-spacing:0}.ms-vyber .ms-jm{color:#f1e2bd;font-size:.74rem}
 .ms-vyber small{text-transform:none;letter-spacing:0}
 .ms-hlava .ms-nazev{color:#f2e2b8;font-size:1.1rem}
-.ul-items .acts{display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end}.ul-pres{font-size:.72rem!important;opacity:.85}
+.ul-presun{display:flex;flex-wrap:wrap;align-items:center;gap:3px 4px;margin-top:4px}.ul-presun small{font-size:.68rem;margin-right:2px}
+.ul-pres{font:inherit;font-size:.68rem;line-height:1.2;padding:2px 6px;background:#2a1d11;border:1px solid #5a4325;border-radius:4px;color:#e9d7ad;cursor:pointer;white-space:nowrap}.ul-pres:hover{border-color:#e2c06e;color:#fff3d0}
 /* Pavel: pod tlačítky boje dva panely vedle sebe jako v návrhu – vyprávění boje a popis akce */
 .vyp.v2.jev .jev-dole{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:10px;width:100%;max-width:1100px;margin:0 auto}
 .vyp.v2.jev .jev-log,.vyp.v2.jev .jev-popis{background:#2a1d13;border:1px solid #4a3725;border-radius:8px;padding:8px 12px;min-height:74px;font-size:15px;color:#f3e7cc}
