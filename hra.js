@@ -130,8 +130,10 @@ function md(text) {
   return esc(text).split("\n").map((line) => {
     let small = false;
     if (line.startsWith("-# ")) { small = true; line = line.slice(3); }
+    let cit = false;                                   // 1.0-3-90 (Pavel): řádek „> “ (text hádanky) vždy zvýrazněný
+    if (line.startsWith("&gt; ")) { cit = true; line = line.slice(5); }
     line = line.replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/__(.+?)__/g, "<u>$1</u>").replace(/(^|\s)\*(\S.*?)\*/g, "$1<i>$2</i>");
-    return small ? `<span class="dim small">${line}</span>` : line;
+    return small ? `<span class="dim small">${line}</span>` : cit ? `<span class="hadanka-txt">${line}</span>` : line;
   }).join("<br>");
 }
 const h = (html) => { const d = document.createElement("template"); d.innerHTML = html.trim(); return d.content; };
