@@ -8315,13 +8315,22 @@ function jevNaTahuHtml(m) {
 function jevVejdi() {
   const vs = document.querySelector(".vyp.v2.jev .vscene"), telo = document.querySelector(".vyp.v2.jev .vyp-telo");
   if (!vs || !telo) return;
+  const naVysku = innerWidth < 760 && innerHeight > innerWidth * 1.15;   // Pavel: mobil na výšku – nahoře jeviště přes celou šířku, uprostřed panely, dole ovládání
+  document.documentElement.classList.toggle("boj-vyska", naVysku);
   const r = vs.getBoundingClientRect(), t = telo.getBoundingClientRect();
-  if (t.top < r.bottom - 10) { vs.style.removeProperty("width"); return; }        // telefon na šířku: panel stojí vedle jeviště
-  const nad = r.top + scrollY, mezera = t.top - r.bottom, rodic = vs.parentElement.clientWidth;
-  const dole = telo.querySelector(".jev-dole"), obsah = dole ? dole.getBoundingClientRect().bottom - t.top : telo.offsetHeight;   // telo může být natažené – počítá se jen to, co je v něm vidět
-  const vyska = innerHeight - nad - mezera - obsah - 10;
-  const w = Math.max(Math.min(rodic, 280), Math.min(rodic, 1400, vyska * 16 / 9));
-  if (Math.abs(w - r.width) > 2) vs.style.setProperty("width", Math.floor(w) + "px", "important");
+  if (!naVysku && t.top < r.bottom - 10) { vs.style.removeProperty("width"); vs.style.removeProperty("aspect-ratio"); if (JEV.scena) JEV.scena.pomer(.5625); return; }   // telefon na šířku: panel vedle jeviště
+  const nad = r.top + scrollY, mezera = Math.max(0, t.top - r.bottom), rodic = vs.parentElement.clientWidth;
+  const obsah = [...telo.children].filter((e) => e.offsetParent).reduce((a, e) => a + e.offsetHeight, 0) + 6 * Math.max(0, telo.children.length - 1);   // telo může být natažené – počítá se jen obsah
+  const vyska = innerHeight - nad - mezera - obsah - 18;
+  if (naVysku) {
+    vs.style.setProperty("width", rodic + "px", "important");
+    const h = JEV.scena ? JEV.scena.pomer(vyska / rodic) : 720;
+    vs.style.setProperty("aspect-ratio", `1280 / ${h}`, "important");
+  } else {
+    vs.style.removeProperty("aspect-ratio"); if (JEV.scena) JEV.scena.pomer(.5625);
+    const w = Math.max(Math.min(rodic, 280), Math.min(rodic, 1400, vyska * 16 / 9));
+    if (Math.abs(w - r.width) > 2) vs.style.setProperty("width", Math.floor(w) + "px", "important");
+  }
   if (scrollY > 0 && document.documentElement.scrollHeight <= innerHeight + 4) scrollTo(0, 0);
 }
 addEventListener("resize", () => requestAnimationFrame(jevVejdi));

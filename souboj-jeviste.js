@@ -121,6 +121,8 @@
 
   // ------------------------------------------------------------------ scéna ----
   function vytvor(host, opt) {
+    // Pavel: na mobilu na výšku je jeviště vyšší a postavy větší (vyplní displej) – výška plátna a zem se mění, šířka zůstává
+    let H = 720, ZEM = 640, PMER = 1;
     const root = document.createElement("div"); root.className = "jev";
     root.innerHTML = `<canvas width="${W}" height="${H}"></canvas><div class="jev-menu"></div>
       <div class="jev-ovl"><button type="button" class="jev-ib" data-zvuk title="Hlasitost boje" aria-label="Hlasitost boje"></button>
@@ -374,7 +376,7 @@
     function nastav(m) {
       ST = m; ja = m.ja || null;
       const e = m.enemy || {}, jev = m.jev || { poli: 9, h: {}, e: {} };
-      POLI = jev.poli || 9; const mer = (POLI > 9 ? .84 : 1) * (opt.meritko || 1);
+      POLI = jev.poli || 9; const mer = (POLI > 9 ? .84 : 1) * (opt.meritko || 1) * PMER;
       kolo = e.round || 1;
       const zive = new Set();
       (m.members || []).forEach((x) => {
@@ -678,7 +680,7 @@
         const gs = sk.map(skupina);
         // Pavel: jako v návrhu – nahoře útok, speciální a podpora, pod tím ostatní a pohyb
         const prvni = ["Útok", "Speciální", "Podpora"];
-        rady = kompakt() && !mob() ? [gs] : [gs.filter((g, i) => prvni.includes(sk[i][0])), gs.filter((g, i) => !prvni.includes(sk[i][0]))];
+        rady = (kompakt() && !mob()) || innerWidth < 760 ? [gs] : [gs.filter((g, i) => prvni.includes(sk[i][0])), gs.filter((g, i) => !prvni.includes(sk[i][0]))];
       }
       const sestav = (cil) => { const inf = document.createElement("div"); inf.className = "jev-info"; inf.hidden = true; cil.append(inf);
         rady.forEach((rr) => { if (!rr.length) return; const d = document.createElement("div"); d.className = "rada"; rr.forEach((b) => d.append(b)); cil.append(d); }); };
@@ -921,7 +923,7 @@
       if (cam.shake > .3) { c.translate((Math.random() - .5) * cam.shake, (Math.random() - .5) * cam.shake); cam.shake *= .88; }
       if (cam.zoom > 1.001) { c.translate(cam.zx, cam.zy); c.scale(cam.zoom, cam.zoom); c.translate(-cam.zx, -cam.zy); cam.zoom += (1 - cam.zoom) * .06; }
       const bg = pozadi;
-      if (bg && bg.naturalWidth) { const bh = W / bg.naturalWidth * bg.naturalHeight; c.drawImage(bg, 0, (H - bh) * .7, W, bh); } else { c.fillStyle = "#2a1d13"; c.fillRect(0, 0, W, H); }
+      if (bg && bg.naturalWidth) { const k = Math.max(W / bg.naturalWidth, H / bg.naturalHeight), bw = bg.naturalWidth * k, bh = bg.naturalHeight * k; c.drawImage(bg, (W - bw) / 2, (H - bh) * .7, bw, bh); } else { c.fillStyle = "#2a1d13"; c.fillRect(0, 0, W, H); }
       const gr = c.createLinearGradient(0, ZEM - 180, 0, H); gr.addColorStop(0, "#0000"); gr.addColorStop(.5, "#0006"); gr.addColorStop(1, "#000c"); c.fillStyle = gr; c.fillRect(0, ZEM - 180, W, H);
       kresliZem();
       const naTahu = tah >= 0 ? poradi[tah] : null;
@@ -945,6 +947,13 @@
         nastav(m);
       },
       async prehraj(a, m) { await prehraj(a); if (m && zivy) nastav(m); },
+      pomer(r) {                                                   // poměr výška/šířka jeviště (9/16 normálně, víc na mobilu na výšku)
+        r = Math.max(.5625, Math.min(1.3, r || .5625));
+        const h = Math.round(W * r); if (h === H) return H;
+        H = h; ZEM = H - 80; cv.height = H; PMER = 1 + Math.min(.75, (r - .5625) * 1.5);
+        if (ST && !anim) nastav(ST);
+        return H;
+      },
       seq: () => seq, setSeq: (s) => { seq = s; },
       hraje: () => anim,
       znic() { zivy = false; removeEventListener("keydown", onKey); removeEventListener("resize", onResize); document.removeEventListener("click", zavriZv); root.remove(); },

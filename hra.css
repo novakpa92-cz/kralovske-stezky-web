@@ -5866,3 +5866,22 @@ html.boj-jev .vyp.v2.jev .vyp-akce{height:auto!important;max-height:none!importa
   html.boj-jev.mobil .vyp.v2.jev,html.boj-jev.mobil.bez-menu .vyp.v2.jev{display:grid!important;grid-template-columns:auto minmax(220px,1fr)!important;gap:8px;align-items:start;height:calc(100svh - 18px)}
   html.boj-jev.mobil .vyp.v2.jev .vscene{width:min(58vw,calc((100svh - 14px)*16/9))!important;margin:0!important}
 }
+/* Pavel: mobil na výšku – tři pásy: nahoře jeviště (vyplní zbytek výšky), uprostřed panely, dole ovládání */
+html.boj-jev.boj-vyska .vyp.v2.jev{display:flex!important;flex-direction:column;height:calc(100svh - 18px);overflow:hidden}
+html.boj-jev.boj-vyska .vyp.v2.jev .vscene{flex:none;margin:0!important;border-radius:6px}
+html.boj-jev.boj-vyska .vyp.v2.jev .vyp-telo{display:flex!important;flex-direction:column;flex:1 1 auto;justify-content:flex-end;margin-top:6px!important;gap:6px!important;max-height:none!important;overflow:visible!important}
+html.boj-jev.boj-vyska .vyp.v2.jev .jev-dole{order:1}
+html.boj-jev.boj-vyska .vyp.v2.jev .vyp-akce{order:2;border:0!important;padding:0!important;background:none!important}
+html.boj-jev.boj-vyska .vyp.v2.jev .vyp-akce .jev-ak{width:48px;height:48px;font-size:9.5px;border-radius:11px}
+html.boj-jev.boj-vyska .vyp.v2.jev .vyp-akce .jev-ak svg{width:19px;height:19px}
+html.boj-jev.boj-vyska .vyp.v2.jev .vyp-akce .rada{gap:4px 5px}
+html.boj-jev.boj-vyska .vyp.v2.jev .jev-skup{padding:1px 4px 4px}html.boj-jev.boj-vyska .vyp.v2.jev .jev-skup .btns{gap:3px}
+html.boj-jev.boj-vyska .vyp.v2.jev .jev-log,html.boj-jev.boj-vyska .vyp.v2.jev .jev-popis{height:70px}
+/* Pavel: výprava na mobilu na výšku přes celý displej – nahoře obrázek místa (vyplní volné místo), uprostřed text, dole ovládání */
+@media (max-width:760px) and (orientation:portrait){
+  html.mobil.bez-menu .vyp.v2:not(.jev){display:flex!important;flex-direction:column;height:calc(100dvh - 20px)!important;gap:8px}
+  html.mobil.bez-menu .vyp.v2:not(.jev) .vscene{flex:1 1 auto!important;height:auto!important;min-height:200px!important;max-height:none!important}
+  html.mobil.bez-menu .vyp.v2:not(.jev) .vyp-telo{flex:0 0 auto!important;min-height:0;display:flex;flex-direction:column;gap:8px;margin:0}
+  html.mobil.bez-menu .vyp.v2:not(.jev) .vyp-pergamen{flex:0 0 auto!important;max-height:30dvh!important;min-height:0!important;overflow:auto!important;order:1}
+  html.mobil.bez-menu .vyp.v2:not(.jev) .vyp-akce{flex:0 0 auto!important;order:2;max-height:46dvh;overflow:auto}
+}
