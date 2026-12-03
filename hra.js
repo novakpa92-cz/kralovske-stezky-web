@@ -3979,7 +3979,6 @@ function skrolY() { const s = skrolEl(); return s ? s.scrollTop : window.scrollY
 function skrolNa(y) { const s = skrolEl(); if (s) s.scrollTop = y; else window.scrollTo(0, y); }
 const SPOTS = [   // klikací místa na mapě (% šířky a výšky obrázku mesto-mapa)
   { id: "hostinec", x: 22.2, y: 54.7, n: ["Hostinec", "Inn"], nad: true },   // r27-42 (příští verze): popisek nad budovou, ať se nepřekrývá se Střelmistrovou dílnou
-  { id: "kovar", x: 19.8, y: 66.6, n: ["Kovárna", "Smithy"], nad: true },   // 1.0-1-5: bod u výhně, popisek nad střechou; 1.0-1-9: bod i popisek o půl cm níž (Pavel)
   { id: "trziste", x: 37.5, y: 60.5, n: ["Tržiště", "Market"], nad: true },
   { id: "radnice", x: 43.9, y: 49.9, n: ["Radnice", "Town hall"], nad: true },
   { id: "banka", x: 58.9, y: 49.9, n: ["Směnárna", "Money changer"], nad: true },
@@ -3991,12 +3990,9 @@ const SPOTS = [   // klikací místa na mapě (% šířky a výšky obrázku mes
   { id: "zverinec", x: 65.4, y: 82.2, n: ["Zvěřinec", "Menagerie"], nad: true },
   { id: "kolbiste", x: 48.5, y: 84.5, n: ["Kolbiště", "Arena"], nad: true },
   { id: "brana", x: 14.7, y: 87.7, n: ["Brána", "Town gate"], nad: true },
-  { id: "dum", x: 31.5, y: 83.1, n: ["Měšťanský dům", "Burgher house"], nad: true },   // 1.0-1-5: bod u dveří, popisek nad domem
+  { id: "dvur", x: 31.5, y: 83.1, n: ["Tvůj dvůr", "Your yard"], nad: true },   // vlákno D (Pavel 3. 12.): dům, chalupa, podnik a statek z jednoho místa
   { id: "hrbitov", x: 93.6, y: 52.6, n: ["Hřbitov", "Graveyard"], nad: true },                    // r27-4: hřbitov u kostela
-  { id: "apatyka", x: 54.9, y: 67.2, n: ["Apatyka", "Apothecary"], nad: true },                 // r27-4: podniky — zamčené do koupě
-  { id: "dilna", x: 9.0, y: 36.0, n: ["Střelmistrova dílna", "Bowyer's workshop"], nad: true },   // 1.0-1: bod níž, popisek nad ním
   { id: "dul", x: 40.0, y: 10.5, n: ["Stříbrný důl", "Silver mine"], nad: true },                   // 1.0-3-18: těžní věž nad městem
-  { id: "krejcovna", x: 68.9, y: 34.6, n: ["Krejčovská dílna", "Tailor's workshop"], nad: true },   // 1.0-3-67 (Pavel): veřejný podnik pro všechny původy
 ];
 const SHOPS_UI = {   // obchodník: obrázek, ikona, věta
   "Pašerák": { img: "mesto-paserak", ic: "🌙", say: ["Pašerák: „Nikdo nás neviděl, jasný?“", "Smuggler: \"Nobody saw us, right?\""] },
@@ -4193,19 +4189,33 @@ const PLACES = {
       { go: "obchod/Rolník", ic: "🌾", obr: "domov/nahled-brana-rolnik", n: ["Rolník Ondřej", "Ondřej the farmer"], d: ["Srpy, sazenice, osivo a hnůj · lekce rolnictví", "Sickles, seed and manure · farming lessons"] },
       { go: "obchod/Starý lovčí", ic: "🥩", obr: "domov/nahled-brana-lovci", n: ["Starý lovčí Hynek", "Hynek the old huntsman"], d: ["Maso, kůže, šípy a návnady · lekce lovectví pro lovčí", "Meat, hides, arrows, bait · hunting lessons"] },   // 1.0-3-29 (Pavel)
       { go: "ohniste", ic: "🔥", obr: "domov/nahled-brana-ohniste", n: ["Ohniště", "Campfire"], d: ["Opeč si syrové maso — zdarma, jen ať se nepřipálí", "Roast raw meat — free, just don't burn it"] },   // 1.0-3-66 (Pavel)
-      { sect: ["Za hradbami", "Outside the walls"] },          // r27-4: vidět jsou vždy, otevřít jdou až po koupi
-      { go: "podnik", ic: "🏠", obr: "domov/podnik-usedlost", n: ["Dílna usedlosti", "Farm workshop"], d: ["Vybavení, výroba, komora a správa", "Equipment, crafting, storage, upkeep"], when: (m) => m.origin === "sedlak" && m.business },   // 1.0-3-83
-      { go: "statek", ic: "🌾", obr: "domov/podnik-usedlost", n: ["Usedlost", "Farmstead"], d: ["Statek sedláka: pole, chlév, dvůr a výroba.", "The peasant's farm: fields, barn, yard"],
-        lock: (m) => !(m.origin === "sedlak" && m.business), why: (m) => m.origin === "sedlak" ? ["Usedlost si koupíš na radnici (Nemovitosti → Koupit podnik).", "Buy the farmstead at the town hall."] : ["Usedlost je podnik pro sedláky.", "The farmstead belongs to peasants."] },
-      { go: "domov", ic: "🛖", obr: "domov/chalupa-venku", n: ["Chalupa", "Cottage"], d: ["Roubená chalupa: spánek, jídlo ze spíže, vaření a truhla.", "Log cottage outside the walls"],
-        lock: (m) => m.house !== "chalupa", why: () => ["Chalupu si koupíš na radnici (Nemovitosti → Koupit dům).", "Buy the cottage at the town hall."] },
-      { go: "uloziste", ic: "📦", obr: "domov/nahled-dum-uloziste", n: ["Komora chalupy", "Cottage storage"], d: ["Truhly a spíž s obsahem", "Chests and pantry"], when: (m) => m.house === "chalupa" },
-      { go: "stavdomu", ic: "🧹", obr: "domov/nahled-dum-stav", n: ["Stav chalupy", "Cottage upkeep"], d: ["Úklid a spravování střechy", "Cleaning and roof repairs"], when: (m) => m.house === "chalupa" },
-      { go: "prodejdomu", ic: "📜", obr: "domov/nahled-dum-prodej", n: ["Prodat či darovat chalupu", "Sell or give away"], d: ["Radnici, městu nebo jinému hráči", "To the town hall, the town or a player"], when: (m) => m.house === "chalupa" },
-      { go: "podnik", ic: "🗡️", obr: "domov/podnik-doupe", n: ["Doupě", "The den"], d: ["Lapkovská skrýš: kořist, šperháky a výroba.", "Hideout outside the walls"],
-        lock: (m) => !(m.origin === "lapka" && m.business), why: (m) => m.origin === "lapka" ? ["Doupě si koupíš na radnici (Nemovitosti → Koupit podnik).", "Buy the den at the town hall."] : ["Doupě patří lapkům.", "The den belongs to bandits."] },
+      { sect: ["U brány", "At the gate"], when: (m) => m.nosic > 0 || m.origin === "lapka" },   // vlákno D: domov, podnik a statek jsou v Tvém dvoře
       { cid: "ks:porter:menu", ic: "📦", n: ["Kořist u brány", "Loot at the gate"], d: ["Co se po výpravě nevešlo — vzít, prodat nebo nechat odnést", "What didn't fit after the expedition"], when: (m) => m.nosic > 0 },
       { cid: "ks:gate:steal", ic: "🕵️", n: ["Věci u brány", "Things at the gate"], d: ["Lapka se prohrabe zapomenutým", "A bandit rummages through left goods"], when: (m) => m.origin === "lapka" },
+    ] },
+  // vlákno D (Pavel 3. 12. 2026): Tvůj dvůr — karty všeho, co hráč vlastní (dům, chalupa, podnik, statek); systémy zůstávají, jen cesta do nich je z jednoho místa
+  dvur: { img: "mesto-dum", n: ["Tvůj dvůr", "Your yard"], say: ["Co je tvoje, to máš tady — dům, dílna i statek.", "Everything you own, in one place."],
+    get opts() {
+      const m = S.me || {}, typ = BIZT(), biz = !!m.business;
+      const BIZ_N = { kovar: "Kovárna", lovci: "Střelmistrova dílna", apatykar: "Apatyka", lapka: "Doupě", sedlak: "Dílna usedlosti", krejci: "Krejčovská dílna" };
+      const bydleni = m.house === "chalupa" ? [] : [{ go: "misto/dum", ic: "🏡", obr: "mesto-dum", n: ["Měšťanský dům", "Burgher house"], d: ["Domov, úložný prostor, stav domu, prodej", "Home, storage, upkeep, sale"],
+        lock: (x) => x.house !== "dum", why: () => ["Měšťanský dům si koupíš na radnici (Nemovitosti → Koupit dům).", "Buy a burgher house at the town hall."] }];
+      if (m.house !== "dum") bydleni.push({ go: "misto/chalupa", ic: "🛖", obr: "domov/chalupa-venku", n: ["Chalupa", "Cottage"], d: ["Roubená chalupa za hradbami: spánek, spíž, vaření, truhla", "Log cottage outside the walls"],
+        lock: (x) => x.house !== "chalupa", why: () => ["Chalupu si koupíš na radnici (Nemovitosti → Koupit dům).", "Buy the cottage at the town hall."] });
+      const podnik = biz
+        ? [{ go: "podnik", ic: "⚒️", obr: BIZ_IMG[typ] || "domov/podnik-usedlost", n: [m.podnik_jmeno || BIZ_N[typ] || "Podnik", m.podnik_jmeno || "Business"], d: ["Pracovní prostor, úložiště a správa podniku", "Workspace, storage and management"] }]
+        : [{ ic: "⚒️", obr: BIZ_IMG[typ] || "domov/podnik-kovarna", n: ["Podnik", "Business"], d: ["Dílna podle tvého původu", "A workshop for your origin"], lock: () => true,
+            why: () => ["Podnik si koupíš na radnici (Nemovitosti → Koupit podnik) — podle původu, od úrovně 6. Krejčovskou dílnu může mít každý od úrovně 8.", "Buy a business at the town hall."] }];
+      if (m.origin === "sedlak") podnik.push({ go: "statek", ic: "🌾", obr: "statek/pole-zrale-obili", n: ["Statek", "Farmstead"], d: ["Pole, chlév, dvůr a výroba", "Fields, barn, yard"],
+        lock: (x) => !x.business, why: () => ["Usedlost si koupíš na radnici (Nemovitosti → Koupit podnik).", "Buy the farmstead at the town hall."] });
+      return [{ sect: ["Bydlení", "Home"] }, ...bydleni, { sect: ["Podnik a hospodářství", "Business"] }, ...podnik];
+    } },
+  chalupa: { img: "domov/chalupa-venku", n: ["Chalupa", "Cottage"], say: ["Roubenka za hradbami, kouř z komína a vlastní práh.", "A log cottage beyond the walls."],
+    opts: [
+      { go: "domov", ic: "🛖", obr: "domov/chalupa-venku", n: ["Domov", "Home"], d: ["Spánek, jídlo ze spíže, vaření a truhla", "Sleep, pantry, cooking, chest"] },
+      { go: "uloziste", ic: "📦", obr: "domov/nahled-dum-uloziste", n: ["Komora chalupy", "Cottage storage"], d: ["Truhly a spíž s obsahem", "Chests and pantry"] },
+      { go: "stavdomu", ic: "🧹", obr: "domov/nahled-dum-stav", n: ["Stav chalupy", "Cottage upkeep"], d: ["Úklid a spravování střechy", "Cleaning and roof repairs"] },
+      { go: "prodejdomu", ic: "📜", obr: "domov/nahled-dum-prodej", n: ["Prodat či darovat chalupu", "Sell or give away"], d: ["Radnici, městu nebo jinému hráči", "To the town hall, the town or a player"] },
     ] },
   dum: { img: "mesto-dum", n: ["Měšťanský dům", "Burgher house"], say: ["Tvůj vlastní kout v Kutné Hoře.", "Your own corner of Kutná Hora."],
     opts: [
@@ -4605,10 +4615,10 @@ function trhHledac(view) {
 }
 VIEWS.misto = (view) => {
   const p0 = PLACES[S.arg];
-  const p = p0 && S.me.podnik_jmeno && BIZ_BACK[BIZT()] === "misto/" + S.arg && S.arg !== "brana" ? { ...p0, n: [S.me.podnik_jmeno, S.me.podnik_jmeno] } : p0;   // 1.0-1: vlastní jméno podniku
-  if (!p || (S.arg === "dum" && S.me.house !== "dum") || (PODNIK_ZAMEK[S.arg] && PODNIK_ZAMEK[S.arg]())) { go("mesto"); return; }
+  const p = p0 && S.me.podnik_jmeno && BIZ_BACK[BIZT()] === "misto/" + S.arg && S.arg !== "brana" && S.arg !== "dvur" ? { ...p0, n: [S.me.podnik_jmeno, S.me.podnik_jmeno] } : p0;   // 1.0-1: vlastní jméno podniku
+  if (!p || (S.arg === "dum" && S.me.house !== "dum") || (S.arg === "chalupa" && S.me.house !== "chalupa") || (PODNIK_ZAMEK[S.arg] && PODNIK_ZAMEK[S.arg]())) { go("mesto"); return; }
   { const rd = typeof p.redirect === "function" ? p.redirect(S.me) : p.redirect; if (rd) { NAV.cur = NAV.stack.length ? NAV.stack.pop() : "mesto"; go(rd); return; } }   // 1.0-3-83: přesměrování se do historie nezapíše (Zpět by vedlo zpátky sem)   // 1.0-3-41: lapka vidí ve směnárně i loupež
-  if (typeof DOMOV !== "undefined") DOMOV.zpet = S.arg === "dum" || S.arg === "brana" ? "misto/" + S.arg : "";   // 1.0-1-5: kam vede Zpět z podstránek domova
+  if (typeof DOMOV !== "undefined") DOMOV.zpet = ["dum", "chalupa", "brana", "dvur"].includes(S.arg) ? "misto/" + S.arg : "";   // 1.0-1-5: kam vede Zpět z podstránek domova
   const card = (o) => {
     if (o.shop) {
       const u = SHOPS_UI[o.shop] || {};
@@ -4668,7 +4678,7 @@ const PANEL_BACK = { inn: "misto/hostinec", lodging: "misto/hostinec", board: "m
   trails: "misto/brana", smuggler: "obchod/Pašerák", home: "domov" };
 const BIZ_IMG = { krejci: "mesto-krejcovna", kovar: "domov/podnik-kovarna", lovci: "domov/podnik-strelmistrova-dilna", apatykar: "domov/podnik-apatyka",
   sedlak: "domov/podnik-usedlost", lapka: "domov/podnik-doupe" };
-const BIZ_BACK = { krejci: "misto/krejcovna", kovar: "misto/kovar", lovci: "misto/dilna", apatykar: "misto/apatyka", sedlak: "misto/brana", lapka: "misto/brana" };
+const BIZ_BACK = { krejci: "misto/dvur", kovar: "misto/dvur", lovci: "misto/dvur", apatykar: "misto/dvur", sedlak: "misto/dvur", lapka: "misto/dvur" };   // vlákno D: podniky jsou v Tvém dvoře
 const panelBack = (key) => PANEL.back || (key === "biz" ? BIZ_BACK[BIZT()] : PANEL_BACK[key]) || "misto/radnice";
 
 VIEWS.panel = async (view) => {
@@ -6114,7 +6124,7 @@ VIEWS.domov = async (view) => {   // 1.0-3-78 (Pavel): přehledně — vlevo mí
     <div class="panel dpanel" id="dpanel" hidden></div>
     <p class="dm-zpet"><button class="btn" id="pback">← ${esc(t("back"))}</button></p></div>`));
 
-  $("#pback").onclick = () => { if (DOMOV.sub) { NAV.klik = 0; domovPrehled(); return; } DOMOV_ED.vyber = ""; if (up) { go("domov"); return; } DOMOV.zpet = ""; go(chal ? "misto/brana" : "misto/dum"); };
+  $("#pback").onclick = () => { if (DOMOV.sub) { NAV.klik = 0; domovPrehled(); return; } DOMOV_ED.vyber = ""; if (up) { go("domov"); return; } DOMOV.zpet = ""; go(chal ? "misto/chalupa" : "misto/dum"); };
   view.querySelectorAll("[data-room]").forEach((b) => b.onclick = async () => {
     if (b.classList.contains("on")) return;
     Zvuk.sfx("klik"); DOMOV_ED.vyber = "";
@@ -6921,7 +6931,7 @@ VIEWS.podnik = async (view) => {
     <p class="dm-zpet"><button class="btn" id="pback">← ${esc(t("back"))}</button></p></div>`));
   mountLive(view);
   view.querySelectorAll("[data-go]").forEach((b) => b.onclick = () => { Zvuk.sfx("klik"); go(b.dataset.go); });
-  $("#pback").onclick = () => go(up ? "podnik" : podnikZpet() === "misto/brana" ? "misto/brana" : "mesto");   // místo podniku by přesměrovalo zpět sem
+  $("#pback").onclick = () => go(up ? "podnik" : "misto/dvur");   // místo podniku by přesměrovalo zpět sem
   view.querySelectorAll("[data-msrez]").forEach((b) => b.onclick = () => { Zvuk.sfx("klik"); go(b.dataset.msrez === "1" ? "podnik/uprava" : "podnik"); });
     view.querySelectorAll("[data-mspodlaha]").forEach((b) => b.onclick = async () => { Zvuk.sfx("klik"); try { await call("podnik_podlaha", { podlaha: b.dataset.mspodlaha }); } catch { return; } render(); });
   const root = view.querySelector("#msmist");
@@ -6996,7 +7006,7 @@ VIEWS.podnikprace = async (view) => {
     </div></div>
     <p><button class="btn" id="pback">← ${esc(t("back"))}</button></p>`));
   mountLive(view);
-  $("#pback").onclick = () => go(BIZT() === "lapka" ? "podnik" : podnikZpet());
+  $("#pback").onclick = () => go("podnik");   // vlákno D: z částí podniku zpět do dílny, z dílny do Tvého dvora
   view.querySelectorAll("[data-go2]").forEach((b) => b.onclick = () => { if (b.dataset.go2 === "vykresy") VYK.zpet = "podnikprace"; go(b.dataset.go2); });
   view.querySelectorAll("[data-pz2]").forEach((b) => b.onclick = () => { PZAL.z = b.dataset.pz2; Zvuk.sfx("klik"); render(); });
   const orig = BIZT(), box = () => $("#ppbox");
@@ -7072,7 +7082,7 @@ VIEWS.podnikuloziste = async (view) => {
     <p><button class="btn" id="pback">← ${esc(t("back"))}</button></p>`));
   const sc = view.querySelector(".scene"); if (sc) { sc.dataset.img = artReady(sc.dataset.img) ? sc.dataset.img : (BIZ_IMG[BIZT()] || "mesto-trziste"); }
   mountLive(view);
-  $("#pback").onclick = () => go(BIZT() === "lapka" ? "podnik" : podnikZpet());
+  $("#pback").onclick = () => go("podnik");   // vlákno D: z částí podniku zpět do dílny, z dílny do Tvého dvora
   view.querySelectorAll("[data-us]").forEach((b) => b.onclick = () => { ULOZ.strana = b.dataset.us; Zvuk.sfx("klik"); render(); });
   view.querySelectorAll("[data-kolik]").forEach((r) => r.oninput = () => { r.nextElementSibling.textContent = r.value; });
   // 1.0-3-73 (Pavel): pojmenování vlastního výrobku — malé pole místo tlačítek
@@ -7125,7 +7135,7 @@ ${(() => { const R = P.rozsireni; if (!R) return "";   // 1.0-3-59: rozšířen�
     <p><button class="btn" id="pback">← ${esc(t("back"))}</button></p>`));
   const sc = view.querySelector(".scene"); if (sc) { sc.dataset.img = artReady(sc.dataset.img) ? sc.dataset.img : (BIZ_IMG[BIZT()] || "mesto-trziste"); }
   mountLive(view);
-  $("#pback").onclick = () => go(BIZT() === "lapka" ? "podnik" : podnikZpet());
+  $("#pback").onclick = () => go("podnik");   // vlákno D: z částí podniku zpět do dílny, z dílny do Tvého dvora
   view.querySelectorAll("[data-ps]").forEach((b) => b.onclick = async () => { b.disabled = true; try { toast((await call("podnik_stav", { co: b.dataset.ps })).zprava); } catch { b.disabled = false; return; } render(); });
   { const b = $("#sp-rozsirit"); if (b) b.onclick = async () => { if (!confirm(L(["Rozšířit dílnu? Groše se zaplatí hned.", "Expand now?"]))) return; b.disabled = true;
       try { const r = await call("podnik_rozsirit", {}); Zvuk.sfx("zvon"); toast(r.zprava); if (r.me) setMe(r.me); render(); } catch { b.disabled = false; } }; }
@@ -9312,7 +9322,7 @@ function drawFarm(view) {
       "Only a character of **peasant** origin has a farm."])
       : f.none === "business" ? L([`Usedlost si sedlák koupí na radnici (Discord: radnice → podnik) za **${f.price} gr.**\n${f.desc}`, `Buy the farmstead at the town hall for **${f.price} gr.**`])
       : L(["Statek se teď nepodařilo načíst.", "Could not load the farm."]);
-    view.replaceChildren(h(`${head}<div class="panel" style="margin-top:14px">${dmd(why)}<p><button class="btn" data-go="misto/brana">← ${esc(t("back"))}</button></p></div>`));
+    view.replaceChildren(h(`${head}<div class="panel" style="margin-top:14px">${dmd(why)}<p><button class="btn" data-go="misto/dvur">← ${esc(t("back"))}</button></p></div>`));
     mountLive(view); wireFarm(view); return;
   }
   const tabs = [["pole", "🌾", ["Pole", "Fields"]], ["chlev", "🐄", ["Chlév", "Barn"]], ["dvur", "🏗️", ["Dvůr", "Yard"]],
@@ -9323,7 +9333,7 @@ function drawFarm(view) {
     <div class="ftabs">${tabs.map(([k, ic, n]) => `<button class="ftab${FARM.tab === k ? " on" : ""}" data-ftab="${k}">${ic} ${esc(L(n))}</button>`).join("")}</div>
     <div class="fbody">${FARM_TABS[FARM.tab](f)}</div>
     ${f.log && f.log.length ? `<details class="panel flog"><summary>📜 ${esc(L(["Co se na statku dělo", "Farm log"]))}</summary>${f.log.map((l) => `<p class="small">${esc(l)}</p>`).join("")}</details>` : ""}
-    <p class="row"><button class="btn" data-go="misto/brana">← ${esc(t("back"))}</button>
+    <p class="row"><button class="btn" data-go="misto/dvur">← ${esc(t("back"))}</button>
       <button class="btn" data-frefresh>🔄 ${esc(L(["Obnovit", "Refresh"]))}</button></p>
     <div id="vpanel"></div>`)));
   const sc = mountLive(view);
