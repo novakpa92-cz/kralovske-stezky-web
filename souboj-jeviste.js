@@ -546,7 +546,7 @@
       }
       const ceny = ja.ceny || {}, strel = ja.strel, z = [];
       z.push({ k: strel ? "vystrel" : "utok", akce: "attack", jm: strel ? "Výstřel" : "Útok", sk: "utok", tr: strel ? "p" : "u", cena: 0, cil: "nepr", kroky: 1,
-        pop: strel ? "Střela přes jeviště, zdarma. Na nepřítele hned vedle tebe s nevýhodou (hod 2× k20, platí horší)." : `Úder zblízka, zdarma. Dosah ${ja.dosah} ${ja.dosah > 1 ? "pole (ratiště)" : "pole – jen soused"}; když je cesta volná, k nepříteli dojdeš o pole.` });
+        pop: strel ? "Střela přes celou bojovou scénu, zdarma. Na nepřítele hned vedle tebe s nevýhodou (hod 2× k20, platí horší)." : `Úder zblízka, zdarma. Dosah ${ja.dosah} ${ja.dosah > 1 ? "pole (ratiště)" : "pole – jen soused"}; když je cesta volná, k nepříteli dojdeš o pole.` });
       z.push({ k: strel ? "mirena" : "silny", akce: "heavy", jm: strel ? "Mířená" : "Silný", sk: "utok", tr: strel ? "p" : "u", cena: ceny.heavy ?? 2, cil: "nepr", kroky: 1,
         pop: strel ? "Mířená střela: přesnější, o kostku zranění víc." : "−2 k zásahu, ale o kostku zranění víc. Těžký nápřah, otřese zemí." });
       z.push({ k: "vypad", akce: "quick", jm: "Výpad", sk: "utok", tr: strel ? "p" : "u", cena: ceny.quick ?? 1, cil: "nepr", kroky: strel ? 0 : 2,
@@ -593,7 +593,7 @@
     function vsechnyPohyby(u, platne) {
       const out = [], k = (x) => platne.find((p) => p.k === x);
       const duvod = (s, skok) => {
-        if (s < 0 || s >= POLI) return "Tam už jeviště končí.";
+        if (s < 0 || s >= POLI) return "Tam už bojová scéna končí.";
         const o = naSlotu(s);
         if (o && o.strana === "d") return skok ? `Na tom poli stojí ${o.jm}.` : `Vedle stojí ${o.jm} – můžeš se s ${o.pet ? "ním" : "ním/ní"} prohodit, nebo přeskočit.`;
         if (o) return skok ? `Na tom poli stojí ${o.jm}.` : `Vedle stojí ${o.jm} – zaútoč, nebo ho přeskoč.`;
