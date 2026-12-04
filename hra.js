@@ -927,6 +927,7 @@ function vypravaTab(st) {
   document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === (cil === "vyprava" && !ma ? "mesto" : cil)));
 }
 function render() {
+  setTimeout(() => typeof bezDrobnehoScrollu === "function" && bezDrobnehoScrollu(), 600);   // 1.0-3-100
   if (typeof zavriList === "function") zavriList();
   document.documentElement.classList.remove("boj-jev");
   document.documentElement.classList.remove("bez-menu");   // r27-12: spodní menu se skryje jen na probíhající výpravě
@@ -2942,7 +2943,7 @@ VIEWS.poradi = async (view) => {
       <div class="por-hlava"><div class="por-kat">${D.kategorie.map((k) => `<button class="chip${k.key === K.key ? " on" : ""}" data-kat="${k.key}">${esc(k.name)}</button>`).join("")}</div>
         <small>${esc(L(["Nuluje se v pondělí — za ", "Resets on Monday — in "]) + odpocet(D.reset))}</small></div>
       ${r.length ? `<div class="por-stupne obr"><img class="por-podium" src="${IMG_BASE}domov/por-stupne.webp" alt="">${top.map((x, i) => x ? `<div class="por-st m${x.place}${x.ja ? " ja" : ""}" style="--i:${i}"><span class="por-medaile"><img src="${IMG_BASE}domov/por-medaile-${x.place}-m.webp" alt=""><i>${x.place}</i></span><b>${esc(x.name)}</b><small>${esc(kolik(x.value, K.unit))}</small></div>` : "").join("")}</div>
-        ${r.length > 3 ? `<ol class="por-seznam" start="4">${r.slice(3).map((x) => `<li class="${x.ja ? "ja" : ""}"><span class="por-m">${x.place}.</span><span>${esc(x.name)}</span><b>${esc(kolik(x.value, K.unit))}</b></li>`).join("")}</ol>` : ""}`
+        ${r.length > 3 ? `<ol class="por-seznam" start="4">${r.slice(3, 10).map((x) => `<li class="${x.ja ? "ja" : ""}"><span class="por-m">${x.place}.</span><span>${esc(x.name)}</span><b>${esc(kolik(x.value, K.unit))}</b></li>`).join("")}</ol>` : ""}`
         : `<p class="por-nic">${esc(L(["Tento týden tu zatím nikdo nebodoval. Buď první!", "Nobody has scored yet this week. Be the first!"]))}</p>`}
       <div class="por-ja">${K.me ? esc(L(["Tvoje místo: ", "Your place: "]) + K.me.place + ". z " + K.count + " · " + kolik(K.me.value, K.unit)) : esc(L(["V této kategorii jsi tento týden ještě nebodoval.", "You haven't scored here this week."]))}</div></div>`;
     box.querySelectorAll("[data-kat]").forEach((b) => b.onclick = () => { PORADI.kat = b.dataset.kat; kresli(); });
@@ -4590,6 +4591,18 @@ function hlidejZobrazeni() {
   zobrCas = setTimeout(() => { if (nastavZobrazeni() && typeof render === "function" && S.me) render(); }, 120);
 }
 addEventListener("resize", hlidejZobrazeni);
+// 1.0-3-100 (Pavel: „zas ten scroll“): drobný přetok pár pixelů (zaokrouhlení, zoom prohlížeče) nesmí na PC dělat posuvník
+function bezDrobnehoScrollu() {
+  for (const el of [document.documentElement, $("#view")]) {
+    if (!el) continue;
+    el.style.overflowY = "";
+    if (jeMobil() || innerWidth < 1100) continue;
+    const navic = el.scrollHeight - el.clientHeight;
+    if (navic > 0 && navic <= 12) { el.style.overflowY = "hidden"; el.scrollTop = 0; }
+  }
+}
+try { new ResizeObserver(() => requestAnimationFrame(bezDrobnehoScrollu)).observe(document.body); } catch {}
+addEventListener("resize", () => requestAnimationFrame(bezDrobnehoScrollu));
 addEventListener("load", hlidejZobrazeni);
 addEventListener("pageshow", hlidejZobrazeni);
 addEventListener("focus", hlidejZobrazeni);
