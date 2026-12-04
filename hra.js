@@ -5397,7 +5397,7 @@ function showPanelResult(r, key = "") {
   noclehObr(box);   // r27-41
   listinyVzhled(box);   // r27-42: listiny pro rychtáře jako karty
   stezkyZalozky(box);   // r27-42: Na stezkách na záložky
-  setTimeout(() => { if ($("#view.rozdel")) vejdiObchod("#view.rozdel .dpanel .dtext"); }, 50);   // r27-41: stránka se neposouvá — dlouhé okno se posouvá uvnitř
+  setTimeout(panelDoOkna, 50); setTimeout(panelDoOkna, 600);   // 1.0-3-100 (Pavel): okno služby až k dolnímu okraji stránky, posouvá se jen opravdu dlouhý obsah   // r27-41: stránka se neposouvá — dlouhé okno se posouvá uvnitř
   wireLazebna(box);
   truhlarNabidka(box);   // r27-40: truhlář — karty s náhledem nábytku, místností a účinkem
   setTimeout(() => vejdiObchod(".volby-blok .vp-volby"), 60);   // r27-40/42: každá nabídka (i krátká, např. Vydražit předmět) se posouvá uvnitř, ne celá stránka: dlouhé nabídky se posouvají uvnitř, ne celá stránka
@@ -5813,6 +5813,7 @@ async function zebricekKolbiste(box) {
     : `<p class="zb-nikdo">${esc(L(["Zatím nikdo nebojoval. Buď první!", "Nobody has fought yet. Be the first!"]))}</p>`;
   dt.innerHTML = `<h3>${esc(L(["Žebříček kolbiště", "Arena ladder"]))}</h3>${moje}${stupne}${tab}
     <p class="pozn">${esc(L([`Výhra nad silnějším dá víc bodů. Se stejným soupeřem se denně počítají nejvýš ${Z.pair_limit} souboje.`, `Beating a stronger foe gives more. Max ${Z.pair_limit} counted duels per day with the same opponent.`]))}</p>`;
+  setTimeout(panelDoOkna, 30);   // 1.0-3-100
 }
 
 // r27-5: banka — nahoře dlaždice (u sebe, na účtu, lze půjčit), pod tím karta Účet a karta Půjčka, každá se svými tlačítky
@@ -7870,6 +7871,13 @@ function obchodNavrat() {   // volá se na konci vykreslení obchodu
     N.sk.forEach(([id, top], k) => { const l = (id && document.getElementById(id)) || nove[k]; if (l) l.scrollTop = top; });
     v.scrollTop = N.vy; if (Math.abs(scrollY - N.wy) > 2) scrollTo(0, N.wy); };
   vrat(); requestAnimationFrame(vrat); setTimeout(vrat, 80);
+}
+function panelDoOkna() {
+  const d = $("#view.rozdel .dpanel .dtext"); if (!d || jeMobil() || innerWidth < 1100) return;
+  d.style.maxHeight = ""; d.style.overflowY = "";
+  const dpan = d.closest(".dpanel"), pod = dpan ? dpan.getBoundingClientRect().bottom - d.getBoundingClientRect().bottom : 0;
+  const misto = innerHeight - d.getBoundingClientRect().top - pod - 70;       // pod oknem jen tlačítko Zpět
+  if (d.scrollHeight > misto && misto > 240) { d.style.maxHeight = misto + "px"; d.style.overflowY = "auto"; }
 }
 function vejdiObchod(sel = ".obchod-sloupce .items") {
   const pevne = sel === ".obchod-sloupce .items";

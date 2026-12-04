@@ -6113,3 +6113,6 @@ body:has(.zpet-hore:not([hidden])) .topbar .brand span[data-t]{display:none!impo
 .msc-vr.on{opacity:1;filter:brightness(1.1) drop-shadow(0 0 1.5px #fff3d1) drop-shadow(0 0 6px #ffcf6aaa)}
 .msc-ram.noc .msc-vr.h,.msc-ram:has(img[src*="/noc/"]) .msc-vr.h{filter:brightness(1.15) drop-shadow(0 0 1px #e8f0ffcc) drop-shadow(0 0 4px #9fb8ff88)}
 .msc-ram.noc .msc-vr.on,.msc-ram:has(img[src*="/noc/"]) .msc-vr.on{filter:brightness(1.2) drop-shadow(0 0 1.5px #eef4ff) drop-shadow(0 0 6px #a9c2ffaa)}
+/* 1.0-3-100 (Pavel): panel služby (žebříček, rychtář…) bez vlastního posuvníku – vždy přes celou stránku */
+#dpanel,.dpanel{max-height:none!important;overflow:visible!important}
+#view.rozdel>#dpanel{height:auto!important}
