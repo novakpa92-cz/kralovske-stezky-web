@@ -2414,8 +2414,9 @@ function chatHtml(room, msgs, online) {
 const HOSPODA = { timer: null };
 async function hospodaKresli() {
   const box = document.getElementById("hospoda-reci");
-  if (!box || S.tab !== "misto" || S.arg !== "hostinec") { clearInterval(HOSPODA.timer); return; }
+  if (!box || S.tab !== "misto" || S.arg !== "hostinec") { clearInterval(HOSPODA.timer); document.documentElement.classList.remove("chat-cele"); return; }
   let r; try { r = await call("chat", { room: "hostinec" }, true); } catch { return; }
+  hospodaBublina(box, r.chat);
   if (!chatRebuild(box, chatHtml("hostinec", r.chat, r.online), { hostinec: r.chat })) {
     const ol = box.querySelector(".chat-online"), nove = onlineHtml(r.online);   // píše se — obnoví se aspoň řádek „ve hře“
     if (ol && nove && ol.outerHTML !== nove) { const top = ol.querySelector("ul").scrollTop; ol.outerHTML = nove; box.querySelector(".chat-online ul").scrollTop = top; }
@@ -2423,6 +2424,28 @@ async function hospodaKresli() {
   }
   hospodaVyska();
   wireChat(box, hospodaKresli);
+}
+/** 1.0-3-104 (Pavel): na telefonu jsou hospodské řeči bublina – klepnutím se rozbalí přes celou obrazovku, ✕ je zabalí. */
+function hospodaBublina(box, msgs) {
+  const mob = document.documentElement.classList.contains("mobil"), view = $("#view");
+  let b = document.getElementById("chat-bublina");
+  if (!mob || !view) { if (b) b.remove(); box.classList.remove("otevreno"); document.documentElement.classList.remove("chat-cele"); return; }
+  const posl = msgs && msgs.length ? JSON.stringify(msgs[msgs.length - 1]) : "";
+  if (!b) {
+    b = document.createElement("button"); b.type = "button"; b.id = "chat-bublina"; b.className = "chat-bublina";
+    b.setAttribute("aria-label", L(["Hospodské řeči", "Tavern talk"]));
+    b.innerHTML = `<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.6A8 8 0 1 1 21 12z"/></svg><i></i>`;
+    view.appendChild(b);
+    b.onclick = () => {
+      const otv = !box.classList.contains("otevreno");
+      box.classList.toggle("otevreno", otv); document.documentElement.classList.toggle("chat-cele", otv); b.classList.toggle("zavrit", otv);
+      if (typeof Zvuk !== "undefined") Zvuk.sfx("klik");
+      if (otv) { HOSPODA.videno = HOSPODA.posl; b.classList.remove("nove"); const l = box.querySelector(".chat-list"); if (l) l.scrollTop = l.scrollHeight; }
+    };
+  }
+  HOSPODA.posl = posl;
+  if (box.classList.contains("otevreno")) HOSPODA.videno = posl;
+  b.classList.toggle("nove", !!posl && posl !== HOSPODA.videno);
 }
 /** r27-21: hospodské řeči mají pevnou výšku — spodek okna lícuje se spodkem obrazu hostince, zprávy se posouvají uvnitř. */
 function hospodaVyska() {
@@ -5270,7 +5293,7 @@ VIEWS.misto = (view) => {
       const sb = sc.body.find((x) => x.i === k); if (sb && sb.spi) { Zvuk.sfx("klik"); toast(L(["Je noc a všichni spí. Otevírá se ráno ve čtyři.", "Night – everyone is asleep. Opens at four in the morning."])); return; }
       MSC.bod[S.arg] = k; MSC.sez = false; Zvuk.sfx("klik"); kresli();
       if (mscJedina(sb)) return;
-      const b = sc.body.find((x) => x.i === k); if (b && b.reci) { const i = document.querySelector("#hospoda-reci input"); if (i && !jeMobil()) i.focus({ preventScroll: true }); } };
+      const b = sc.body.find((x) => x.i === k); if (b && b.reci) { const i = document.querySelector("#hospoda-reci input"); if (i && !jeMobil()) i.focus({ preventScroll: true }); const bb = document.getElementById("chat-bublina"), hr = document.getElementById("hospoda-reci"); if (bb && hr && !hr.classList.contains("otevreno")) bb.click(); } };   // 1.0-3-104: na telefonu hosté u stolu otevřou řeči
     view.querySelectorAll("[data-msckout]").forEach((x) => x.onclick = (ev) => { ev.stopPropagation(); MSC.kout[S.arg] = +x.dataset.msckout; delete MSC.bod[S.arg]; MSC.sez = false; Zvuk.sfx("klik"); render(); });
     kresli(); mscVyska(); requestAnimationFrame(mscVyska);
     // 1.0-3-100 (Pavel): bez úvodního zvýraznění všech zón

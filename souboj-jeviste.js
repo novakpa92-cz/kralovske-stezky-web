@@ -122,7 +122,7 @@
   // ------------------------------------------------------------------ scéna ----
   function vytvor(host, opt) {
     // Pavel: na mobilu na výšku je jeviště vyšší a postavy větší (vyplní displej) – výška plátna a zem se mění, šířka zůstává
-    let H = 720, ZEM = 640, PMER = 1;
+    let H = 720, ZEM = 640, PMER = 1, PMER_R = null;
     const root = document.createElement("div"); root.className = "jev";
     root.innerHTML = `<canvas width="${W}" height="${H}"></canvas><div class="jev-menu"></div>
       <div class="jev-ovl"><button type="button" class="jev-ib" data-zvuk title="Hlasitost boje" aria-label="Hlasitost boje"></button>
@@ -953,7 +953,10 @@
       pomer(r) {                                                   // poměr výška/šířka jeviště (9/16 normálně, víc na mobilu na výšku)
         r = Math.max(.5625, Math.min(1.3, r || .5625));
         const h = Math.round(W * r); if (h === H) return H;
-        H = h; ZEM = H - 80; cv.height = H; PMER = 1 + Math.min(1.25, (r - .5625) * 2.6);   // 1.0-3-102 (Pavel: „postavy v boji jsou malý“) – na telefonu na výšku větší
+        H = h; ZEM = H - 80; cv.height = H;
+        // 1.0-3-102: na telefonu na výšku větší postavy · 1.0-3-104 (Pavel: „při krytí se postavy zmenší, při další akci zvětší“):
+        // velikost se drží, dokud se výška jeviště nezmění výrazně (otočení telefonu) – změna textů pod jevištěm ji neovlivní
+        if (PMER_R == null || Math.abs(r - PMER_R) > .22) { PMER_R = r; PMER = 1 + Math.min(1.25, (r - .5625) * 2.6); }
         if (ST && !anim) nastav(ST);
         return H;
       },

@@ -6193,3 +6193,25 @@ html.mobil .obchod-stav .ob-podobizna img,html.mobil .obchod-stav .ob-podobizna 
 html.mobil .obchod-stav .ob-rec{display:block;font-size:.86rem;opacity:.85;line-height:1.25;margin-bottom:2px}
 html.mobil .obchod-stav .ts-info{text-align:left;align-items:flex-start}
 html.mobil .obchod-stav>*:not(.ob-podobizna):not(.ts-info){grid-column:1/-1}
+
+/* 1.0-3-104 (Pavel: „chat v telefonu udělej na rozbalování bublinu… přes celou obrazovku“) */
+.chat-bublina{display:none}
+html.mobil .chat-bublina{display:grid;place-items:center;position:fixed;right:14px;bottom:calc(84px + env(safe-area-inset-bottom,0px));width:56px;height:56px;border-radius:50%;z-index:9001;
+  background:radial-gradient(circle at 35% 30%,#f2d98f,#b8862f 70%,#7a5418);color:#2a1606;border:2px solid #5a3a12;box-shadow:0 6px 18px #000c;padding:0}
+html.mobil .chat-bublina i{display:none;position:absolute;top:3px;right:3px;width:14px;height:14px;border-radius:50%;background:#c0392b;border:2px solid #1a1008}
+html.mobil .chat-bublina.nove i{display:block}
+html.mobil .chat-bublina.zavrit{top:calc(10px + env(safe-area-inset-top,0px));bottom:auto;right:10px;width:42px;height:42px;background:#2a1a0e;color:#e8c77a;border-color:#8a6a3c}
+html.mobil .chat-bublina.zavrit svg{display:none}
+html.mobil .chat-bublina.zavrit::after{content:"✕";font-size:22px;line-height:1}
+html.mobil .hospoda-reci:not(.otevreno){display:none!important}
+html.mobil .hospoda-reci.otevreno{position:fixed;inset:0;z-index:9000;margin:0!important;display:flex;flex-direction:column;background:#120b06;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
+html.mobil .hospoda-reci.otevreno>.chat{flex:1;display:flex;flex-direction:column;min-height:0;margin:0;border-radius:0;border-left:0;border-right:0}
+html.mobil .hospoda-reci.otevreno .chat-h{padding-right:60px;min-height:56px;display:flex;align-items:center}
+html.mobil .hospoda-reci.otevreno .chat-telo{flex:1;min-height:0;display:flex;flex-direction:column}
+html.mobil .hospoda-reci.otevreno .chat-list{flex:1;min-height:0!important;max-height:none!important;height:auto!important;overflow-y:auto}
+html.mobil .hospoda-reci.otevreno .chat-online{flex:none;max-height:22dvh;overflow-y:auto}
+html.mobil.chat-cele,html.mobil.chat-cele body{overflow:hidden}
+html.mobil.chat-cele nav.tabs{display:none}
+
+/* 1.0-3-104: panely pod jevištěm na telefonu se stálou výškou, aby jeviště po každé akci neskákalo */
+html.mobil .vyp.v2.jev .jev-log,html.mobil .vyp.v2.jev .jev-popis{min-height:6.2em!important}
