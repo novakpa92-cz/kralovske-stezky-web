@@ -33,10 +33,11 @@
 
   // ---------------------------------------------------------------- míchání: krouž kolem středu nádoby
   MP_TYPY.michani = (sc, ovl, t, f, dalsi, setStop) => {
-    const P = platno(sc, 250, "kruh"), v = f.vzhled || "hrnec", dur = 7000 - t * 1000;
+    const dotyk = document.documentElement.classList.contains("mobil");   // 1.0-3-105 (Pavel: kruh malý a strašně citlivý): na telefonu větší a klidnější
+    const P = platno(sc, dotyk ? Math.min(380, Math.round(innerHeight * 0.45)) : 250, "kruh"), v = f.vzhled || "hrnec", dur = 7000 - t * 1000;
     const nadoba = prop(v === "hmozdir" ? "hmozdir-shora" : v === "roznen" ? "roznen" : v === "korbel" ? "korbel-shora" : "hrnec-shora"),
       nastroj = prop(v === "hmozdir" ? "palicka" : v === "roznen" ? "klika" : v === "korbel" ? "kartac" : "varecka");
-    const lo = 1.6 + t * 0.6, hi = 3.4 - t * 0.5;           // otáčky za sekundu (rad/s / 2π ≈)
+    const lo = (1.6 + t * 0.6) * (dotyk ? 0.75 : 1), hi = (3.4 - t * 0.5) * (dotyk ? 1.35 : 1);           // otáčky za sekundu (rad/s / 2π ≈)
     let uhel = 0, posl = null, rych = 0, uvnitr = 0, t0 = performance.now(), drzi = false, vir = 0;
     const cs = cas(sc);
     pokyn(ovl, f.p2 || ["Krouži myší (prstem) kolem nádoby — ani zbrkle, ani líně. Ručička vpravo musí zůstat v zeleném.", "Circle steadily — keep the gauge in the green."]);
@@ -44,7 +45,7 @@
     const pohyb = (e) => { const [px, py] = P.bod(e), cx = P.W() / 2, cy = P.H() / 2 + 5, a = Math.atan2(py - cy, px - cx), tt = e.timeStamp || performance.now();
       if (posl !== null && drzi) { let d = a - posl; if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; uhel += d;
         // 1.0-3-105: rychlost podle skutečného času (ne podle počtu událostí – telefon jich posílá jinak často než myš) → otáčky za sekundu × 6 (jako dřív při 60 událostech za s)
-        const dts = Math.max(0.008, Math.min(0.1, (tt - poslT) / 1000)); rych = rych * 0.75 + (Math.abs(d) / dts / 6.28 * 6) * 0.25; }
+        const dts = Math.max(0.008, Math.min(0.1, (tt - poslT) / 1000)); rych = rych * (dotyk ? 0.9 : 0.75) + (Math.abs(d) / dts / 6.28 * 6) * (dotyk ? 0.1 : 0.25); }
       posl = a; poslT = tt; };
     P.c.addEventListener("pointerdown", (e) => { e.preventDefault(); drzi = true; posl = null; try { P.c.setPointerCapture(e.pointerId); } catch {} pohyb(e); });
     P.c.addEventListener("pointermove", (e) => { if (e.pointerType === "mouse") drzi = true; pohyb(e); });
@@ -109,16 +110,19 @@
       nastroj = prop(v === "skala" ? "krumpac" : v === "poleno" ? "sekera" : v === "latka" ? "jehla" : v === "maso" ? "roznen-hrot" : "kladivo");
     let n = 0, body = 0, cil = null, start = 0, uder = 0, zpr = "", zprT = 0;
     const nove = (now) => { cil = [0.25 + Math.random() * 0.5, 0.35 + Math.random() * 0.35]; start = now; };
-    const ukaz = ovl; ukaz.innerHTML = `<button class="btn primary mp-ted">${esc(L(f.b || ["Udeřit!", "Strike!"]))}</button><small class="muted">${esc(L(["Klikni na místo, mezerník nebo tlačítko — ve chvíli, kdy se zlatý kruh stáhne na cíl.", "Strike when the ring closes on the target."]))}</small><div class="mp-pocit"></div>`;
+    const ukaz = ovl; ukaz.innerHTML = `<button class="btn primary mp-ted">${esc(L(f.b || ["Udeřit!", "Strike!"]))}</button><small class="muted">${esc(L(["Rozhoduje okamžik, ne místo: ťukni (kamkoli na obraz nebo na tlačítko), když se zlatý kruh stáhne na malý kroužek.", "Strike when the ring closes on the target."]))}</small><div class="mp-pocit"></div>`;
     const poc = ukaz.querySelector(".mp-pocit");
-    const udeř = (now) => { if (!cil) return; const fz = clamp((now - start) / perioda, 0, 2), d = Math.abs(fz - 1);
-      const sk = d < 0.07 ? 1 : d < 0.16 ? 0.7 : d < 0.28 ? 0.35 : 0; body += sk; n++; uder = now;
+    const dotyk = document.documentElement.classList.contains("mobil");   // 1.0-3-105 (Pavel: „neuznává moje ťuknutí“): na dotyk širší okno
+    const udeř = (now, naCil) => { if (!cil) return; const fz = clamp((now - start) / perioda, 0, 2), d = Math.abs(fz - 1), k = dotyk ? 1.7 : 1;
+      let sk = d < 0.07 * k ? 1 : d < 0.16 * k ? 0.7 : d < 0.28 * k ? 0.35 : 0;
+      if (naCil && !sk && fz > 0.45) sk = 0.35;                       // trefa přímo do zlatého kroužku se počítá aspoň jako „ujelo“ body += sk; n++; uder = now;
       zpr = sk >= 1 ? L(["Přesně!", "Perfect!"]) : sk >= 0.7 ? L(["Dobře", "Good"]) : sk ? L(["Ujelo", "Off"]) : L(["Vedle", "Miss"]); zprT = now;
       const r = P.c.getBoundingClientRect(); mpFx(sk ? "zasah" : "vedle", { x: r.left + cil[0] * r.width, y: r.top + cil[1] * r.height });
       Zvuk.sfx(sk ? (f.zvuk || "kovadlina") : "klik"); poc.textContent = n + " / " + N;
       if (n >= N) { cil = null; setTimeout(() => dalsi(body / N), 350); } else nove(now + 250); };
-    ukaz.querySelector(".mp-ted").onpointerdown = (e) => { e.preventDefault(); udeř(performance.now()); };
-    P.c.addEventListener("pointerdown", (e) => { e.preventDefault(); udeř(performance.now()); });
+    const cas = (e) => (e && e.timeStamp && Math.abs(performance.now() - e.timeStamp) < 300 ? e.timeStamp : performance.now());   // čas samotného dotyku, ne zpracování
+    ukaz.querySelector(".mp-ted").onpointerdown = (e) => { e.preventDefault(); udeř(cas(e)); };
+    P.c.addEventListener("pointerdown", (e) => { e.preventDefault(); const [px, py] = P.bod(e), naCil = cil && Math.hypot(px - cil[0] * P.W(), py - cil[1] * P.H()) < 42; udeř(cas(e), naCil); });
     const kl = (e) => { if (e.code === "Space" && !e.repeat) { e.preventDefault(); udeř(performance.now()); } }; addEventListener("keydown", kl);
     poc.textContent = "0 / " + N; nove(performance.now() + 400);
     const stop = smycka((now) => {
