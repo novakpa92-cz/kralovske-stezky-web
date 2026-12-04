@@ -2263,6 +2263,35 @@ body.mh-otevreno{overflow:hidden}
 .dar-pov{color:#7fb05a;margin:8px 0}
 @media (max-width:760px){.dar{grid-template-columns:1fr}}
 
+/* vlákno D: pošta */
+.tb-posta{position:relative}
+.spot.ma-postu>span::after,.m-misto.ma-postu::after,.chip.ma-postu::after{content:"📦";margin-left:4px;filter:drop-shadow(0 0 4px #e8c46a)}.tb-posta[hidden]{display:none}
+.tb-posta b{position:absolute;top:-6px;right:-7px;min-width:18px;height:18px;padding:0 4px;border-radius:9px;background:#9b1c13;color:#fff;font:700 11px/18px sans-serif;text-align:center}
+.tb-posta b:empty{display:none}.tb-posta.ma{color:#e8c46a;border-color:#e8c46a}
+.posta-v .scene{height:clamp(110px,17vh,170px)!important;min-height:0!important}
+.po-form{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);align-items:start}.po-form>label:nth-child(2){grid-row:span 4}
+.po-form textarea{min-height:150px}
+@media (max-width:760px){.po-form{grid-template-columns:1fr}.po-form>label:nth-child(2){grid-row:auto}.po-form textarea{min-height:90px}}
+.po-in{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:12px;align-items:start}
+.po-seznam{display:flex;flex-direction:column;gap:6px;max-height:min(62vh,560px);overflow:auto}
+.po-d{display:grid;gap:2px;text-align:left;border:1px solid #8a6a3c88;border-radius:6px;background:#1a120bcc;color:#efe2c2;padding:8px 10px;font:inherit;cursor:var(--k-klik,pointer)}
+.po-d b{font-size:1rem}.po-d small{color:#c9b07a;font-size:.8rem}.po-d span{color:#cdbf9c;font-size:.88rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.po-d.nove{border-color:#e8c46a}.po-d.nove b::after{content:" ●";color:#e0442f}.po-d.on{background:#3a2a14;border-color:#e8c46a}
+.po-det{min-height:220px}.po-hl{display:flex;justify-content:space-between;gap:8px;align-items:baseline;border-bottom:1px solid #8a6a3c66;padding-bottom:6px;margin-bottom:8px}
+.po-hl b{font:700 1.2rem var(--serif);color:#f1e2bd}.po-text{white-space:normal;line-height:1.5;margin:6px 0 12px;font-size:1.02rem}
+.po-pril{display:flex;flex-wrap:wrap;align-items:center;gap:8px;border:1px dashed #8a6a3c;border-radius:6px;padding:8px 10px;margin:8px 0}
+.po-pril em{font-style:normal;color:#9fd16a}.po-pril small{color:#c9b07a}
+.po-akce{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.po-form{display:grid;gap:10px}.po-form label{display:grid;gap:4px}.po-form textarea,.po-form select,.po-form input{font:inherit;font-size:16px;padding:8px;border-radius:5px;border:1px solid #8a6a3c;background:#140e09;color:#efe2c2}
+.po-form label small{justify-self:end;color:#c9b07a}.po-radek{display:flex;flex-wrap:wrap;gap:10px}.po-radek label{flex:1 1 140px}
+.po-prep{display:flex!important;grid-template-columns:none;align-items:center;gap:8px}.po-prep input{width:20px;height:20px}
+.po-odeslat{display:flex;justify-content:space-between;align-items:center;gap:10px}.po-odeslat span{color:#e8c46a;font-weight:600}
+.po-blok{display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid #8a6a3c44}
+.po-nast{display:grid;gap:10px}.po-nast h3{margin:8px 0 0;color:#e8c46a;font-size:1rem}
+.po-zam{opacity:.7}.dk-zal-b[data-potab]{cursor:var(--k-klik,pointer)}
+@media (max-width:760px){.po-in{grid-template-columns:1fr}.po-seznam{max-height:none}.po-zpet{margin-bottom:8px}}
+html.mobil .topbar:has(#tb-posta:not([hidden])) :is(#tb-sky,.tb-doba){display:none!important}   /* místo pro pečeť pošty na telefonu */
+
 /* vlákno D: dary cenností kostelu */
 .dk-zal{display:flex;gap:0;margin:0 0 10px;border:1px solid #8a6a3c;border-radius:6px;overflow:hidden}
 .dk-zal-b{flex:1;padding:10px 8px;border:0;background:#1a120bcc;color:#d8c08a;font:600 .95rem var(--serif);cursor:var(--k-klik,pointer)}

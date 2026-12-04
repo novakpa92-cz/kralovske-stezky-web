@@ -656,6 +656,10 @@ function setMe(me) {
   $("#tb-name").textContent = has ? me.name : "";
   $("#tb-level").textContent = has ? t("level", me.level) : "";
   $("#tb-coins").textContent = has ? "🪙 " + t("coins", me.coins) : "";
+  { const pb = $("#tb-posta"), po = (me && me.posta) || {};   // vlákno D: pečeť pošty s počtem nepřečtených dopisů a zásilek
+    if (pb) { const n = po.neprecteno || po.zasilky || 0; pb.hidden = !has || ((me.level || 1) < 4 && !n);
+      pb.querySelector("b").textContent = n ? String(Math.min(n, 99)) : ""; pb.classList.toggle("ma", !!n);
+      pb.title = n ? L([`Pošta: ${po.neprecteno || 0} nepřečtených, ${po.zasilky || 0} zásilek k vyzvednutí`, "Post"]) : L(["Pošta", "Post"]); } }
   const K = me && me.kalendar;   // r27-6: kalendář Léta Páně a roční období nahoře vpravo
   $("#tb-clock").innerHTML = has ? (K ? `<b class="tb-hod">${esc(K.hodina)}</b> <span class="tb-doba">${esc(K.doba)}</span><span class="tb-datum">${esc(K.text)} · ${esc(K.season)}</span>` : esc(me.clock || "")) : "";
   if (K && K.hodina) { const [hh, mm] = K.hodina.split(":").map(Number); HODINY.min = hh * 60 + mm; HODINY.t = Date.now(); }
@@ -741,6 +745,7 @@ const LEVA_RUKA = ["Dýka", "Rondel", "Tesák", "Lovecký tesák", "Krysařův t
 const PRAVA_S_LEVOU = [...LEVA_RUKA, "Šavle", "Krátký meč", "Sekyrka"];
 const TAB_OF = { dum: "mesto", snek: "mesto", privydelek: "mesto", ohniste: "mesto", odmeny: "mesto", kapsa: "mesto", loupez: "mesto", skopek: "mesto", sazky: "mesto", pesti: "mesto", mesto: "mesto", misto: "mesto", lichvar: "mesto", vykresy: "mesto", mincovna: "mesto", obchod: "mesto", hra: "mesto", vyprava: "vyprava", statek: "mesto", panel: "mesto", povoz: "mesto", domov: "mesto", kohouti: "mesto", hraci: "mesto", aukce: "mesto", souboje: "mesto", hrbitov: "mesto", vydaje: "mesto", obyvatele: "mesto", dar: "mesto", poradi: "mesto", kroniky: "mesto", truhla: "mesto", napoje: "mesto", zverinec: "mesto", dilna: "mesto", erb: "mesto", uloziste: "mesto", domy: "mesto", vareni: "mesto", dilnadoma: "mesto", podnik: "mesto", podnikprace: "mesto", podnikuloziste: "mesto", podnikstav: "mesto", zakazkyhracu: "mesto", stavdomu: "mesto", calounik: "mesto", prodejdomu: "mesto", nemoc: "mesto", dul: "mesto", lekce: "mesto", hero: "hero", bag: "hero", more: "more", pet: "hero", denik: "denik", admin: "admin", prirucka: "more", novy: "novy" };
 TAB_OF.darvec = "mesto";   // vlákno D
+TAB_OF.posta = "mesto";    // vlákno D: pošta
 
 const SKY = { "jasno": "☀️", "vedro": "🔥", "déšť": "🌧️", "bouřka": "⛈️", "mlha": "🌫️", "vítr": "💨", "silný vítr": "💨", "sníh": "🌨️", "mráz": "🥶" };
 const SKY_EN = { "jasno": "clear", "vedro": "heat", "déšť": "rain", "bouřka": "storm", "mlha": "fog", "vítr": "wind", "silný vítr": "gale", "sníh": "snow", "mráz": "frost" };
@@ -873,6 +878,7 @@ function render() {
   view.classList.toggle("wide", ["kroniky", "skopek", "sazky", "pesti", "bag", "mesto", "misto", "obchod", "hra", "vyprava", "panel", "domov", "kohouti", "statek", "hraci", "aukce", "souboje", "hrbitov"].includes(S.tab));
   view.classList.toggle("rozdel", ["misto", "panel", "obchod", "aukce", "truhla", "napoje", "vydaje", "obyvatele", "dar", "poradi", "zverinec", "dilna", "erb", "povoz", "vyhlasky", "hrbitov", "domov", "uloziste", "stavdomu", "calounik", "prodejdomu", "domy", "vareni", "dilnadoma", "podnik", "podnikprace", "podnikuloziste", "podnikstav", "podnikvybava", "domovkoupit", "zakazkyhracu", "lichvar", "mincovna", "vykresy", "kapsa", "loupez"].includes(S.tab));   // r27-12: na PC obraz vlevo, volby vpravo — bez scrollování
   if (S.tab === "darvec") view.classList.add("rozdel");   // vlákno D: dar cenností kostelu jako dar groši
+  view.classList.toggle("posta-v", S.tab === "posta");   // vlákno D: pošta s nízkou scénou, ať se vejde bez posouvání
   const stejna = S._lastRoute === S.tab + "/" + (S.arg || ""), y = skrolY();   // r27-11: po akci zůstaň, kde jsi byl
   S._lastRoute = S.tab + "/" + (S.arg || "");
   if (stejna && y > 0) view.style.minHeight = view.offsetHeight + "px";
@@ -2925,6 +2931,120 @@ VIEWS.darvec = async (view) => {
   loadIcons(D.skupiny.flatMap((x) => x.vse));
 };
 
+// vlákno D (Pavel 4. 12. 2026): pošta mezi hráči – schránka, napsat dopis, nastavení. Zásilky a nabídky se vyřizují u písaře.
+const POSTA = { tab: "in", sel: "", D: null, napsat: {} };
+{ const b = document.getElementById("tb-posta"); if (b) b.onclick = () => go("posta"); }
+function postaCas(t) {
+  const m = Math.max(0, Math.round((Date.now() / 1000 - t) / 60));
+  return m < 1 ? L(["právě teď", "just now"]) : m < 60 ? L([`před ${m} min`, `${m} min ago`]) : m < 1440 ? L([`před ${Math.round(m / 60)} h`, `${Math.round(m / 60)} h ago`]) : L([`před ${Math.round(m / 1440)} dny`, `${Math.round(m / 1440)} d ago`]);
+}
+VIEWS.posta = async (view) => {
+  const uPisare = S.arg === "pisar";
+  view.replaceChildren(h(`${sceneHead("mesto-pisar", L(["Pošta u písaře", "The scribe's post"]),
+      L(["Písař: „Pečeť, inkoust a spolehlivý posel. Komu to bude?“", "Scribe: \"Seal, ink and a reliable runner. Who is it for?\""]), true)}
+    <div id="po"><div class="panel empty">…</div></div>
+    <p><button class="btn" data-zpet>← ${esc(t("back"))}</button></p>`));
+  mountLive(view);
+  view.querySelector("[data-zpet]").onclick = () => go(uPisare ? "obchod/Písař" : "mesto");
+  try { POSTA.D = await call("posta_stav", {}); } catch { return; }
+  const kresli = (zprava = "") => {
+    const box = $("#po"); if (!box) return;
+    const D = POSTA.D;
+    if (!D.muze) { box.innerHTML = `<div class="panel po-zam">🔒 ${esc(L([`Psát dopisy a posílat zásilky můžeš od ${D.od_urovne}. úrovně.`, "Opens at level 4."]))}</div>`; return; }
+    const nep = D.dopisy.filter((d) => !d.cteno).length;
+    const zal = [["in", L(["Schránka", "Inbox"]) + (nep ? ` (${nep})` : "")], ["napsat", L(["Napsat dopis", "Write"])], ["nast", L(["Nastavení", "Settings"])]];
+    let obsah = "";
+    if (POSTA.tab === "in") obsah = postaSchranka(D, uPisare);
+    else if (POSTA.tab === "napsat") obsah = postaNapsat(D);
+    else obsah = `<div class="po-nast"><label class="po-prep"><input type="checkbox" id="po-dm"${D.dm ? " checked" : ""}> ${esc(L(["Upozornit mě na nový dopis soukromou zprávou na Discordu (nejvýš jednou za hodinu, bez obsahu dopisu)", "Notify me on Discord"]))}</label>
+      <h3>${esc(L(["Zablokovaní odesílatelé", "Blocked senders"]))}</h3>${D.blok.length ? D.blok.map((b) => `<div class="po-blok"><span>${esc(b.jm)}</span><button class="btn small" data-odblok="${esc(b.id)}">${esc(L(["Odblokovat", "Unblock"]))}</button></div>`).join("") : `<p class="muted">${esc(L(["Nikoho nemáš zablokovaného.", "Nobody blocked."]))}</p>`}</div>`;
+    box.innerHTML = `${zprava ? `<div class="panel notice">${dmd(zprava)}</div>` : ""}<div class="dk-zal">${zal.map(([k, n]) => `<button class="dk-zal-b${POSTA.tab === k ? " on" : ""}" data-potab="${k}">${esc(n)}</button>`).join("")}</div>${obsah}`;
+    box.querySelectorAll("[data-potab]").forEach((b) => b.onclick = () => { POSTA.tab = b.dataset.potab; kresli(); });
+    const akce = async (op, data, ok) => { try { const r = await call(op, data); if (r.me) S.me = r.me, setMe(r.me); POSTA.D = r; if (typeof Zvuk !== "undefined") Zvuk.sfx("klik"); kresli(r.zprava || ""); if (ok) ok(r); } catch { /* toast */ } };
+    box.querySelectorAll("[data-dopis]").forEach((b) => b.onclick = () => { POSTA.sel = b.dataset.dopis; const d = D.dopisy.find((x) => x.id === POSTA.sel);
+      if (d && !d.cteno) akce("posta_cist", { id: d.id }); else kresli(); });
+    const q = (sel) => box.querySelector(sel);
+    const sel = D.dopisy.find((x) => x.id === POSTA.sel);
+    if (sel) {
+      const on = (k, f) => { const e = q(`[data-po="${k}"]`); if (e) e.onclick = f; };
+      on("vyzvednout", () => akce("posta_vyzvednout", { id: sel.id }));
+      on("kpisari", () => go("posta/pisar"));
+      on("prijmout", () => akce("posta_nabidka", { id: sel.id, ano: true }));
+      on("odmitnout", () => akce("posta_nabidka", { id: sel.id, ano: false }));
+      on("smazat", () => { POSTA.sel = ""; akce("posta_smazat", { id: sel.id }); });
+      on("blok", () => akce("posta_blok", { od: sel.od, ano: true }));
+      on("nahlasit", () => { if (q("[data-po=nahlasit]").dataset.jiste) akce("posta_nahlasit", { id: sel.id }); else { const e = q("[data-po=nahlasit]"); e.dataset.jiste = "1"; e.textContent = L(["Opravdu nahlásit?", "Really report?"]); } });
+      on("odpovedet", () => { POSTA.tab = "napsat"; POSTA.napsat = { komu: sel.od_jm }; kresli(); });
+      on("druzina", async () => { try { await raidClick(`ks:lobby:${sel.druzina.id}:join`); go("vyprava"); } catch { /* toast */ } });
+    }
+    const dm = q("#po-dm"); if (dm) dm.onchange = () => akce("posta_dm", { ano: dm.checked });
+    box.querySelectorAll("[data-odblok]").forEach((b) => b.onclick = () => akce("posta_blok", { od: b.dataset.odblok, ano: false }));
+    const f = q("#po-form");
+    if (f) {
+      const N = POSTA.napsat, sum = q("#po-cena"), txt = q("#po-text"), pril = q("#po-pril");
+      const prepocet = () => { N.komu = q("#po-komu").value; N.text = txt.value; N.pril = pril.value;
+        N.gr = +(q("#po-gr") || {}).value || 0; N.vec = (q("#po-vec") || {}).value || ""; N.kusu = +(q("#po-kusu") || {}).value || 1; N.cena = +(q("#po-cenav") || {}).value || 0;
+        const C = D.cenik, posel = N.pril === "nab" ? C.nabidka : N.pril === "vec" ? C.vec + D.za_kus * (Math.max(1, N.kusu) - 1)
+          : N.pril === "gr" ? C.grose : (q("#po-druz") && q("#po-druz").checked) ? C.pozvanka : C.dopis;   // Pavel: placená služba podle druhu
+        sum.textContent = L(["Posel: ", "Runner: "]) + posel + " gr." + (N.pril === "gr" && N.gr ? L([` + zásilka ${N.gr} gr.`, ` + ${N.gr} gr.`]) : "");
+        q("#po-zbyva").textContent = `${txt.value.length} / ${D.delka}`; };
+      f.oninput = prepocet; pril.onchange = () => { prepocet(); kresli(); };
+      prepocet();
+      f.onsubmit = (e) => { e.preventDefault(); prepocet();
+        const data = { komu: N.komu, text: N.text || "" };
+        if (N.pril === "gr") data.grose = N.gr;
+        if (N.pril === "vec") Object.assign(data, { vec: N.vec, kusu: N.kusu });
+        if (N.pril === "nab") Object.assign(data, { vec: N.vec, kusu: N.kusu, cena: N.cena });
+        if (q("#po-druz") && q("#po-druz").checked) data.druzina = D.lobby;
+        akce("posta_poslat", data, () => { POSTA.napsat = {}; POSTA.tab = "in"; }); };
+    }
+  };
+  kresli();
+};
+function postaSchranka(D, uPisare) {
+  if (!D.dopisy.length) return `<div class="panel po-prazdno">${esc(L(["Schránka je prázdná.", "Your inbox is empty."]))}${D.na_ceste ? " " + esc(L([`Posel nese ${D.na_ceste} ${D.na_ceste === 1 ? "dopis" : "dopisy"}.`, "A runner is on the way."])) : ""}</div>`;
+  const sel = D.dopisy.find((x) => x.id === POSTA.sel);
+  const seznam = D.dopisy.map((d) => `<button class="po-d${d.cteno ? "" : " nove"}${d.id === POSTA.sel ? " on" : ""}" data-dopis="${esc(d.id)}">
+      <b>${esc(d.od_jm)}</b><small>${esc(postaCas(d.t))}${d.zasilka && !d.zasilka.vyzvednuto ? " · 📦" : ""}${d.nabidka && d.nabidka.stav === "ceka" ? " · 🤝" : ""}${d.druzina ? " · ⚔️" : ""}</small>
+      <span>${esc((d.text || "").slice(0, 60) || L(["(bez textu)", "(no text)"]))}</span></button>`).join("");
+  let det = `<p class="muted">${esc(L(["Vyber dopis.", "Pick a letter."]))}</p>`;
+  if (sel) {
+    const z = sel.zasilka, n = sel.nabidka, dr = sel.druzina;
+    const kPisari = uPisare ? "" : `<button class="btn" data-po="kpisari">${esc(L(["Jít k písaři", "Go to the scribe"]))}</button>`;
+    det = `<div class="po-dopis"><div class="po-hl"><b>${esc(sel.od_jm)}</b><small>${esc(postaCas(sel.t))}</small></div>
+      ${sel.text ? `<div class="po-text">${esc(sel.text).replace(/\n/g, "<br>")}</div>` : ""}
+      ${z ? `<div class="po-pril">📦 ${esc(L(["Zásilka", "Parcel"]))}: <b>${esc([z.gr ? z.gr + " gr." : "", z.vec ? z.vec + (z.q > 1 ? " ×" + z.q : "") : ""].filter(Boolean).join(" + "))}</b>
+        ${z.vyzvednuto ? `<em>${esc(L(["vyzvednuto", "collected"]))}</em>` : uPisare ? `<button class="btn primary" data-po="vyzvednout">${esc(L(["Vyzvednout", "Collect"]))}</button>` : kPisari}
+        ${!z.vyzvednuto && sel.vraci_za != null ? `<small>${esc(L([`Vrátí se za ${Math.round(sel.vraci_za / 24)} dní`, "Returns soon"]))}</small>` : ""}</div>` : ""}
+      ${n ? `<div class="po-pril">🤝 ${esc(L(["Nabídka", "Offer"]))}: <b>${esc(n.vec + (n.q > 1 ? " ×" + n.q : ""))}</b> ${esc(L(["za", "for"]))} <b>${n.cena} gr.</b>
+        ${n.stav === "ceka" ? (uPisare ? `<button class="btn primary" data-po="prijmout">${esc(L([`Koupit za ${n.cena} gr.`, "Buy"]))}</button><button class="btn" data-po="odmitnout">${esc(L(["Odmítnout", "Decline"]))}</button>` : kPisari)
+          : `<em>${esc({ prijato: L(["koupeno", "bought"]), odmitnuto: L(["odmítnuto", "declined"]), propadlo: L(["propadlo", "expired"]) }[n.stav] || "")}</em>`}</div>` : ""}
+      ${dr ? `<div class="po-pril">⚔️ ${esc(L(["Pozvánka do družiny", "Party invite"]))} ${dr.otevrena ? `<button class="btn primary" data-po="druzina">${esc(L(["Přidat se k výpravě", "Join"]))}</button>` : `<em>${esc(L(["družina už vyrazila", "already left"]))}</em>`}</div>` : ""}
+      <div class="po-akce"><button class="btn" data-po="odpovedet">${esc(L(["Odpovědět", "Reply"]))}</button><button class="btn" data-po="smazat">${esc(L(["Smazat", "Delete"]))}</button>
+        <button class="btn" data-po="blok">${esc(L(["Zablokovat odesílatele", "Block"]))}</button>${sel.nahlaseno ? "" : `<button class="btn" data-po="nahlasit">${esc(L(["Nahlásit", "Report"]))}</button>`}</div></div>`;
+  }
+  if (jeMobil()) return sel ? `<button class="btn small po-zpet" data-dopis="">${esc(L(["Všechny dopisy", "All letters"]))}</button><div class="po-det panel">${det}</div>`   // telefon: seznam, nebo dopis
+    : `<div class="po-seznam">${seznam}</div>`;
+  return `<div class="po-in"><div class="po-seznam">${seznam}</div><div class="po-det panel">${det}</div></div>`;
+}
+function postaNapsat(D) {
+  const N = POSTA.napsat, pril = N.pril || "";
+  if (D.dnes >= D.za_den) return `<div class="panel">${esc(L([`Dnes už jsi poslal ${D.za_den} dopisů – víc písař nepřijme.`, "Daily limit reached."]))}</div>`;
+  if (!D.adresati.length) return `<div class="panel">${esc(L(["Zatím nikdo jiný není na 4. úrovni – není komu psát.", "Nobody to write to yet."]))}</div>`;
+  const veci = D.veci.map((v) => `<option value="${esc(v.n)}"${v.n === N.vec ? " selected" : ""}>${esc(v.n)} (×${v.q})</option>`).join("");
+  return `<form id="po-form" class="po-form panel">
+    <label>${esc(L(["Komu", "To"]))} <select id="po-komu">${D.adresati.map((a) => `<option value="${esc(a.jm)}"${a.jm === N.komu ? " selected" : ""}>${esc(a.jm)} · ${esc(L(["úr.", "lvl"]))} ${a.lvl}</option>`).join("")}</select></label>
+    <label>${esc(L(["Dopis", "Letter"]))} <small id="po-zbyva"></small><textarea id="po-text" maxlength="${D.delka}" rows="5" placeholder="${esc(L(["Napiš, co máš na srdci…", "Write your letter…"]))}">${esc(N.text || "")}</textarea></label>
+    <label>${esc(L(["Přiložit", "Attach"]))} <select id="po-pril"><option value="">${esc(L(["nic", "nothing"]))}</option><option value="gr"${pril === "gr" ? " selected" : ""}>${esc(L(["groše (zásilka)", "coins"]))}</option>
+      <option value="vec"${pril === "vec" ? " selected" : ""}>${esc(L(["věc darem (zásilka)", "item as gift"]))}</option><option value="nab"${pril === "nab" ? " selected" : ""}>${esc(L(["nabídka obchodu (věc za groše)", "trade offer"]))}</option></select></label>
+    ${pril === "gr" ? `<label>${esc(L(["Kolik grošů", "Coins"]))} <input id="po-gr" type="number" min="1" max="${D.grose}" value="${N.gr || ""}"></label>` : ""}
+    ${pril === "vec" || pril === "nab" ? `<div class="po-radek"><label>${esc(L(["Věc", "Item"]))} <select id="po-vec">${veci}</select></label><label>${esc(L(["Kusů", "Qty"]))} <input id="po-kusu" type="number" min="1" max="5" value="${N.kusu || 1}"></label>
+      ${pril === "nab" ? `<label>${esc(L(["Cena (gr.)", "Price"]))} <input id="po-cenav" type="number" min="1" value="${N.cena || ""}"></label>` : ""}</div>` : ""}
+    ${D.lobby ? `<label class="po-prep"><input type="checkbox" id="po-druz"> ${esc(L(["Přiložit pozvánku do mé družiny", "Invite to my party"]))}</label>` : ""}
+    <p class="muted small po-cenik">${esc(L([`Ceník písaře: dopis ${D.cenik.dopis} gr. · s pozvánkou ${D.cenik.pozvanka} gr. · zásilka grošů ${D.cenik.grose} gr. · zásilka věci ${D.cenik.vec} gr. (+${D.za_kus} gr. za další kus) · nabídka obchodu ${D.cenik.nabidka} gr. Zásilku i nabídnutou věc si adresát vyzvedne u písaře, nevyzvednuté se po 7 dnech vrátí.`, "Scribe's prices by type."]))}</p>
+    <div class="po-odeslat"><span id="po-cena"></span><button class="btn primary" type="submit">${esc(L(["Zapečetit a poslat", "Seal and send"]))}</button></div></form>`;
+}
+
 // r27-6: výdaje a dluhy jako účet od rychtáře (místo starého textového panelu)
 // 1.0-3-18: nemoci — karta stavu a léčba u lazebníka / apatykáře
 function nemocKarta(n) {
@@ -4532,6 +4652,7 @@ VIEWS.mesto = (view) => {
   const pdp = view.querySelector("#pd-preskocit");
   if (pdp) pdp.onclick = async () => { pdp.disabled = true; try { await call("prvni_den_preskocit", {}); render(); } catch { pdp.disabled = false; } };
   if (S.me.prvni_den) view.querySelectorAll(`[data-spot="${S.me.prvni_den.misto}"]`).forEach((b) => b.classList.add("pulz"));   // místo, kam má jít
+  if ((S.me.posta || {}).zasilky) view.querySelectorAll('[data-spot="trziste"]').forEach((b) => { b.classList.add("ma-postu"); b.title = L(["U písaře čeká zásilka", "A parcel waits at the scribe"]); });   // vlákno D: pečeť u tržiště
   view.querySelectorAll("[data-mp]").forEach((b) => b.onclick = () => { store.set("mestoPohled", b.dataset.mp); Zvuk.sfx("klik"); render(); });
   view.querySelectorAll("[data-spot]").forEach((b) => b.onclick = () => {
     if (zamceno(b.dataset.spot)) { if (typeof Zvuk !== "undefined") Zvuk.sfx("klik"); toast(L(ZAMEK_TXT[b.dataset.spot])); return; }
@@ -7627,7 +7748,7 @@ VIEWS.obchod = async (view) => {
         <b>${esc(data.vztah.jm + (data.vztah.zap ? " 🔒" : ""))}</b><span class="li-body ${esc(data.vztah.st)}"><i style="left:50%;width:${Math.abs(data.vztah.b || 0) / 2}%;${(data.vztah.b || 0) < 0 ? "transform:translateX(-100%)" : ""}"></i></span><em>${esc(data.vztah.txt)}</em>${data.vztah.souper ? `<em class="ob-souper">⚔️ ${esc(data.vztah.souper)}</em>` : ""}${data.vztah.dalsi && !data.vztah.zap ? `<em class="dim">${esc(L([`do stupně ${data.vztah.dalsi.jm} chybí ${data.vztah.dalsi.chybi}`, `${data.vztah.dalsi.chybi} to ${data.vztah.dalsi.jm}`]))}</em>` : ""}</div>` : ""}
       ${drobnaHtml(data.vztah && data.vztah.drobna)}
       ${data.smuggler && data.tip_cena ? `<div class="row ps-tip"><button class="btn danger" id="pstip" title="${esc(L(["Pašerák prozradí nejplnější cizí truhlu — ve vloupání v hostinci bude označená ⭐", "The smuggler names the fullest chest in town"]))}">${esc(L(["🕵️ Tip na plnou truhlu · ", "🕵️ Tip on a full chest · "]) + t("coins", data.tip_cena))}</button></div>` : ""}
-      <div class="row">${DILNA[shopId] !== undefined ? `<button class="btn" id="oprava" title="${esc(L(["Opotřebená výbava zpět na 100 %, zušlechtění nasazené", "Worn gear back to 100 %, improve what you wear"]))}">${esc(L(["Opravit a zušlechtit", "Repair and improve"]))}</button>` : ""}
+      <div class="row">${shopId === "Písař" && ((S.me.level || 1) >= 4 || (S.me.posta || {}).zasilky) ? `<button class="btn${(S.me.posta || {}).neprecteno || (S.me.posta || {}).zasilky ? " primary" : ""}" id="posta-sh" title="${esc(L(["Dopisy, zásilky a nabídky hráčům", "Letters and parcels"]))}">${esc(L(["Pošta", "Post"]))}${(S.me.posta || {}).neprecteno || (S.me.posta || {}).zasilky ? ` (${S.me.posta.neprecteno || S.me.posta.zasilky})` : ""}</button>` : ""}${DILNA[shopId] !== undefined ? `<button class="btn" id="oprava" title="${esc(L(["Opotřebená výbava zpět na 100 %, zušlechtění nasazené", "Worn gear back to 100 %, improve what you wear"]))}">${esc(L(["Opravit a zušlechtit", "Repair and improve"]))}</button>` : ""}
       <input class="search" id="shop-q" type="search" placeholder="${esc(t("search"))}"></div></div>
     <div class="obchod-prepinac${data.prebarvit || data.lecba ? " tri" : ""}" role="tablist">
       <button class="${S.shopStrana !== "prodat" && !((data.prebarvit || data.lecba) && S.shopStrana === "barvit") ? "on" : ""}" data-strana="koupit">${esc(L(["Koupit", "Buy"]))}</button>
@@ -7690,6 +7811,7 @@ VIEWS.obchod = async (view) => {
   if (millBtn) millBtn.onclick = () => call("mill").then((r) => { Zvuk.sfx("mince"); toast(L([`Semleto: ${r.milled}× mouka za ${r.paid} gr.`, `Ground: ${r.milled}× flour for ${r.paid} gr.`])); render(); }).catch(() => {});
   const opr = $("#oprava");   // r27-4: oprava a zušlechtění = panel obchodníka jako na Discordu (výběr „Opravit výbavu“ a „Zušlechtit“)
   if (opr) opr.onclick = () => go("dilna/" + encodeURIComponent(shopId));
+  const psh = $("#posta-sh"); if (psh) psh.onclick = () => go("posta/pisar");   // vlákno D: pošta u písaře jako oprava u kováře
   $("#shop-q").oninput = (e) => { q = e.target.value.trim(); drawShop(); };
   loadIcons((data.mistrovske || []).map((x) => x.id));
   drawShop();
@@ -9205,7 +9327,7 @@ function ukazRekap(r) {
     <p class="rk-kde">${esc([r.oblast, r.obtiznost].filter(Boolean).join(" · "))}${r.prozkoumano ? " · " + esc(L(["prozkoumáno ", "explored "]) + r.prozkoumano) : ""}</p>
     ${r.uvod ? `<p class="rk-uvod">${esc(noEmoji(r.uvod).replace(/\*\*/g, ""))}</p>` : ""}
     ${(r.druzina || []).length > 1 ? `<p class="rk-druzina">${esc(L(["Družina: ", "Party: "]) + r.druzina.join(", "))}</p>` : ""}
-    <div class="rk-zisk"><span><i>${esc(String(r.grose || 0))}</i>${esc(L(["grošů", "groschen"]))}</span><span><i>${esc(String(r.zk || 0))}</i>${esc(L(["zkušeností", "XP"]))}${r.odpocinek ? `<small class="rk-odp" title="${esc(L(["První dvě výpravy dne dávají o polovinu víc zkušeností.", "First two runs of the day give +50% XP."]))}">${esc(L(["odpočatý +50 %", "rested +50%"]))}</small>` : ""}</span>${(r.loot || []).length ? `<span><i>${r.loot.length}</i>${esc(L(["věcí", "items"]))}</span>` : ""}</div>
+    <div class="rk-zisk"><span><i>${esc(String(r.grose || 0))}</i>${esc(L(["grošů", "groschen"]))}</span><span><i>${esc(String(r.zk || 0))}</i>${esc(L(["zkušeností", "XP"]))}${r.odpocinek ? `<small class="rk-odp" title="${esc(L(["První dvě výpravy dne dávají o polovinu víc zkušeností.", "First two runs of the day give +50% XP."]))}">${esc(L(["odpočatý +50 %", "rested +50%"]))}</small>` : ""}${r.druzina ? `<small class="rk-odp" title="${esc(L(["Za každého dalšího člena družiny v pásmu oblasti +15 % grošů a zkušeností.", "+15% coins and XP per extra party member."]))}">${esc(L(["družina +", "party +"]) + Math.round(r.druzina * 100) + " %")}</small>` : ""}</span>${(r.loot || []).length ? `<span><i>${r.loot.length}</i>${esc(L(["věcí", "items"]))}</span>` : ""}</div>
     ${sez(L(["Odnášíš", "Loot"]), r.loot)}${sez(L(["Nosič odnesl domů", "Porter took home"]), r.nosic)}${sez(L(["U brány (nevešlo se, 10 min)", "At the gate (10 min)"]), r["nevešlo"], " pozor")}
     ${sez(L(["Ztráty", "Lost"]), r.ztraty, " pozor")}${sez(L(["Propadlá kořist", "Loot lost"]), r.propadlo, " pozor")}${sez(L(["Zakázky ke splnění", "Quests done"]), r.zakazky)}${r.poklad ? sez(L(["Mapa pokladu", "Treasure map"]), [r.poklad]) : ""}
     ${sez(L(["Nové úrovně", "Levels"]), r.urovne)}${sez(L(["Odznaky", "Badges"]), r.odznaky)}${sez(L(["Mazlíček", "Pet"]), r.mazlicek)}
