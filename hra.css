@@ -5918,3 +5918,8 @@ html.boj-jev.boj-vyska .vyp.v2.jev .jev-log,html.boj-jev.boj-vyska .vyp.v2.jev .
 /* 1.0-3-90 (Pavel): text hádanky vždy tučně a barevně */
 .hadanka-txt{font-weight:700;color:#d9a441}
 .vyp-pergamen .hadanka-txt{color:#7a1414}
+/* 1.0-3-94 (Pavel: „příběh se nevejde do okna“): pergamen dobrodružství roste s aktuálním krokem — ten je vždy vidět celý;
+   rolovat jde jen rozbalené „Dříve v této scéně“ */
+.kp-log{max-height:none;overflow:visible}
+.kp-drive[open]>.kp-krok:first-of-type{margin-top:4px}
+.kp-drive[open]{max-height:45vh;overflow:auto}

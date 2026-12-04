@@ -221,10 +221,14 @@ function kpVahy(R, M) {
   const misku = (s) => { const g = ukaz ? posledni[s] : M.misky[s];
     return `<div class="kp-miska ${s}${ukaz ? " minule" : ""}" data-cil="${s}"><small>${s === "l" ? "levá" : "pravá"} (${g.length})${ukaz ? " · minulé vážení" : ""}</small>${ukaz ? g.map((i) => `<span class="kp-mince ${({ "?": "podezrely", T: "tezsi", L: "lehci", ok: "ciste" })[M.stav[i]]}"><img alt="" src="${kobr("predmety/ikony/sberatelsky-gros")}"><b>${i + 1}</b></span>`).join("") : g.map(mince).join("")}</div>`; };
   const tray = [...Array(M.grosu).keys()].filter((i) => !M.misky.l.includes(i) && !M.misky.r.includes(i)).map(mince).join("");   // po vážení jsou všechny zpět na pultu
-  const hist = M.vazeni.map((v, k) => `<li>${v.l.map((x) => x + 1).join(", ")} ⚖ ${v.r.map((x) => x + 1).join(", ")} → <b>${v.vys === 1 ? "levá těžší" : v.vys === -1 ? "pravá těžší" : "rovnováha"}</b></li>`).join("");
+  const hist = M.vazeni.map((v, k) => `<li>${v.l.map((x) => x + 1).join(", ")} ⚖ ${v.r.map((x) => x + 1).join(", ")} → <b>${M.lehci ? (v.vys === 1 ? "pravá vyletěla nahoru" : v.vys === -1 ? "levá vyletěla nahoru" : "rovnováha – falešný je na pultu") : v.vys === 1 ? "levá těžší" : v.vys === -1 ? "pravá těžší" : "rovnováha"}</b></li>`).join("");
   const kandidati = M.stav.map((z, i) => z !== "ok" ? i : -1).filter((i) => i >= 0);   // bez značek = všech 12
   const vyber = (smer) => kandidati.filter((i) => M.stav[i] === "?" || M.stav[i] === (smer === "tezsi" ? "T" : "L"))
     .map((i) => `<button class="btn small" data-mini='{"ukazat":${i},"smer":"${smer}"}'>${i + 1}</button>`).join("");
+  // 1.0-3-94 (Pavel): falešný je vždy lehčí – jedna řada „ukaž falešný“, Jíra radí vždy, po dvou omylech „Nechat to být“ (s postihem)
+  const ukazRada = M.lehci ? `<div class="kp-vahy-ukaz"><span>👉 Falešný je groš č.:</span>${vyber("lehci") || "—"}</div>`
+    : `<div class="kp-vahy-ukaz"><span>👉 Falešný je <b>lehčí</b>:</span>${vyber("lehci") || "—"}<span>👉 Falešný je <b>těžší</b>:</span>${vyber("tezsi") || "—"}</div>`;
+  const vzdat = M.vzdat ? `<p class="row"><button class="btn small" data-mini='{"vzdat":1}'>🏳️ Nechat to být</button><span class="muted small">Vrána si to zapamatuje (pozornost +1) a knihu úschov už zadarmo neukáže.</span></p>` : "";
   // 1.0-3-75 (Pavel: „misky udělej graficky, přetahování jako u předmětů“): malované váhy — stojan, rameno a dvě misky
   // 1.0-3-75 (Pavel: „pozice naklonění na jednu i druhou stranu, ať je animace“): vykreslí se v předchozí poloze
   // a v kpMiniPo se váhy plynule překlopí do nové (rovnováha / levá dolů / pravá dolů) s dohoupnutím
@@ -237,10 +241,10 @@ function kpVahy(R, M) {
       ${["l", "r"].map((sd) => `<div class="kp-vh-miska" style="left:${kx(sd)}%;top:${ky(sd)}%"><img alt="" src="${kobr("kampan/kp-vahy-miska")}">${misku(sd)}</div>`).join("")}
     </div>
     <div class="kp-tray" data-cil="pult"><small>Na pultu — groš přetáhni na misku (nebo klepni: levá → pravá → pult)</small>${tray}</div>
-    <p class="kp-vahy-legenda">${M.znacky_on ? `<span class="kp-mz podezrely">?</span> podezřelý <span class="kp-mz tezsi">↑</span> jen těžší <span class="kp-mz lehci">↓</span> jen lehčí <span class="kp-mz ciste">✓</span> pravý · podezřelých <b>${M.podezreli}</b> · ` : ""}vážení ${M.vazeni.length}/${M.max}${M.pokus > 1 ? ` · pokus ${M.pokus}` : ""}</p>
+    <p class="kp-vahy-legenda">${M.znacky_on ? `<span class="kp-mz podezrely">?</span> podezřelý ${M.lehci ? "" : `<span class="kp-mz tezsi">↑</span> jen těžší <span class="kp-mz lehci">↓</span> jen lehčí `}<span class="kp-mz ciste">✓</span> pravý · podezřelých <b>${M.podezreli}</b> · ` : ""}vážení ${M.vazeni.length}/${M.max}${M.pokus > 1 ? ` · pokus ${M.pokus}` : ""}</p>
     ${M.tah ? `<p class="row"><button class="btn primary" data-mini='{"vazit":1}'${M.misky.l.length && M.misky.r.length && M.vazeni.length < M.max ? "" : " disabled"}>⚖ Zvážit</button>
       ${M.misky.l.length || M.misky.r.length ? `<button class="btn small" data-vsmaz>Vrátit vše na pult</button>` : ""}</p>
-      ${M.vazeni.length ? `<div class="kp-vahy-ukaz"><span>👉 Falešný je <b>lehčí</b>:</span>${vyber("lehci") || "—"}<span>👉 Falešný je <b>těžší</b>:</span>${vyber("tezsi") || "—"}</div>` : ""}`
+      ${M.vazeni.length ? ukazRada : ""}${vzdat}`
       : `<p>Na vahách je <b>${esc(M.tah_jm)}</b>.</p>`}
     ${hist ? `<ol class="kp-hist">${hist}</ol>` : ""}`;
 }
