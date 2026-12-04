@@ -4293,7 +4293,7 @@ const PLACES = {
       { cid: "ks:gate:steal", ic: "🕵️", n: ["Věci u brány", "Things at the gate"], d: ["Lapka se prohrabe zapomenutým", "A bandit rummages through left goods"], when: (m) => m.origin === "lapka" },
     ] },
   // vlákno D (Pavel 3. 12. 2026): Tvůj dvůr — karty všeho, co hráč vlastní (dům, chalupa, podnik, statek); systémy zůstávají, jen cesta do nich je z jednoho místa
-  dvur: { img: "mesto-dum", n: ["Tvůj dvůr", "Your yard"], say: ["Co je tvoje, to máš tady — dům, dílna i statek.", "Everything you own, in one place."],
+  dvur: { img: "mesto-dvur", n: ["Tvůj dvůr", "Your yard"], say: ["Co je tvoje, to máš tady — dům, dílna i statek.", "Everything you own, in one place."],
     get opts() {
       const m = S.me || {}, typ = BIZT(), biz = !!m.business;
       const BIZ_N = { kovar: "Kovárna", lovci: "Střelmistrova dílna", apatykar: "Apatyka", lapka: "Doupě", sedlak: "Dílna usedlosti", krejci: "Krejčovská dílna" };
@@ -4424,7 +4424,7 @@ const townMusic = () => (S.me && S.me.night ? "mesto-noc" : "mesto-den");
 // Zvuky prostředí podle místa (k nim se přidá počasí a noc).
 const AMB = { "domov/nahled-brana-ohniste": ["fire", "birds"], "mesto-mapa": ["birds"], "mesto-hostinec": ["fire", "murmur"], "mesto-kovar": ["fire", "forge"], "mesto-chram": ["church"],
   "mesto-lazebnik": ["water"], "mesto-trziste": ["crowd", "birds"], "mesto-brana": ["birds", "street"], "mesto-dul": ["birds"], "mesto-kolbiste": ["crowd", "birds"],
-  "mesto-zverinec": ["birds"], "mesto-paserak": ["fire"], "mesto-dum": ["fire"], "mesto-pokoj": ["fire"], "mesto-zbrojir": ["forge"] };
+  "mesto-zverinec": ["birds"], "mesto-paserak": ["fire"], "mesto-dum": ["fire"], "mesto-dvur": ["birds"], "mesto-pokoj": ["fire"], "mesto-zbrojir": ["forge"] };
 /** Oživí všechny .live[data-img] v pohledu (efekty, počasí, noc) a pustí zvuky místa. */
 function mountLive(view, opts = {}) {
   let first = null;
