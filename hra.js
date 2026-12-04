@@ -2443,6 +2443,11 @@ function hospodaBublina(box, msgs) {
       if (otv) { HOSPODA.videno = HOSPODA.posl; b.classList.remove("nove"); const l = box.querySelector(".chat-list"); if (l) l.scrollTop = l.scrollHeight; }
     };
   }
+  if (!box.dataset.onl) {           // 1.0-3-104 (Pavel): „Ve hře“ na telefonu rozbalovací seznam hráčů pod sebou
+    box.dataset.onl = "1";
+    box.addEventListener("click", (ev) => { const h = ev.target.closest(".chat-online>b"); if (!h || !document.documentElement.classList.contains("mobil")) return;
+      box.classList.toggle("online-otev"); if (typeof Zvuk !== "undefined") Zvuk.sfx("klik"); });
+  }
   HOSPODA.posl = posl;
   if (box.classList.contains("otevreno")) HOSPODA.videno = posl;
   b.classList.toggle("nove", !!posl && posl !== HOSPODA.videno);

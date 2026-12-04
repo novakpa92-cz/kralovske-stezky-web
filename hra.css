@@ -6215,3 +6215,12 @@ html.mobil.chat-cele nav.tabs{display:none}
 
 /* 1.0-3-104: panely pod jevištěm na telefonu se stálou výškou, aby jeviště po každé akci neskákalo */
 html.mobil .vyp.v2.jev .jev-log,html.mobil .vyp.v2.jev .jev-popis{min-height:6.2em!important}
+
+/* 1.0-3-104 (Pavel): na telefonu „Ve hře“ rozbalovací – klepnutím seznam hráčů pod sebou */
+html.mobil .hospoda-reci .chat-online>b{display:flex;align-items:center;justify-content:space-between;cursor:pointer;padding:8px 12px;user-select:none}
+html.mobil .hospoda-reci .chat-online>b::after{content:"▾";font-size:16px;transition:transform .2s;opacity:.8}
+html.mobil .hospoda-reci.online-otev .chat-online>b::after{transform:rotate(180deg)}
+html.mobil .hospoda-reci .chat-online ul{display:none!important}
+html.mobil .hospoda-reci.online-otev .chat-online ul{display:block!important;max-height:30dvh;overflow-y:auto;padding:0 12px 8px;margin:0}
+html.mobil .hospoda-reci.online-otev .chat-online li{display:block;padding:5px 0;border-bottom:1px solid #6b522833}
+html.mobil .hospoda-reci.otevreno .chat-online{max-height:none!important;overflow:visible!important}
