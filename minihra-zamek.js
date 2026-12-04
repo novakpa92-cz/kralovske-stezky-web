@@ -430,7 +430,7 @@
     function nastavH(h) {
       if (st.odeslano || st.otvira) return;
       const pred = vybrane();
-      st.hCil = clamp(h, 1, 9); st.h = st.h;
+      st.hCil = clamp(h, 1, 9);
       const po = vybrane();
       if (po !== pred && po) { if (navigator.vibrate) navigator.vibrate(6); o.sfx && o.sfx("zamek-tik"); o.posun && o.posun(po); }
     }

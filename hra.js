@@ -1016,11 +1016,6 @@ function vejdiKartu() {
 addEventListener("resize", () => { if (S.tab === "hero") vejdiKartu(); else if (S.tab === "bag") vejdiDoOkna(".batoh-pc", 360); else if (S.tab === "pet") vejdiDoOkna(".pet-pc", 420); else if (S.tab === "denik") { clearTimeout(DENIK.rsz); DENIK.rsz = setTimeout(render, 300); } });
 VIEWS.hero = (view) => {
   const m = S.me, P = m.profil || {};
-  const bar = (label, val, max, cls) => {
-    const pct = Math.max(0, Math.min(100, max ? (100 * val) / max : 0));
-    return `<div class="bar"><div class="spread"><span>${esc(label)}</span><span class="muted">${esc(val)} / ${esc(max)}</span></div>
-      <div class="track"><div class="fill ${cls}" style="width:${pct}%"></div></div></div>`;
-  };
   const sg = (n) => (n >= 0 ? "+" : "") + n;
   // r27-4: mazlíček vedle postavy (malované zvíře podle stupně růstu)
   // r27-19: s postavou až dva mazlíčci — zvíře na zemi (vedle nohou / velké vpravo) a pták na rameni
@@ -1210,21 +1205,6 @@ VIEWS.hero = (view) => {
   view.querySelectorAll("img.uc-obr").forEach((im) => { const nahrad = () => { const s = im.parentElement; if (s) s.textContent = s.dataset.em || ""; };   // bez malby zůstane symbol
     im.addEventListener("error", nahrad); if (im.complete && !im.naturalWidth) nahrad(); });
   view.querySelectorAll(".uc-dl").forEach((b) => { b.dataset.tipN = b.dataset.ucN; b.dataset.tipT = b.dataset.ucT; b.dataset.tipS = b.dataset.ucS; });
-  if (false) view.querySelectorAll(".uc-dl").forEach((b) => {   // r27-40: okénko s popisem účinku
-    const ukaz = () => {
-      let tip = $("#uc-tip"); if (!tip) { tip = document.createElement("div"); tip.id = "uc-tip"; document.body.appendChild(tip); }
-      tip.className = b.classList.contains("postih") ? "postih" : "bonus";
-      tip.innerHTML = `<b>${esc(b.dataset.ucN)}</b><p>${esc(b.dataset.ucT)}</p>${b.dataset.ucS ? `<small>${esc(b.dataset.ucS)}</small>` : ""}`;
-      const r = b.getBoundingClientRect(); tip.hidden = false;
-      const w = tip.offsetWidth, hh = tip.offsetHeight;
-      tip.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + "px";
-      tip.style.top = (r.bottom + hh + 12 > innerHeight ? r.top - hh - 8 : r.bottom + 8) + "px";
-    };
-    const skryj = () => { const tip = $("#uc-tip"); if (tip) tip.hidden = true; };
-    b.addEventListener("mouseenter", ukaz); b.addEventListener("focus", ukaz);
-    b.addEventListener("mouseleave", skryj); b.addEventListener("blur", skryj);
-    b.addEventListener("click", (e) => { e.stopPropagation(); ukaz(); });
-  });
   view.querySelectorAll("[data-karta]").forEach((b) => b.onclick = () => { HERO.karta = b.dataset.karta; render(); });
   view.querySelectorAll("[data-skur]").forEach((b) => b.onclick = () => { HERO.skUr = Number(b.dataset.skur); Zvuk.sfx("klik"); render(); });
   view.querySelectorAll("[data-vysv]").forEach((el) => el.onclick = (e) => { if (e.target.closest("[data-bod]")) return; vysvetli(el.dataset.vysv, m, P); });
@@ -1681,7 +1661,6 @@ VIEWS.bag = (view) => {
   const mob = jeMobil();
   const row = {}; m.inventory.forEach((i) => { row[i.id] = i; });
   const eq = {}; m.equipped.forEach((e) => { eq[e.slot] = e; });
-  const louc = eq["štít"] && eq["štít"].id === "Louč";
   // výběr: {k: "eq"|"belt"|"pockets"|"backpack", i: index nebo slot}
   const najdi = (V) => {
     if (!V) return null;
@@ -3811,8 +3790,8 @@ function listujDenik(box, klic = DENIK.sekce, okno = ".dk-strana") {
       if (vyska(ch) > avail * 0.45 && ch.children.length > 1) {
         const s = getComputedStyle(ch), obal = (parseFloat(s.paddingTop) || 0) + (parseFloat(s.paddingBottom) || 0) + (parseFloat(s.marginTop) || 0) + (parseFloat(s.marginBottom) || 0);
         const grid = /grid|flex/.test(s.display) && ch.children.length > 1 && Math.abs(ch.children[0].getBoundingClientRect().top - ch.children[1].getBoundingClientRect().top) < 2;
-        let radek = -1, top = null;
-        [...ch.children].forEach((g) => { const t = Math.round(g.getBoundingClientRect().top); const novy = !grid || t !== top; if (novy) { radek++; top = t; }
+        let top = null;
+        [...ch.children].forEach((g) => { const t = Math.round(g.getBoundingClientRect().top); const novy = !grid || t !== top; if (novy) top = t;
           atomy.push({ el: g, obal: ch, obalH: obal, h: novy ? vyska(g) + (grid ? parseFloat(s.rowGap) || 0 : 0) : 0 }); });
       } else atomy.push({ el: ch, h: vyska(ch) });
     });
@@ -5617,7 +5596,6 @@ function pestKresli() {
   const vyzvy = s.vyzvy.map((v) => `<div class="skop-vyzva"><span>👊 <b>${esc(v.od)}</b> ${esc(L(["tě vyzývá na pěstní souboj o", "challenges you to a fist fight for"]))} <b>${v.vklad} gr.</b></span>
       <span class="row"><button class="btn small primary" data-pe-odp="${esc(v.id)}:1">${esc(L(["Přijmout", "Accept"]))}</button><button class="btn small" data-pe-odp="${esc(v.id)}:0">${esc(L(["Odmítnout", "Decline"]))}</button></span></div>`).join("");
   const volno = s.status === "none" || s.status === "done";
-  const st = (S.me && S.me.stats) || {};
   let html;
   if (volno && !(s.status === "done" && s.rounds && s.rounds.length && s.fight_for * 1000 < (s.rounds.length + 3) * s.kolo_ms)) {
     html = `${vyzvy}
@@ -6174,40 +6152,9 @@ const NAB_OBR = { "Malá truhla": "mala-truhla", "Truhla": "truhla", "Okovaná t
   "Brusný kámen": "brus", "Zbrojířský ponk": "ponk", "Truhla na zbroj": "truhla-zbroj", "Stojan na luky": "stojan-luky", "Cvičná figurína": "figurina",
   "Velká police na trofeje": "velka-police", "Jelení paroží": "parozi", "Kančí hlava": "kanci-hlava", "Krb s erbem": "krb", "Psací pult": "pult",
   "Truhlička na listiny": "truhlicka", "Erbovní štít": "erb" };
-// šířka v % obrázku světnice (u zadní stěny se zmenší), výchozí místo [x, y paty v %], plochý = leží na zemi (vždy vespod)
-const NAB_ROZ = { "Malá truhla": [11, 62, 80], "Truhla": [14, 70, 82], "Okovaná truhla": [17, 40, 84], "Slamník": [31, 20, 90], "Lůžko": [35, 20, 96],
-  "Lůžko s nebesy": [38, 20, 88], "Pec s plotnou": [21, 86, 72], "Spíž": [17, 94, 74], "Stůl s lavicí": [35, 52, 99], "Svícen": [7, 36, 74],
-  "Koberec": [42, 50, 99, 1], "Skříň": [20, 8, 76], "Truhlová lavice": [24, 70, 96], "Police s nádobím": [20, 78, 44], "Sušák bylin": [15, 64, 60],
-  "Džber s vodou": [11, 92, 92], "Sud piva": [18, 80, 92], "Medvědí kožešina": [36, 26, 99, 1], "Věšák na plášť": [10, 4, 82], "Kolovrat": [17, 64, 76],
-  "Obraz sv. Václava": [8, 28, 36],
-  "Stojan na zbroj": [17, 12, 80], "Stojan na zbraně": [15, 30, 78], "Police na trofeje": [21, 50, 40], "Vitrína odznaků": [17, 46, 78],
-  "Brusný kámen": [17, 58, 86], "Zbrojířský ponk": [28, 74, 88], "Truhla na zbroj": [22, 40, 88], "Stojan na luky": [15, 88, 80], "Cvičná figurína": [14, 22, 84],
-  "Velká police na trofeje": [25, 30, 76], "Jelení paroží": [17, 50, 30], "Kančí hlava": [13, 70, 34], "Krb s erbem": [31, 50, 78], "Psací pult": [15, 30, 84],
-  "Truhlička na listiny": [10, 60, 82], "Erbovní štít": [11, 75, 38] };
 const DOMOV = { sub: false, st: null };
 const nabSrc = (n) => IMG_BASE + "domov/nab/" + (NAB_OBR[n] || "truhla") + ".webp";
 const ROOM_NAZ = { "světnice": ["Světnice", "Living room"], "zbrojnice": ["Zbrojnice", "Armoury"], "síň trofejí": ["Síň trofejí", "Trophy hall"], "komnata odznaků": ["Komnata odznaků", "Badge chamber"] };
-// 1.0-1-5: Domov — vpravo nahoře přepínače místností, pod nimi tři dlaždice (Přehled vybavení · Funkce domu · Úprava místnosti);
-// každá otevře svou část. Zpět vždy o jeden krok a zarovnané se spodkem náhledu místnosti.
-const DOMOV_SEKCE = {
-  prehled: { obr: "domov/nahled-dum-vybaveni", n: ["Přehled vybavení", "Furnishings"], d: ["Co v místnosti stojí a k čemu to je", "What stands in the room and what it does"] },
-  funkce: { obr: "domov/nahled-dum-funkce", n: ["Funkce domu", "House functions"], d: ["Spánek, jídlo, vaření, oheň, dílna — podle místnosti", "Sleep, food, cooking, fire, workshop"] },
-  uprava: { obr: "domov/nahled-dum-uprava", n: ["Úprava místnosti", "Arrange the room"], d: ["Koupit, posunout, otočit, přenést či vynést nábytek; stěny", "Buy, move, rotate, carry or remove furniture; walls"] },
-};
-// funkce domu: [klíč, druhy nábytku, domovské místnosti, název, popis]
-const DOMOV_FUNKCE = [
-  ["rest", ["bed"], ["světnice"], ["Vyspat se", "Sleep"], ["Zdraví a odpočatost; ráno se najíš ze spíže", "Health and rest"]],
-  ["eat", ["chest", "pantry"], ["světnice"], ["Najíst se", "Eat"], ["Z jídla uloženého doma", "From food stored at home"]],
-  ["cook", ["oven"], ["světnice"], ["Vařit", "Cook"], ["Recepty u zapálené pece — minihra", "Recipes at a lit stove"]],
-  ["ohen:oven", ["oven"], ["světnice"], ["Zapálit v peci", "Light the stove"], ["Teplo a vaření na celý herní den", "Warmth for a game day"]],
-  ["ohen:hearth", ["hearth"], ["síň trofejí"], ["Zapálit krb", "Light the hearth"], ["Teplo na celý herní den", "Warmth for a game day"]],
-  ["uloziste", ["chest", "pantry"], ["světnice", "zbrojnice", "komnata odznaků"], ["Úložný prostor", "Storage"], ["Truhly, skříně a spíž — uložit a vzít věci", "Chests and pantry"]],
-  ["dilna:brus", ["grind"], ["zbrojnice"], ["Nabrousit zbraň", "Sharpen a weapon"], ["Brusný kámen — minihra", "Grindstone"]],
-  ["dilna:ponk", ["mend"], ["zbrojnice"], ["Spravit zbroj, štít a tupou zbraň", "Mend armour and blunt weapons"], ["Zbrojířský ponk — minihra", "Armourer's bench"]],
-  ["dilna:figurina", ["drill"], ["zbrojnice"], ["Cvičit u figuríny", "Train at the dummy"], ["Až +20 zkušeností denně", "Up to +20 XP a day"]],
-];
-const DRUH_NAZ = { bed: "postel (slamník, lůžko)", chest: "truhla nebo skříň", pantry: "spíž", oven: "pec s plotnou", hearth: "krb", grind: "brusný kámen", mend: "zbrojířský ponk", drill: "cvičná figurína",
-  armor: "stojan na zbroj", weapons: "stojan na zbraně", trophies: "police na trofeje", badges: "vitrína odznaků" };
 const DOMOV_ED = { vyber: "", vynest: "" };
 VIEWS.domov = async (view) => {   // 1.0-3-78 (Pavel): přehledně — vlevo místnost, vpravo jen stav domu (Používat) nebo úpravy (Upravit)
   const m = S.me;
@@ -6224,7 +6171,6 @@ VIEWS.domov = async (view) => {   // 1.0-3-78 (Pavel): přehledně — vlevo mí
   DOMOV_REZIM.upravit = up;
   if (!R.kusy.some((k) => k.klic === DOMOV_ED.vyber)) DOMOV_ED.vyber = "";
   if (DOMOV_ED.vynest !== DOMOV_ED.vyber) DOMOV_ED.vynest = "";
-  const zalozky = "";   // 1.0-3-83 (Pavel): místnosti jako dlaždice s náhledem v pravém panelu (jako dřív)
   const pokojImg = (r) => chal ? (artReady("domov/chalupa-svetnice") ? "domov/chalupa-svetnice" : "domov/dum-svetnice") : r === "světnice" ? "domov/dum-svetnice" : ROOM_IMG[r] || "domov/dum-svetnice";
   const mistnosti = D.rooms.length > 1 ? `<div class="dm-mistnosti">${D.rooms.map((r) => `<button class="dm-mist${r.key === room ? " on" : ""}" data-room="${esc(r.key)}">
       <span class="dm-nah" style="background-image:url('${ART_SRC(domovStena(D, r.key, pokojImg(r.key)))}')"></span>
@@ -6276,46 +6222,6 @@ function domovStavHtml(D) {
       ["prodejdomu", "domov/nahled-dum-prodej", ["Prodat či darovat dům", "Sell or give away"], ["U radnice", "At the town hall"]]].map(([g, o, n, d]) =>
       `<button class="opt obr-karta dm-dl" data-dgo="${g}"><span class="ok-obr"><img src="${ART_SRC(o)}" alt=""></span><span class="ok-txt"><b>${esc(L(n))}</b><small>${esc(L(d))}</small></span></button>`).join("")}</div>`;
 }
-// 1.0-1-7: přehled vybavení jen vybrané místnosti
-function domovPrehledHtml(D, room, R) {
-  const sk = {};
-  R.kusy.forEach((k) => { (sk[k.name] = sk[k.name] || { ...k, pocet: 0 }).pocet++; });
-  const v = Object.values(sk);
-  return `<div class="sect">${esc(L(ROOM_NAZ[room] || [room, room]) + " · " + R.used + " / " + R.slots + L([" míst", " slots"]))}</div>
-    <div class="dm-vybaveni">${v.map((k) => `<div class="dm-vb"><img src="${nabSrc(k.name)}" alt="" data-skryt-pri-chybe>
-        <span><b>${esc(k.name + (k.pocet > 1 ? " ×" + k.pocet : ""))}</b><small>${esc(k.popis)}</small>
-        ${k.domov !== room ? `<em>${esc(L(["patří do místnosti ", "belongs to "]) + L(ROOM_NAZ[k.domov] || [k.domov, k.domov]))}</em>` : ""}</span></div>`).join("")
-      || `<div class="empty">${esc(L(["V místnosti zatím nic nestojí. Nábytek koupíš v Úpravě místnosti.", "Nothing here yet."]))}</div>`}</div>`;
-}
-function domovFunkceHtml(D, room, druhy, chal) {
-  const A = D.akce;
-  const vRoom = (kinds) => kinds.some((k) => druhy.has(k));
-  const chybi = (kinds) => L(["Chybí tu ", "Missing here: "]) + kinds.map((k) => DRUH_NAZ[k] || k).join(L([" nebo ", " or "])) + L([" (truhlář).", " (carpenter)."]);
-  const chalNe = ["hearth", "mend", "drill"];   // do chalupy se krb, ponk ani figurína nevejdou
-  const tl = DOMOV_FUNKCE.filter(([, kinds, rooms]) => vRoom(kinds) || (chal ? !kinds.every((k) => chalNe.includes(k)) : rooms.includes(room))).map(([k, kinds, , n, d]) => {
-    let ok = vRoom(kinds) || (chal && false), proc = ok ? "" : chybi(kinds), attr = "", extra = "";
-    if (k.startsWith("ohen:")) { const kind = k.slice(5), O = D.ohen[kind];
-      if (ok && O.hori) return `<button class="btn dm-hori" data-ohen="${kind}" data-uhasit="1"><span>${esc(L(kind === "oven" ? ["V peci hoří — uhasit", "Stove lit — put out"] : ["V krbu hoří — uhasit", "Hearth lit — put out"]))}</span><small>${esc(L(["hoří celý herní den; uhašený se sám nezapálí", "burning; once put out it won't relight by itself"]))}</small></button>`;
-      const dr = D.drivi + ((D.zasoby || {})["Palivové dříví"] || 0);
-      if (ok && dr < 1) { ok = false; proc = L(["Chybí palivové dříví (vetešník, hostinský).", "No firewood."]); }
-      attr = `data-ohen="${kind}"`; }
-    else if (k.startsWith("dilna:")) attr = `data-dilna="${k.slice(6)}"`;
-    else if (k === "uloziste") attr = `data-dgo="uloziste"`;
-    else { attr = `data-dcid="ks:home:${k}"`; if (ok && !A[k].ok) { ok = false; proc = A[k].proc; } }
-    return `<button class="btn${ok ? (k === "rest" ? " primary" : "") : " zamc"}" ${attr}${ok ? "" : " disabled"} title="${esc(proc || L(d))}"><span>${esc(L(n))}</span><small>${esc(ok ? L(d) : proc)}</small></button>${extra}`; });
-  // 1.0-1-6 (Pavel): zásoba dříví přímo u pece a krbu (dřív jen ve Stavu domu)
-  const ohenTu = DOMOV_FUNKCE.some(([k, kinds]) => k.startsWith("ohen:") && vRoom(kinds));
-  const zq = (D.zasoby || {})["Palivové dříví"] || 0, zu = D.drivi || 0, zmax = D.zasoby_max || 0, zvol = Math.max(0, zmax - zq);
-  const drivi = ohenTu ? `<div class="dm-drivi"><b>${esc(L(["Zásoba dříví", "Firewood store"]))}</b>
-      <small>${esc(L(["V zásobě ", "Stored "]) + zq + " / " + zmax + L([" · u sebe ", " · carried "]) + zu + L([" · z ní se pec a krb mimo léto zatápějí samy", " · heats the stove and hearth outside summer"]))}</small>
-      <div class="dm-drivi-tl">${[1, 5].filter((k) => k <= Math.min(zu, zvol)).map((k) => `<button class="btn small" data-zas="ulozit" data-q="${k}">${esc(L(["Uložit ", "Store "]) + k)}</button>`).join("")}
-        ${zu > 0 && zvol > 0 ? `<button class="btn small primary" data-zas="ulozit" data-q="${Math.min(zu, zvol)}">${esc(L(["Uložit vše", "Store all"]))}</button>` : ""}
-        ${zq > 0 ? `<button class="btn small" data-zas="vzit" data-q="1">${esc(L(["Vzít 1", "Take 1"]))}</button>` : ""}
-        ${!zu && !zq ? `<span class="muted small">${esc(L(["Dříví prodává vetešník a hostinský.", "Firewood: junk dealer and innkeeper."]))}</span>` : ""}</div></div>` : "";
-  return tl.length ? `<div class="dm-akce dm-funkce">${tl.join("")}</div>${drivi}
-      <p class="muted small">${esc(L(["Zobrazují se funkce nábytku v této místnosti. Teplo: ", "Functions of the furniture in this room. Warmth: "]) + D.teplota + " °C (" + D.teplota_slovem + ")" + L([" · dříví u sebe ", " · firewood carried "]) + D.drivi + L([", v zásobě ", ", stored "]) + ((D.zasoby || {})["Palivové dříví"] || 0))}</p>`
-    : `<p class="muted">${esc(L(["V této místnosti zatím není nic, co by se dalo použít. Nábytek koupíš v Úpravě místnosti.", "Nothing to use in this room yet."]))}</p>`;
-}
 function domovUpravaWire(view, room) {   // přenést / vynést označený kus (1.0-1-7)
   view.querySelectorAll("[data-prenest]").forEach((b) => b.onclick = async () => {   // 1.0-1-7: označený kus do jiné místnosti
     b.disabled = true; Zvuk.sfx("klik");
@@ -6330,10 +6236,8 @@ function domovUpravaWire(view, room) {   // přenést / vynést označený kus (
     DOMOV_ED.vyber = DOMOV_ED.vynest = ""; render(); });
 }
 function domovUpravaHtml(D, room, R, chal) {
-  const A = D.akce, vyb = R.kusy.find((k) => k.klic === DOMOV_ED.vyber);
+  const vyb = R.kusy.find((k) => k.klic === DOMOV_ED.vyber);
   const tf = { r: 0, f: false, s: 1, ...((vyb || {}).tf || {}) };
-  const vystava = R.kusy.some((k) => ["armor", "weapons", "trophies"].includes(k.kind));
-  const b = (ok, attr, n, proc = "") => `<button class="btn${ok ? "" : " zamc"}" ${attr}${ok ? "" : " disabled"}><span>${esc(L(n))}</span>${proc ? `<small>${esc(proc)}</small>` : ""}</button>`;
   // kam smí označený kus: do světnice nebo do své vlastní místnosti (ne tam, kde už je)
   const kam = !vyb || chal ? [] : D.rooms.filter((r) => r.key !== room && (r.key === "světnice" || r.key === vyb.domov));
   const pta = vyb && DOMOV_ED.vynest === vyb.klic;
@@ -6382,32 +6286,6 @@ function domovStena(D, room, zaklad) {
   if (!st) return zaklad;
   const n = "domov/steny/" + zaklad.split("/").pop() + "-" + st;
   return artReady(n) ? n : zaklad;
-}
-// 1.0-1: co je vystavené, je vidět na nábytku — zbroj na stojanu, zbraně v držácích, trofeje na policích, odznaky ve vitríně, jídlo ve spíži
-const VYS_MISTA = {
-  "Stojan na zbroj": { armor: { "hlava": [50, 12, 36], "zbroj": [50, 42, 72], "štít": [78, 62, 46] } },
-  "Stojan na zbraně": { seq: "weapons", mista: [[28, 42, 40], [50, 42, 40], [72, 42, 40]] },
-  "Stojan na luky": { seq: "weapons", mista: [[35, 45, 44], [65, 45, 44]] },
-  "Police na trofeje": { seq: "trophies", mista: [[18, -45, 20], [39, -45, 20], [61, -45, 20], [82, -45, 20]] },
-  "Velká police na trofeje": { seq: "trophies", mista: [[25, 28, 22], [50, 28, 22], [75, 28, 22], [25, 62, 22], [50, 62, 22], [75, 62, 22]] },
-  "Spíž": { seq: "spiz", mista: [[30, 38, 18], [50, 38, 18], [70, 38, 18], [30, 62, 18], [50, 62, 18], [70, 62, 18]] },
-  "Vitrína odznaků": { odznaky: [[25, 45], [42, 45], [58, 45], [75, 45], [25, 62], [42, 62], [58, 62], [75, 62]] },
-};
-function domovVystaveni(D) {
-  const V = D.vystaveno || {}, fronty = { weapons: [...(V.weapons || [])], trophies: [...(V.trophies || [])], spiz: [...(V.spiz || [])] };
-  const pridel = {};   // pořadí jako na serveru: místnosti a kusy postupně
-  D.rooms.forEach((r) => r.kusy.forEach((k, i) => {
-    const M = VYS_MISTA[k.name]; if (!M || !M.seq) return;
-    const klic = r.key === "světnice" ? (D.svetnice.find((x) => x.name === k.name && !pridel[x.klic]) || {}).klic : k.name + "#" + i;
-    pridel[klic] = fronty[M.seq].splice(0, M.mista.length);
-  }));
-  const ik = (n, [x, y, w]) => `<span class="dm-vys" style="left:${x}%;top:${y}%;width:${w}%"><img src="${IMG_BASE}predmety/ikony/${Postava.slug(n)}.webp" alt="" title="${esc(n)}"></span>`;
-  return (klic, name) => {
-    const M = VYS_MISTA[name]; if (!M) return "";
-    if (M.armor) return Object.entries(M.armor).map(([sl, m]) => (V.armor || {})[sl] ? ik(V.armor[sl], m) : "").join("");
-    if (M.odznaky) return M.odznaky.slice(0, V.odznaky || 0).map(([x, y]) => `<span class="dm-odznak" style="left:${x}%;top:${y}%"></span>`).join("");
-    return (pridel[klic] || []).map((n, i) => ik(n, M.mista[i])).join("");
-  };
 }
 // 1.0-3-78 (Pavel): místnost jako ve zkušební místnosti (mistnost.js) — podlaha shora, zeď zepředu, volné rozmístění.
 // Používat: klik na kus = jeho akce (spát, najíst se, vařit, truhla, výstavka, dílna). Upravit: rozmisťování a vybavení.
@@ -6488,43 +6366,6 @@ function domovMistnostWire(view, D, room, R, chal) {
   view.querySelectorAll("[data-msotvor]").forEach((b) => b.onclick = () => { Zvuk.sfx("klik"); M.pridejOtvor(b.dataset.msotvor); });
   view.querySelectorAll("[data-mspodlaha]").forEach((b) => b.onclick = async () => { Zvuk.sfx("klik"); if (await ulozit("domov_podlaha", { room, podlaha: b.dataset.mspodlaha })) render(); });
 }
-// rozmístění nábytku ve světnici: obrázek pokoje se vejde celý (poměr 1216 × 832), kus se táhne myší nebo prstem
-function domovRozmisti(view, D, kusy, tah, svetnice) {
-  const sc = view.querySelector(".dm-scena"), box = view.querySelector(".dm-pokoj");
-  const fit = () => { if (jeMobil()) { box.style.width = ""; box.style.height = ""; return; } const W = sc.clientWidth, H = sc.clientHeight || W * 832 / 1216; let w = W, hh = W * 832 / 1216;
-    if (hh > H && H > 50) { hh = H; w = H * 1216 / 832; } box.style.width = w + "px"; box.style.height = hh + "px"; };
-  fit(); new ResizeObserver(fit).observe(sc);
-  const poz = {};
-  const kresli = (el) => { const k = kusy[+el.dataset.i], R = NAB_ROZ[k.name] || [10, 50, 85], [x, y] = poz[k.klic];
-    const hloubka = R[3] || R[2] < 50 ? 1 : 0.6 + 0.4 * Math.max(0, Math.min(1, (y - 55) / 43));   // na zdi se nezmenšuje
-    const tf = { r: 0, f: false, s: 1, ...(k.tf || {}) };                                          // 1.0-1-5: otočení, překlopení, velikost
-    el.style.left = x + "%"; el.style.top = y + "%"; el.style.width = (R[0] * hloubka * tf.s) + "%";
-    const im = el.querySelector("img"); if (im) im.style.transform = (tf.r ? `rotate(${tf.r}deg) ` : "") + (tf.f ? "scaleX(-1)" : "");
-    el.style.zIndex = R[3] ? 1 : 10 + Math.round(y * 10); };
-  box.querySelectorAll(".dm-kus").forEach((el) => {
-    const k = kusy[+el.dataset.i], R = NAB_ROZ[k.name] || [10, 50, 85];
-    const dalsi = kusy.slice(0, +el.dataset.i).filter((x) => x.name === k.name).length;   // stejný kus víckrát: kousek vedle
-    const rozlozeni = svetnice ? null : [Math.round((+el.dataset.i + 1) / (kusy.length + 1) * 100), R[2] < 50 ? R[2] : 86 + (+el.dataset.i % 2) * 8];   // ostatní místnosti: rovnoměrně vedle sebe
-    poz[k.klic] = k.pos || rozlozeni || [Math.min(96, R[1] + dalsi * 6), R[2]];
-    kresli(el);
-    el.querySelector("img").onerror = (e) => { const im = e.target; if (im.dataset.zaloha) { im.src = im.dataset.zaloha; delete im.dataset.zaloha; } else el.classList.add("chybi"); };
-    el.querySelectorAll(".dm-vys img").forEach((im) => { im.onerror = () => im.parentElement.remove(); });
-    if (!tah) return;
-    el.addEventListener("pointerdown", (e) => {
-      e.preventDefault(); el.setPointerCapture(e.pointerId); el.classList.add("tahne");
-      const rb = box.getBoundingClientRect(), [x0, y0] = poz[k.klic], sx = e.clientX, sy = e.clientY;
-      const mv = (ev) => { poz[k.klic] = [Math.max(2, Math.min(98, x0 + (ev.clientX - sx) / rb.width * 100)), Math.max(8, Math.min(100, y0 + (ev.clientY - sy) / rb.height * 100))]; kresli(el); };
-      const up = async () => { el.removeEventListener("pointermove", mv); el.classList.remove("tahne");
-        const [x, y] = poz[k.klic];
-        if (Math.abs(x - x0) + Math.abs(y - y0) < 0.3) return;
-        el.dataset.posunul = "1";
-        try { await call("domov_pos", { klic: k.klic, x, y }, true); k.pos = [x, y]; } catch { /* toast */ } };
-      el.addEventListener("pointermove", mv);
-      el.addEventListener("pointerup", up, { once: true });
-      el.addEventListener("pointercancel", up, { once: true });
-    });
-  });
-}
 
 // 1.0-1: úložný prostor — každá truhla, skříň a spíž zvlášť s obsahem; vlevo co neseš (Uložit)
 const ULOZ = { strana: "vzit" };
@@ -6567,7 +6408,7 @@ VIEWS.uloziste = async (view) => {
     try { const x = await call("presun_doma", { klic: K.klic, do: b.dataset.pres, name: b.dataset.v, qty: kolikRadek(b) }); toast(x.zprava); Zvuk.sfx("klik"); } catch { b.disabled = false; return; }
     render(); });
   view.querySelectorAll("[data-ul]").forEach((b) => b.onclick = async () => {
-    b.disabled = true; const r = b.closest(".item").querySelector("[data-kolik]");
+    b.disabled = true;
     try { const x = await call(b.dataset.ul, { name: b.dataset.v, qty: kolikRadek(b), klic: K.klic }); toast(x.zprava); Zvuk.sfx("klik"); } catch { b.disabled = false; return; }
     render(); });
   loadIcons([...U.carried, ...U.kusy.flatMap((k) => k.items)].map((i) => i.id));
@@ -6987,8 +6828,6 @@ VIEWS.dilnadoma = async (view) => {
   loadIcons((Dd.veci || []).map((v) => v.name));
 };
 
-// 1.0-1: podnik — rozcestník (doupě u brány), pracovní prostor, úložiště a stav
-const podnikZpet = () => BIZ_BACK[BIZT()] || "mesto";
 // 1.0-3-79 (Pavel): v úpravě jsou jen koupené kusy — okna, dveře a podlahy se kupují tady
 VIEWS.domovkoupit = async (view) => {
   let D; try { D = (await call("domov", {}, true)).domov; } catch { return; }
@@ -7026,15 +6865,12 @@ VIEWS.podnikvybava = async (view) => {   // 1.0-3-79 (Pavel): obchodník s vybav
   view.querySelectorAll("[data-kpod]").forEach((b) => b.onclick = async () => { b.disabled = true;
     try { const x = await call("podnik_podlaha", { podlaha: b.dataset.kpod, koupit: 1 }); toast(x.zprava); Zvuk.sfx("mince"); } catch { b.disabled = false; return; } render(); });
 };
-// 1.0-3-78 (Pavel): podnik jako domov — vlevo dílna zepředu s vybavením (klik = práce), vpravo stav a karty; v úpravě nákup vybavení
-const PODNIK_REZIM = { upravit: false };
 VIEWS.podnik = async (view) => {
   if (!S.me.business) { go("mesto"); return; }
   const up = S.arg === "uprava";
   let P; try { P = (await call("podnik", {}, true)).podnik; } catch { return; }
   if (S.tab !== "podnik") return;
   const MI = P.mistnost, src = (o) => { const n = typeof o.obr === "function" ? o.obr() : o.obr; return IMG_BASE + n + (n.startsWith("domov/") ? "-m.webp" : ".webp"); };
-  const mam = new Set(MI.kusy.map((k) => k.name));
   view.replaceChildren(h(`<div class="scene dm-scena pudorys ms-scena">
       <div class="ms-hlava"><b class="ms-nazev">${esc(P.name)}</b><div class="ms-rezim"><button class="btn small${up ? "" : " on"}" data-msrez="0">${esc(L(["Pracovat", "Work"]))}</button><button class="btn small${up ? " on" : ""}" data-msrez="1">${esc(L(["Upravit dílnu", "Arrange"]))}</button></div></div>
       <div class="ms-mist ${up ? "uprav" : "pouzij"}" id="msmist"></div>
@@ -7214,7 +7050,7 @@ VIEWS.podnikuloziste = async (view) => {
     f.querySelector("[data-zrus]").onclick = () => { acts.innerHTML = puv; render(); };
     f.onsubmit = async (e) => { e.preventDefault();
       try { toast((await call("podnik_pojmenovat", { name: b.dataset.pojm, kus: b.dataset.kus, jmeno: f.querySelector("input").value })).zprava); Zvuk.sfx("stranka"); } catch { return; } render(); }; });
-  view.querySelectorAll("[data-pu]").forEach((b) => b.onclick = async () => { b.disabled = true; const r = b.closest(".item").querySelector("[data-kolik]");
+  view.querySelectorAll("[data-pu]").forEach((b) => b.onclick = async () => { b.disabled = true;
     try { toast((await call(b.dataset.pu, { name: b.dataset.v, qty: kolikRadek(b) })).zprava); } catch { b.disabled = false; return; } render(); });
   loadIcons([...P.chest, ...P.carried].map((i) => i.id));
   vejdiObchod(".ul-sloupce .ul-items");
@@ -7627,7 +7463,7 @@ VIEWS.obchod = async (view) => {
   if (!box || S.arg !== shopId) return;
   view.querySelector(".scene-cap h2").textContent = data.name;
   if (data.vztah) {   // r27-42: vztah s obchodníkem — proč je cena jiná (nebo proč s tebou nemluví)
-    const V = data.vztah, cap = view.querySelector(".scene-cap");
+    const V = data.vztah;
     // 1.0-1: vztah obchodníka k tobě je v hlavičce obchodu (mezi měšcem a hledáním)
     if (V.st === "nepritel") {
       box.insertAdjacentHTML("beforebegin", `<div class="panel notice vz-odmita">${esc(V.veta)}${(V.pres || []).length ? `<div class="vz-pres">${V.pres.map((p) =>
@@ -8341,91 +8177,15 @@ VIEWS.vyprava = async (view) => {
   }, 700);
 };
 
-// 1.0-3-58 (Pavel: „vzhled souboje a i skupinový“): souboj jako živá scéna (PixiJS) — družina vlevo (skutečné postavy hráčů),
-// nepřátelé vpravo (vůdce + smečka). Dýchají, napřahují se, výpad, zásah s číslem, vykrytí, pád; pod každým jméno, životy a výdrž.
-// Animace se odvodí z rozdílu dvou stavů boje (kdo komu ubral). Pravidla počítá server; bez WebGL zůstává dřívější obraz.
-const BOJ3 = { scena: null, host: null, nejde: false, klic: "", prev: null, obrazy: new Map(), nacita: null };
-const CTYRNOZEC = /vlk|vlč|divoč|kanec|medvěd|krys|netopýr|pes\b|psi|lišk|smečk/i;
-function boj3Konec() {
-  if (BOJ3.scena) BOJ3.scena.znic();
-  if (BOJ3.host) BOJ3.host.remove();
-  BOJ3.scena = null; BOJ3.host = null; BOJ3.klic = ""; BOJ3.prev = null; BOJ3.nacita = null;
-}
+// Postavy družiny pro bojovou scénu (souboj-jeviste.js): složí se z vrstev podle vzhledu a výbavy a drží se v mezipaměti.
+const BOJ3 = { obrazy: new Map(), posledni: {} };   // složené postavy družiny pro bojovou scénu (mezipaměť)
 function boj3Obraz(p) {                                   // složená postava člena družiny (podle vzhledu a výbavy), v mezipaměti
   if (!p.postava || typeof Postava === "undefined" || !Postava.platno) return null;   // Postava je const (není na window)
   const k = JSON.stringify(p.postava);
-  BOJ3.posledni = BOJ3.posledni || {};
   if (BOJ3.obrazy.has(k)) { const o = BOJ3.obrazy.get(k); if (o) BOJ3.posledni[p.id] = o; return o || BOJ3.posledni[p.id] || null; }   // 1.0-3-85: do složení nového obrázku ten předchozí (žádný černý ovál)
   BOJ3.obrazy.set(k, null);
-  Postava.platno({ ...p.postava, name: p.name }, IMG_BASE).then((cv) => { BOJ3.obrazy.set(k, cv); BOJ3.posledni[p.id] = cv; if (BOJ3.scena && RAID.st && RAID.st.mission) boj3Data(RAID.st.mission, true); }).catch(() => { setTimeout(() => BOJ3.obrazy.delete(k), 5000); });   // chyba → za chvíli zkusí znovu, ne navždy ovál
+  Postava.platno({ ...p.postava, name: p.name }, IMG_BASE).then((cv) => { BOJ3.obrazy.set(k, cv); BOJ3.posledni[p.id] = cv; }).catch(() => { setTimeout(() => BOJ3.obrazy.delete(k), 5000); });   // chyba → za chvíli zkusí znovu, ne navždy ovál
   return BOJ3.posledni[p.id] || null;
-}
-function boj3Jmeno(n) { const [a, b] = String(n || "").split(" — "); return b ? b.charAt(0).toUpperCase() + b.slice(1) : a; }
-function boj3Data(m, bezAnimace) {
-  const e = m.enemy, P = BOJ3.prev, akce = [];
-  const prevMem = Object.fromEntries(((P && P.members) || []).map((x) => [x.id, x]));
-  const drzD = new Set(), drzN = new Set();
-  if (P && P.enemy && !bezAnimace) {
-    const kdo = P.turn && prevMem[P.turn] ? "d:" + P.turn : (m.members[0] ? "d:" + m.members[0].id : null);
-    const dE = (P.enemy.health || 0) - (e.health || 0);
-    const novyLog = ((e.log || []).join(" ") !== (P.enemy.log || []).join(" ")) ? (e.log || []).join(" ") : "";
-    if (kdo && dE > 0) { akce.push({ kdo, komu: "n:0", vysledek: "zasah", dmg: dE, hp: e.health, smrt: e.health <= 0, silny: dE >= 10 }); drzN.add(0); }
-    (e.pack || []).forEach((p, i) => {
-      const q = (P.enemy.pack || [])[i];
-      if (kdo && q && q.health != null && p.health != null && q.health > p.health) { akce.push({ kdo, komu: "n:" + (i + 1), vysledek: "zasah", dmg: q.health - p.health, hp: p.health, smrt: p.health <= 0 }); drzN.add(i + 1); }
-    });
-    if (kdo && !akce.length && P.turn && P.turn !== m.turn && novyLog) akce.push({ kdo, komu: "n:0", vysledek: /vykry|kryl/i.test(novyLog) ? "vykryto" : "vedle" });
-    for (const x of m.members) {
-      const q = prevMem[x.id];
-      if (q && q.health > x.health) { akce.push({ kdo: "n:0", komu: "d:" + x.id, vysledek: "zasah", dmg: q.health - x.health, hp: x.health, smrt: x.health <= 0, silny: q.health - x.health >= 10 }); drzD.add(x.id); }
-    }
-  }
-  const obr = (n) => IMG_BASE + n + (innerWidth < 760 ? "-m" : "") + ".webp";
-  const nep = [{ name: boj3Jmeno(e.name), hp: drzN.has(0) ? P.enemy.health : e.health, max: e.max_health, boss: !!e.boss, zamer: e.intent || "",
-    obraz: obr(e.img || ("bytosti/" + enemyArt(e.name))), vyska: CTYRNOZEC.test(e.name) ? (e.boss ? 290 : 250) : (e.boss ? 500 : 470) }]
-    .concat((e.pack || []).map((p, i) => ({ name: boj3Jmeno(p.name), hp: drzN.has(i + 1) ? (P.enemy.pack[i] || {}).health : (p.health ?? 1), max: Math.max(p.health || 1, ((P && P.enemy && (P.enemy.pack || [])[i]) || {}).health || 1, BOJ3.packMax?.[i] || 1),
-      obraz: obr(p.img || ("bytosti/" + enemyArt(p.name))), vyska: CTYRNOZEC.test(p.name) ? 230 : 440 })));
-  BOJ3.packMax = nep.slice(1).map((x) => x.max);
-  const druz = (pred) => m.members.map((x) => ({ id: x.id, name: x.name.split(" ")[0], hp: pred && drzD.has(x.id) ? prevMem[x.id].health : x.health, max: x.max_health,
-    vydrz: x.stamina || null, aktivni: (pred && P ? P.turn : m.turn) === x.id, obraz: boj3Obraz(x) }));
-  const pozadi = (document.querySelector(".vscene .stage img") || {}).src || "";
-  const sc = BOJ3.scena;
-  if (!akce.length) sc.nastav({ pozadi, druzina: druz(false), nepratele: nep });
-  else {                                                     // během výpadů stojí vepředu ten, kdo útočil; pak se přestaví na nový tah
-    sc.nastav({ pozadi, druzina: druz(true), nepratele: nep }).then(() => {
-      const posledni = akce.map((a) => sc.akce(a)).pop();
-      posledni.then(() => { if (BOJ3.scena === sc) sc.nastav({ pozadi, druzina: druz(false), nepratele: nep.map((x, i) => ({ ...x, hp: i === 0 ? e.health : ((e.pack || [])[i - 1] || {}).health ?? x.hp })) }); });
-    });
-  }
-  BOJ3.prev = JSON.parse(JSON.stringify(m));
-}
-function boj3Sync(vs, m) {
-  if (!vs || !m || m.phase !== "combat" || !m.enemy) { boj3Konec(); return; }
-  if (nejdeTed(BOJ3) || !webglJde()) { BOJ3.nejde = BOJ3.nejde || Date.now(); return; }
-  const klic = m.id + "|" + String(m.enemy.name).split(" — ")[0];
-  if (BOJ3.klic && BOJ3.klic !== klic) boj3Konec();       // nový souboj — nová scéna
-  BOJ3.klic = klic;
-  if (!BOJ3.host) { BOJ3.host = document.createElement("div"); BOJ3.host.className = "boj3-scena"; }
-  vs.append(BOJ3.host);                                      // výprava se překresluje — scéna se jen přestěhuje do nového obrazu
-  if (BOJ3.scena) { vs.classList.add("boj3"); boj3Data(m, false); return; }
-  if (BOJ3.nacita) return;
-  const host = BOJ3.host;
-  BOJ3.nacita = (async () => {
-    try {
-      if (!window.PIXI) await nactiSkript("lib/pixi-ks.js");
-      if (!window.KSBoj) await nactiSkript("souboj-scena.js");
-      if (BOJ3.host !== host) return;
-      const sc = await window.KSBoj.vytvor(host, { sfx: (n) => Zvuk.sfx(n) });
-      if (BOJ3.host !== host) { sc.znic(); return; }
-      BOJ3.scena = sc;
-      ztrataGrafiky(host, () => { BOJ3.nejde = Date.now(); boj3Konec(); drawRaid($("#view")); });   // 1.0-3-64: místo černé plochy dřívější obraz
-      const st = RAID.st && RAID.st.mission;
-      if (st && st.phase === "combat") { document.querySelector(".vscene")?.classList.add("boj3"); boj3Data(st, true); }
-    } catch (err) {
-      console.warn("Souboj: živá scéna nejde, dřívější obraz", err);
-      BOJ3.nejde = Date.now(); boj3Konec();
-    } finally { BOJ3.nacita = null; }
-  })();
 }
 
 // 1.0-3-76 (Pavel: souboj jako v Swords & Sandals): jeviště z boku — pozice, pohyb, cíle, ovládání přímo v obraze.
@@ -8675,7 +8435,7 @@ function drawRaid(view) {
   }
   if (JEV.dohrava) return;
   const sc = raidScene(m);
-  if (!m || m.phase !== "combat") { boj3Konec(); jevKonec(); }
+  if (!m || m.phase !== "combat") jevKonec();
   if (!m || !m.stret) stretKonec();
   document.documentElement.classList.toggle("bez-menu", !!m && m.status !== "lobby" && S.tab === "vyprava");   // r27-12: na výpravě a v boji bez spodního menu
   if (!m && !(st.locations || []).length && !RAID.dociti && !st._docteno) {   // r27-22: po návratu z výpravy (odpověď bez seznamu míst) načíst čerstvou přípravu
@@ -8732,10 +8492,10 @@ function drawRaid(view) {
   }
   const s = mountLive(view, { still: m.phase === "combat" });
   if (s && m.under) s.el.classList.add("is-night");
-  if (stret) { boj3Konec(); jevKonec(); stretSync(view.querySelector(".vscene"), m); }
-  else if (jev) { boj3Konec(); stretKonec(); jevSync(view.querySelector(".vscene"), m); }
+  if (stret) { jevKonec(); stretSync(view.querySelector(".vscene"), m); }
+  else if (jev) { stretKonec(); jevSync(view.querySelector(".vscene"), m); }
   document.documentElement.classList.toggle("boj-jev", jev);   // Pavel: boj přes celou obrazovku jako v návrhu – horní lišta a menu se během boje schovají
-  if (jev) { const telo = view.querySelector(".vyp-telo"); if (JEV_RO && telo) { JEV_RO.disconnect(); JEV_RO.observe(telo); } requestAnimationFrame(jevVejdi); } else { jevKonec(); stretKonec(); boj3Sync(view.querySelector(".vscene"), m); }
+  if (jev) { const telo = view.querySelector(".vyp-telo"); if (JEV_RO && telo) { JEV_RO.disconnect(); JEV_RO.observe(telo); } requestAnimationFrame(jevVejdi); } else { jevKonec(); stretKonec(); }
   Zvuk.scene(m.under ? ["fire"] : ["forest"], { ...(S.me || {}), weather: m.weather || (S.me || {}).weather }, !!m.under);
   Zvuk.music(combat ? (e.boss ? "boss" : "boj") : "vyprava");
   if (RAID.panel) showRaidPanel(RAID.panel);
@@ -8992,12 +8752,11 @@ function vypListy(view) {
   VYP.krok = Math.max(0, Math.min(3, VYP.krok || 0));
   const kroky = [...box.querySelectorAll(".vp-krok")];
   if (kroky.length < 4) return;
-  const listy = kroky.map((k, i) => {                      // vše od nadpisu kroku po další nadpis = jeden list
+  kroky.forEach((k, i) => {                               // vše od nadpisu kroku po další nadpis = jeden list
     const l = document.createElement("div"); l.className = "vp-list" + (i === VYP.krok ? " on" : "");
     k.before(l);
     let n = k; const stop = kroky[i + 1];
     while (n && n !== stop && !n.classList.contains("vp-start")) { const dalsi = n.nextElementSibling; l.appendChild(n); n = dalsi; }
-    return l;
   });
   const hotovo = [true, !!VYP.loc, !!VYP.diff, true];
   const nazvy = [L(["Kdo", "Who"]), L(["Kam", "Where"]), L(["Obtížnost", "Difficulty"]), L(["Služby", "Services"])];
@@ -9327,7 +9086,7 @@ function ukazRekap(r) {
     <p class="rk-kde">${esc([r.oblast, r.obtiznost].filter(Boolean).join(" · "))}${r.prozkoumano ? " · " + esc(L(["prozkoumáno ", "explored "]) + r.prozkoumano) : ""}</p>
     ${r.uvod ? `<p class="rk-uvod">${esc(noEmoji(r.uvod).replace(/\*\*/g, ""))}</p>` : ""}
     ${(r.druzina || []).length > 1 ? `<p class="rk-druzina">${esc(L(["Družina: ", "Party: "]) + r.druzina.join(", "))}</p>` : ""}
-    <div class="rk-zisk"><span><i>${esc(String(r.grose || 0))}</i>${esc(L(["grošů", "groschen"]))}</span><span><i>${esc(String(r.zk || 0))}</i>${esc(L(["zkušeností", "XP"]))}${r.odpocinek ? `<small class="rk-odp" title="${esc(L(["První dvě výpravy dne dávají o polovinu víc zkušeností.", "First two runs of the day give +50% XP."]))}">${esc(L(["odpočatý +50 %", "rested +50%"]))}</small>` : ""}${r.druzina ? `<small class="rk-odp" title="${esc(L(["Za každého dalšího člena družiny v pásmu oblasti +15 % grošů a zkušeností.", "+15% coins and XP per extra party member."]))}">${esc(L(["družina +", "party +"]) + Math.round(r.druzina * 100) + " %")}</small>` : ""}</span>${(r.loot || []).length ? `<span><i>${r.loot.length}</i>${esc(L(["věcí", "items"]))}</span>` : ""}</div>
+    <div class="rk-zisk"><span><i>${esc(String(r.grose || 0))}</i>${esc(L(["grošů", "groschen"]))}</span><span><i>${esc(String(r.zk || 0))}</i>${esc(L(["zkušeností", "XP"]))}${r.odpocinek ? `<small class="rk-odp" title="${esc(L(["První dvě výpravy dne dávají o polovinu víc zkušeností.", "First two runs of the day give +50% XP."]))}">${esc(L(["odpočatý +50 %", "rested +50%"]))}</small>` : ""}${r.druzina_bonus ? `<small class="rk-odp" title="${esc(L(["Za každého dalšího člena družiny v pásmu oblasti +15 % grošů a zkušeností.", "+15% coins and XP per extra party member."]))}">${esc(L(["družina +", "party +"]) + Math.round(r.druzina_bonus * 100) + " %")}</small>` : ""}</span>${(r.loot || []).length ? `<span><i>${r.loot.length}</i>${esc(L(["věcí", "items"]))}</span>` : ""}</div>
     ${sez(L(["Odnášíš", "Loot"]), r.loot)}${sez(L(["Nosič odnesl domů", "Porter took home"]), r.nosic)}${sez(L(["U brány (nevešlo se, 10 min)", "At the gate (10 min)"]), r["nevešlo"], " pozor")}
     ${sez(L(["Ztráty", "Lost"]), r.ztraty, " pozor")}${sez(L(["Propadlá kořist", "Loot lost"]), r.propadlo, " pozor")}${sez(L(["Zakázky ke splnění", "Quests done"]), r.zakazky)}${r.poklad ? sez(L(["Mapa pokladu", "Treasure map"]), [r.poklad]) : ""}
     ${sez(L(["Nové úrovně", "Levels"]), r.urovne)}${sez(L(["Odznaky", "Badges"]), r.odznaky)}${sez(L(["Mazlíček", "Pet"]), r.mazlicek)}
@@ -9458,7 +9217,7 @@ function drawFarm(view) {
     <p class="row"><button class="btn" data-go="misto/dvur">← ${esc(t("back"))}</button>
       <button class="btn" data-frefresh>🔄 ${esc(L(["Obnovit", "Refresh"]))}</button></p>
     <div id="vpanel"></div>`)));
-  const sc = mountLive(view);
+  mountLive(view);
   Zvuk.scene(FARM_AMB[FARM.tab] || ["birds"], S.me || {}, false);
   Zvuk.music(S.me && S.me.night ? "mesto-noc" : "mesto-den");      // venkovská hudba (Village Consort, Thatched Villagers…)
   wireFarm(view);
@@ -9981,7 +9740,7 @@ addEventListener("error", (e) => {
   if (!/pixi-ks\.js/.test(e.filename || "") || PIXI_SELHALO) return;
   PIXI_SELHALO = true;
   console.warn("PixiJS selhalo — kreslené verze scén", e.message);
-  try { LOV3.nejde = Date.now(); lovZnic(); RYBA3.nejde = Date.now(); rybaZnic(); ZAMEK3.nejde = Date.now(); zamekZnic(); BOJ3.nejde = Date.now(); boj3Konec(); } catch { /* nic */ }
+  try { LOV3.nejde = Date.now(); lovZnic(); RYBA3.nejde = Date.now(); rybaZnic(); ZAMEK3.nejde = Date.now(); zamekZnic(); } catch { /* nic */ }
   try { if (MINI.el && MINI.kind) miniSync(MINI.st, MINI.panel, MINI.ctx); else if (S.tab === "vyprava") drawRaid($("#view")); } catch { /* nic */ }
 });
 // 1.0-3-64: když prohlížeč (hlavně v mobilu) scéně sebere grafiku, scéna by zčernala — přepne se na kreslenou verzi

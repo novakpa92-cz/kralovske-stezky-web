@@ -269,12 +269,12 @@
   MP_TYPY.trideni = (sc, ovl, t, f, dalsi, setStop) => {
     const D = f.druhy || [[["Ruda", "Ore"], ["Stříbrná ruda", "Železná ruda"]], [["Hlušina", "Waste"], ["Kámen", "Uhlí"]]];
     const N = 10, cas_ = 1900 - t * 700;
-    let n = 0, dobre = 0, ted = null, od = 0, tim;
+    let n = 0, dobre = 0, ted = null, tim;
     sc.innerHTML = `<div class="tr"><button type="button" class="tr-kos" data-k="0"><b>← ${esc(L(D[0][0]))}</b></button><div class="tr-skluz"><div class="tr-vec"></div><i class="tr-cas"></i></div><button type="button" class="tr-kos" data-k="1"><b>${esc(L(D[1][0]))} →</b></button></div>`;
     const vec = sc.querySelector(".tr-vec"), ci = sc.querySelector(".tr-cas"), cs = cas(sc);
     pokyn(ovl, ["Rozhoď, co jede po skluzu: klikni na koš, šipku nebo přejeď prstem doleva / doprava.", "Sort left or right: click a bin, arrow keys or swipe."]);
     const dalsiVec = () => { if (n >= N) { clearTimeout(tim); dalsi(dobre / N); return; } const k = Math.random() < 0.5 ? 0 : 1, jm = D[k][1][Math.floor(Math.random() * D[k][1].length)];
-      ted = k; od = performance.now(); vec.className = "tr-vec prijizdi"; vec.innerHTML = `<img alt="" src="${ICON_SRC(jm)}"><small>${esc(jm)}</small>`; void vec.offsetWidth; vec.className = "tr-vec";
+      ted = k; vec.className = "tr-vec prijizdi"; vec.innerHTML = `<img alt="" src="${ICON_SRC(jm)}"><small>${esc(jm)}</small>`; void vec.offsetWidth; vec.className = "tr-vec";
       ci.style.transition = "none"; ci.style.width = "100%"; void ci.offsetWidth; ci.style.transition = `width ${cas_}ms linear`; ci.style.width = "0";
       clearTimeout(tim); tim = setTimeout(() => vyber(-1), cas_); };
     const vyber = (k) => { if (ted === null) return; const okk = k === ted; if (okk) dobre++; n++; Zvuk.sfx(okk ? "mince" : "klik"); mpFx(okk ? "zasah" : "vedle", {});

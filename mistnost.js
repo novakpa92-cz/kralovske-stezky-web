@@ -46,11 +46,10 @@ const Mistnost = (() => {
     let poradi = Math.max(1, ...S.kusy.map((k) => k.z || 0)) + 1;
     const G = geo(C);
     const najdi = (id) => S.kusy.find((k) => k.klic === id) || S.otvory.find((o) => o.id === id);
-    root.innerHTML = `<div class="ms-pokoj" style="aspect-ratio:${G.W}/${G.H};--r:${G.W / G.H}"></div><div class="ms-plovak" hidden></div><div class="ms-zprava"></div>`;
+    root.innerHTML = `<div class="ms-pokoj" style="aspect-ratio:${G.W}/${G.H};--r:${G.W / G.H}"></div><div class="ms-plovak" hidden></div>`;
     document.querySelectorAll("body>.ms-zoom").forEach((z) => z.remove());   // okno výstavky přes celou obrazovku
     const zoom = document.createElement("div"); zoom.className = "ms-zoom"; zoom.hidden = true; document.body.appendChild(zoom);
     const pk = root.querySelector(".ms-pokoj"), plovak = root.querySelector(".ms-plovak");
-    const zprava = (t) => { const z = root.querySelector(".ms-zprava"); z.textContent = t; clearTimeout(zprava.t); zprava.t = setTimeout(() => z.textContent = "", 2600); };
     const uloz = (k) => k.stena && k.id ? C.onOtvory(S.otvory.map(({ typ, x, y, w, d }) => ({ typ, x, y, w, d })))
       : C.onUloz(k.klic, { pohled: k.pohled, x: k.x, y: k.y, w: k.w, d: k.d, rot: k.rot, zrc: k.zrc ? 1 : 0, z: k.z });
 
@@ -201,7 +200,7 @@ const Mistnost = (() => {
     }
     async function vystavka(k) {
       await nactiVyst(); const druh = k.vyst || (k.kat || {}).vyst, V = VYST[druh]; if (!V) return;
-      const zsrc = k.vyst ? k.src : C.img("domov/zed/" + k.kat.zed[0]), kv = { ...k, vyst: druh };   // výstavka jde i u stojanu shora — ukáže se zepředu
+      const zsrc = k.vyst ? k.src : C.img("domov/zed/" + k.kat.zed[0]);   // výstavka jde i u stojanu shora — ukáže se zepředu
       let vyb = Math.max(0, k.veci.findIndex((x) => !x)), uprava = false;
       while (k.veci.length < V.mista.length) k.veci.push(null);
       const zobraz = () => {

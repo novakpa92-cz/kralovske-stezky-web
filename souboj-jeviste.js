@@ -5,7 +5,7 @@
    Zvuky: skutečné nahrávky CC0 (freesound.org, Kenney, OpenGameArt) v repu grafiky, složka zvuk/boj (autoři v AUTORI.md). */
 "use strict";
 (() => {
-  const W = 1280, H = 720, ZEM = 640;
+  const W = 1280;
   const IKON = {
     utok: '<path d="M19 5 9 15M15 5h4v4M7 13l4 4M5 19l3-3"/>',
     silny: '<path d="M6 21 16 8"/><path d="M12.5 4.5c3-1.5 6.5-.5 8 2.5l-5.5 3z"/><path d="M3 10l2 1M3 14h2.5"/>',
