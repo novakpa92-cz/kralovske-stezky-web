@@ -17,7 +17,7 @@ VIEWS.bratrstvo = async (view) => {
     <div id="br"><div class="panel empty">…</div></div>
     <p><button class="btn" data-zpet>← ${esc(t("back"))}</button></p>`));
   mountLive(view);
-  view.querySelector("[data-zpet]").onclick = () => go(zTvrze ? "misto/dvur" : "misto/hostinec");
+  view.querySelector("[data-zpet]").onclick = () => go(zTvrze ? "mesto" : "misto/hostinec");   // 1.0-3-98 (E): tvrz je na mapě města (Sídlo bratrstva)
   if (S.arg && S.arg !== "tvrz") BRS.tab = S.arg; else if (zTvrze) BRS.tab = "tvrz";
   try { BRS.D = await call("br_stav", {}); } catch { return; }
   if (!BRS.tab || (!BRS.D.ja && !["vyveska", "pozvanky", "zalozit", "zakazky"].includes(BRS.tab))) BRS.tab = BRS.D.ja ? "sin" : (BRS.D.pozvanky.length ? "pozvanky" : "vyveska");
@@ -68,6 +68,7 @@ function brKresli() {
     tvrz: brTvrz, cinnosti: brCinnosti, soupeni: brSoupeni, kronika: brKronika, sprava: brSprava }[BRS.tab] || brVyveska)();
   box.innerHTML = `${hlava}<div class="dk-zal br-zal">${zal.map(([k, n]) => `<button class="dk-zal-b${BRS.tab === k ? " on" : ""}" data-brtab="${k}">${esc(n)}</button>`).join("")}</div><div class="br-obsah">${obsah}</div>`;
   box.querySelectorAll("[data-brtab]").forEach((x) => x.onclick = () => { BRS.tab = x.dataset.brtab; brKresli(); });
+  brDvurNavaz(box);   // 1.0-3-98 (E): dvůr dostavěné tvrze jako interakční obraz
   brNapoj(box);
   const ch = $("#br-chat"); if (ch) ch.scrollTop = ch.scrollHeight;
 }
@@ -237,18 +238,53 @@ function brPotreba(P, attrs, mam) {
     ${p.ma < p.treba ? `<form class="br-radek" data-form="br_tvrz" data-co="${esc(p.co)}" ${attrs}><input name="kolik" type="number" min="1" max="${p.treba - p.ma}" value="${Math.max(1, Math.min(p.treba - p.ma, p.co === "gr" ? 50 : (mam[p.co] || 1)))}"><button class="btn small">${esc(brC("Přispět", "Contribute"))}</button>${p.co !== "gr" ? `<small class="muted">${esc(brC("máš", "you have"))} ${mam[p.co] || 0}</small>` : ""}</form>` : "✔"}</div>`).join("");
 }
 
+// 1.0-3-98 (vlákno E, Pavel): dostavěná tvrz = přirozený obraz dvora; po najetí obrys a jmenovka, klik otevře přístavek níže
+const BR_DVUR = [
+  ["sin", "Síň bratrstva", 0, 0, 41.406, 46.973, ""], ["trofeje", "Síň trofejí", 18.945, 23.145, 11.523, 32.422, "trofeje"],
+  ["truhly", "Truhly", 0, 25.977, 19.01, 47.363, "truhla"], ["bratri", "Bratři", 19.531, 44.629, 20.247, 30.859, ""],
+  ["kovarna", "Kovárna", 38.346, 28.613, 17.969, 28.516, "kovarna"], ["kaple", "Kaple", 54.102, 14.648, 16.471, 32.715, "kaple"],
+  ["vez", "Věž s korouhví", 65.495, 1.074, 18.49, 28.809, ""], ["cviciste", "Cvičiště", 49.544, 44.141, 37.891, 27.344, "cviciste"],
+  ["stal", "Stáj s povozem", 70.117, 28.711, 20.703, 24.023, "stal"], ["straz", "Stráž u brány", 86.003, 38.574, 10.938, 51.367, "straz"]];
+function brDvur(T) {
+  const ma = Object.fromEntries(T.pristavky.map((p) => [p.k, p.ma]));
+  return `<div class="br-dvur msc-ram" style="position:relative;aspect-ratio:3/2;width:100%;overflow:hidden;border-radius:6px">
+    <img class="msc-poz" alt="" src="${IMG_BASE}scena/tvrz/obraz-5${innerWidth <= 760 ? "-m" : ""}.webp" style="position:absolute;inset:0;width:100%;height:100%">
+    ${BR_DVUR.map(([id, n, x, y, w, h, pk], i) => `<img class="msc-vr${pk && !ma[pk] ? " br-nema" : ""}" data-i="${i}" crossorigin="anonymous" alt="" src="${IMG_BASE}scena/tvrz/${id}${innerWidth <= 760 ? "-m" : ""}.webp" style="left:${x}%;top:${y}%;width:${w}%;height:${h}%">`).join("")}
+    <span class="msc-jm br-dvur-jm" style="display:none"></span></div>`;
+}
+function brDvurNavaz(box) {
+  const ram = box.querySelector(".br-dvur"); if (!ram) return;
+  const body = BR_DVUR.map(([id, n, x, y, w, h, pk], i) => ({ i, x, y, w, h, n, pk }));
+  ram.querySelectorAll(".msc-vr").forEach((im) => { const b = body[+im.dataset.i];
+    const nacti = () => { try { const c = document.createElement("canvas"); c.width = im.naturalWidth; c.height = im.naturalHeight; const x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(im, 0, 0); b.alfa = x.getImageData(0, 0, c.width, c.height); } catch { /* bez průhlednosti */ } };
+    if (im.complete && im.naturalWidth) nacti(); else im.onload = nacti; });
+  const jm = ram.querySelector(".br-dvur-jm"); let naj = -1;
+  const stav = (k) => { ram.querySelectorAll(".msc-vr").forEach((im) => im.classList.toggle("h", +im.dataset.i === k));
+    jm.classList.toggle("v", k >= 0); if (k < 0) { jm.style.display = "none"; return; } const b = body[k];
+    jm.textContent = b.n; Object.assign(jm.style, { display: "", position: "absolute", left: (b.x + b.w / 2) + "%", top: Math.max(2, b.y) + "%", transform: "translateX(-50%)" }); };
+  ram.onpointermove = (ev) => { if (ev.pointerType !== "mouse") return; const k = mscKdo(ram, body, ev); if (k !== naj) { naj = k; stav(k); ram.style.cursor = k >= 0 ? "pointer" : ""; } };
+  ram.onpointerleave = () => { naj = -1; stav(-1); };
+  ram.onclick = (ev) => { const k = mscKdo(ram, body, ev); if (k < 0) return; stav(k); const pk = body[k].pk;
+    const cil = pk ? box.querySelector(`details[data-pk="${pk}"]`) : box.querySelector(".br-kroky");
+    if (cil) { if (cil.tagName === "DETAILS") cil.open = true; cil.scrollIntoView({ behavior: "smooth", block: "center" }); } };
+  ram.classList.add("uvod"); setTimeout(() => ram.classList.remove("uvod"), 1500);
+  if (typeof mscEfekty === "function") mscEfekty(ram, [["ohen", 45, 46, 3], ["jiskry", 45, 47], ["kour", 28, 6, .8], ["kour", 44, 36, .6], ["prach", 40, 40, 90, 80]]);
+}
 function brTvrz() {
   const T = BRS.D.tvrz;
-  if (!T.odemceno) return `<div class="panel">${IMG("bratrstvo/tvrz-0")}<p>${esc(brC(`Tvrz bratrstvo odemkne na ${T.od_urovne}. úrovni slávy. Sláva roste z výprav bratří, honů, zakázek a turnajů.`, "Locked."))}</p></div>`;
+  // 1.0-3-98 (Pavel): nejdřív hejtman koupí pozemek (bez výsady), stavba dál až s výsadou „tvrz“
+  if (T.stupen < 1) return `<div class="panel">${IMG("bratrstvo/tvrz-0")}<p>${esc(brC(`Pod Kaňkem, kousek za městem, je volný kus země pro tvrz bratrstva. Pozemek stojí ${T.pozemek_cena} gr a kupuje ho hejtman (z měšce, jinak z pokladny).`, "A free plot below Kaňk."))}</p>
+    ${T.pozemek_lze ? `<p><button class="btn" data-op="br_pozemek" data-ask="${esc(brC(`Koupit pozemek za ${T.pozemek_cena} gr?`, "Buy the plot?"))}">${esc(brC(`Koupit pozemek (${T.pozemek_cena} gr)`, "Buy the plot"))}</button></p>` : `<p class="muted small">${esc(brC("Pozemek koupí hejtman, až bude bratrstvo mít aspoň tři členy.", "The leader buys the plot."))}</p>`}</div>`;
+  if (!T.odemceno) return `<div class="panel">${IMG("bratrstvo/tvrz-1")}<p>${esc(brC(`Pozemek je váš. Stavbu tvrze bratrstvo odemkne na ${T.od_urovne}. úrovni slávy. Sláva roste z výprav bratří, honů, zakázek a turnajů.`, "Locked."))}</p></div>`;
   const kroky = T.stupne.map((s) => `<li class="${s.hotovo ? "ok" : ""}">${s.hotovo ? "✔" : "○"} ${esc(s.n)}</li>`).join("");
   const dalsi = T.dalsi ? `<div class="panel"><h4>🏗️ ${esc(brC("Staví se", "Building"))}: ${esc(T.dalsi.n)}</h4><p class="small">${esc(T.dalsi.popis)}</p>${brPotreba(T.dalsi.potreba, "", T.mam)}
       <p class="muted small">${esc(brC("Groše jdou z tvého měšce (kdo má právo stavět, může platit i z pokladny). Suroviny z batohu, nebo ze skladu.", "Coins from your purse."))}</p></div>` : `<div class="panel">🏰 ${esc(brC("Tvrz je dostavěná!", "The keep is complete!"))}</div>`;
-  const pr = T.pristavky.map((p) => `<details class="panel br-prist${p.ma ? " stoji" : ""}"${p.lze && !p.ma ? " open" : ""}><summary><b>${esc(p.n)}</b>${p.ma ? ` ✔${p.max > 1 ? " " + p.ma + "/" + p.max : ""}` : ""} <span class="small muted">${esc(p.popis)}</span></summary>
+  const pr = T.pristavky.map((p) => `<details data-pk="${esc(p.k)}" class="panel br-prist${p.ma ? " stoji" : ""}"${p.lze && !p.ma ? " open" : ""}><summary><b>${esc(p.n)}</b>${p.ma ? ` ✔${p.max > 1 ? " " + p.ma + "/" + p.max : ""}` : ""} <span class="small muted">${esc(p.popis)}</span></summary>
       ${p.lze ? brPotreba(p.potreba, `data-pristavek="${esc(p.k)}"`, T.mam) : p.ma >= p.max ? "" : `<p class="muted small">${esc(brC(`Až po stupni ${T.stupne[p.stupen - 1].n.toLowerCase()}.`, "Later."))}</p>`}</details>`).join("");
   const sklad = T.mist ? `<div class="panel"><h4>📦 ${esc(brC("Sklad v truhlách", "Chests"))} (${T.obsazeno}/${T.mist})</h4>
       ${T.sklad.length ? T.sklad.map((x) => `<div class="br-radek"><span>${esc(x.n)} ×${x.q}</span><form class="br-radek" data-form="br_sklad_vzit" data-vec="${esc(x.n)}"><input name="kusu" type="number" min="1" max="${x.q}" value="1"><button class="btn small">${esc(brC("Vzít", "Take"))}</button></form></div>`).join("") : `<p class="muted">${esc(brC("Truhly jsou prázdné.", "Empty."))}</p>`}
       ${brSmi("vklad") && T.batoh.length ? `<form class="br-radek" data-form="br_sklad_vlozit"><select name="vec">${T.batoh.map((x) => `<option value="${esc(x.n)}">${esc(x.n)} ×${x.q}</option>`).join("")}</select><input name="kusu" type="number" min="1" value="1"><button class="btn small primary">${esc(brC("Uložit do truhly", "Store"))}</button></form>` : ""}</div>` : "";
-  return `<div class="panel br-tvrz-obr">${IMG("bratrstvo/tvrz-" + Math.min(5, T.stupen))}<ul class="br-kroky">${kroky}</ul>
+  return `<div class="panel br-tvrz-obr">${T.stupen >= 5 ? brDvur(T) : IMG("bratrstvo/tvrz-" + Math.min(5, T.stupen))}<ul class="br-kroky">${kroky}</ul>
       <p class="small muted">${esc(brC(`Týdenní údržba ${T.udrzba} gr z pokladny (v pondělí).`, "Weekly upkeep."))}${T.neplaceno ? ` <b class="br-zarodek">${esc(brC("Nezaplaceno – přístavky nefungují.", "Unpaid."))}</b>${brSmi("tvrz") ? ` <button class="btn small" data-op="br_udrzba">${esc(brC("Doplatit", "Pay"))}</button>` : ""}` : ""}</p></div>
     ${dalsi}${sklad}<h4>${esc(brC("Přístavky", "Annexes"))}</h4>${pr}
     ${T.trofeje.length ? `<div class="panel"><h4>🏆 ${esc(brC("Síň trofejí", "Trophies"))}</h4><ul class="br-trofeje">${T.trofeje.map((x) => `<li>${esc(x.n)} <small class="muted">${esc(brCas(x.t))}</small></li>`).join("")}</ul></div>` : ""}`;

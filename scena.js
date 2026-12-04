@@ -42,7 +42,7 @@ const Scena = (() => {
   // obchodníci mají vlastní obrázky; efekty berou z nejbližšího místa
   const ALIAS = { "mesto-kovar": "kovar", "mesto-hostinec": "hostinec", "mesto-chram": "chram", "mesto-lazebnik": "lazne",
     "mesto-trziste": "trziste", "mesto-brana": "brana", "mesto-kolbiste": "kolbiste", "mesto-radnice": "radnice",
-    "mesto-banka": "banka", "mesto-zverinec": "zverinec", "mesto-dum": "dum", "mesto-paserak": "paserak", "mesto-mapa": "mapa",
+    "mesto-banka": "banka", "mesto-zverinec": "zverinec", "mesto-dum": "dum", "mesto-paserak": "paserak", "mesto-mapa": "mapa", "mesto-mapa-s1": "mapa", "mesto-mapa-s2": "mapa", "mesto-mapa-s3": "mapa", "mesto-mapa-s4": "mapa", "mesto-mapa-s5": "mapa",
     "mesto-zbrojir": "zbrojir", "mesto-strelmistr": "strelmistr", "mesto-apatykar": "apatykar", "mesto-krejci": "krejci",
     "mesto-pisar": "pisar", "mesto-vetesnik": "vetesnik", "mesto-pokoj": "pokoj", "statek/statek-dvur": "statek" };
 
@@ -101,7 +101,7 @@ const Scena = (() => {
     const fit = () => {
       if (!el.isConnected) return;
       const cw = s.cam.clientWidth, ch = s.cam.clientHeight, iw = s.bg.naturalWidth || 1536, ih = s.bg.naturalHeight || 1024;
-      const k = opts.contain ? Math.min(cw / iw, ch / ih) : Math.max(cw / iw, ch / ih), w = iw * k, hh = ih * k;
+      const k = (opts.contain ? Math.min(cw / iw, ch / ih) : Math.max(cw / iw, ch / ih)) * (opts.zoom || 1), w = iw * k, hh = ih * k;   // 1.0-3-99: zoom ořízne bílé okraje mapy
       Object.assign(s.pic.style, { left: (cw - w) / 2 + "px", top: (ch - hh) / 2 + "px", width: w + "px", height: hh + "px" });
       s.sized = 0;
     };

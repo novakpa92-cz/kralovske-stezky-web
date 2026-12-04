@@ -564,6 +564,9 @@
       z.push({ k: "uhyb", akce: "dodge", jm: "Úhyb", sk: "ostatni", tr: "s", cena: ceny.dodge ?? 2, cil: "ja", pop: "Příští rána na tebe má OČ +5. Kdo tě mine, odkryje se a tvůj další útok má výhodu." });
       z.push({ k: "proti", akce: "counter", jm: "Protiútok", sk: "ostatni", tr: "s", cena: ceny.counter ?? 2, cil: strel ? "ja" : "nepr", kroky: 0, pop: strel ? "Odskočí (OČ +5 na příští ránu) a vystřelí (−2 k zásahu)." : "Číhá: každá rána zblízka, která tě do tvého dalšího tahu mine, se útočníkovi hned vrátí." });
       z.push({ k: "provokace", akce: "provok", jm: "Provokace", sk: "ostatni", tr: "s", cena: ceny.provok ?? 1, cil: "nepr", kroky: 99, vsichni: true, pop: "k20 + Výřečnost×2 proti 12: nepřátelé půjdou jen po tobě a cíl se rozzuřený odkryje (−2 OČ)." });
+      { const s2 = ja.sada2 || {}, s2t = [s2["zbraň"], s2["štít"]].filter(Boolean).join(" + ");   // 1.0-3-99: dvě sady zbraní
+        z.push({ k: "kryti", ik: "kryti", akce: "sada", jm: "Vyměnit zbraň", sk: "ostatni", tr: "s", cena: 0, cil: "ja",
+          pop: s2t ? `Vezme do rukou vedlejší sadu: ${s2t}. Stojí celý tah.` : "Vedlejší sadu nemáš – nastav ji v Postavě → Výbava.", nejde: s2t ? null : "Nemáš vedlejší sadu." }); }
       z.push({ k: "odpocinek", akce: "oddech", jm: "Oddech", sk: "ostatni", tr: "s", cena: 0, cil: "ja", pop: "+3 výdrže, ale do dalšího tahu na tebe nepřítel útočí s +2." });
       if (ja.mazlicek_stranou) z.push({ k: "ruka", akce: "mazl", jm: ja.mazlicek_stranou.jm + " do boje", sk: "podpora", tr: "o", cena: 0, cil: "ja", primo: true,
         pop: `Pustíš ${ja.mazlicek_stranou.jm} do boje (${ja.mazlicek_stranou.hp}/${ja.mazlicek_stranou.max} životů). Postaví se vedle tebe a bude mít vlastní tah hned za tebou. Tah tím nekončí. Pozor: když v boji padne, zemře nadobro.` });
