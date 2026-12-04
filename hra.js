@@ -977,9 +977,9 @@ function postavaPas(view) {
   const mob = jeMobil();
   const pol = [
     ...(mob ? [["hero:vzhled", L(["Vzhled", "Look"]), ""]] : []),
-    ["hero:stav", L(["Přehled a účinky", "Overview & effects"]), m.unspent ? `<i class="pp-zn">+${m.unspent}</i>` : ""],   // 1.0-3-99 (návrh hráčů): 4 záložky
-    ["hero:schop", L(["Schopnosti a dovednosti", "Abilities & skills"]), (P.ceka || []).length ? `<i class="pp-zn">${P.ceka.length}</i>` : ""],
-    ["bag", L(["Inventář a výbava", "Inventory & gear"]), ""],
+    ["hero:stav", L(mob ? ["Přehled", "Overview"] : ["Přehled a účinky", "Overview & effects"]), m.unspent ? `<i class="pp-zn">+${m.unspent}</i>` : ""],   // 1.0-3-99 (návrh hráčů): 4 záložky
+    ["hero:schop", L(mob ? ["Schopnosti", "Abilities"] : ["Schopnosti a dovednosti", "Abilities & skills"]), (P.ceka || []).length ? `<i class="pp-zn">${P.ceka.length}</i>` : ""],
+    ["bag", L(mob ? ["Výbava", "Gear"] : ["Inventář a výbava", "Inventory & gear"]), ""],
     ["pet", L(["Mazlíček", "Companion"]), hlad ? `<i class="pp-zn">!</i>` : ""],
   ];
   if (HERO.karta === "dov" || HERO.karta === "uc") HERO.karta = HERO.karta === "dov" ? "schop" : "stav";
@@ -8684,7 +8684,7 @@ function boj3Obraz(p) {                                   // složená postava �
   const k = JSON.stringify(p.postava);
   if (BOJ3.obrazy.has(k)) { const o = BOJ3.obrazy.get(k); if (o) BOJ3.posledni[p.id] = o; return o || BOJ3.posledni[p.id] || null; }   // 1.0-3-85: do složení nového obrázku ten předchozí (žádný černý ovál)
   BOJ3.obrazy.set(k, null);
-  Postava.platno({ ...p.postava, name: p.name }, IMG_BASE).then((cv) => { BOJ3.obrazy.set(k, cv); BOJ3.posledni[p.id] = cv; }).catch(() => { setTimeout(() => BOJ3.obrazy.delete(k), 5000); });   // chyba → za chvíli zkusí znovu, ne navždy ovál
+  Postava.platno({ ...p.postava, name: p.name }, IMG_BASE).then((cv) => { if (!cv) { setTimeout(() => BOJ3.obrazy.delete(k), 3000); return; } BOJ3.obrazy.set(k, cv); BOJ3.posledni[p.id] = cv; })   // 1.0-3-102: nesložená postava se zkusí znovu (dřív navždy prázdný ovál).catch(() => { setTimeout(() => BOJ3.obrazy.delete(k), 5000); });   // chyba → za chvíli zkusí znovu, ne navždy ovál
   return BOJ3.posledni[p.id] || null;
 }
 
@@ -9048,7 +9048,7 @@ function vypJenPribeh(content, m) {
     if (pryc.some((r) => r.test(l))) return;
     if (/^-#/.test(l) && !/🍖|gr\.|získ|našel|našla|zkušenost|kořist|ztratil|ztratila|zraněn|odměn|\+\d/i.test(l)) return;   // drobné písmo: hody, nápovědy
     if (/^##\s/.test(l) && noEmoji(l.replace(/^##\s*/, "")).trim().toLowerCase() === uzel) return;   // název místa je v obraze
-    if (/^>\s?/.test(l)) { ven.push("*" + noEmoji(l.replace(/^>\s?/, "")).trim().replace(/^\*+|\*+$/g, "") + "*"); return; }   // r27-25: citace (hádanka) kurzívou, bez „>“
+    if (/^>\s?/.test(l)) { ven.push("> *" + noEmoji(l.replace(/^>\s?/, "")).trim().replace(/^\*+|\*+$/g, "") + "*"); return; }   // 1.0-3-102 (Pavel: text hádanky není zvýrazněný) – „> “ zůstává, md() ho zvýrazní   // r27-25: citace (hádanka) kurzívou, bez „>“
     ven.push(noEmoji(l.replace(/^-#\s*/, "")).replace(/^(#{1,3})\s*/, "$1 "));
   });
   const text = ven.join("\n").replace(/\n{3,}/g, "\n\n").trim();

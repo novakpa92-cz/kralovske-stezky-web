@@ -358,7 +358,7 @@ const Postava = (() => {
     if (!nutne && job.kx === 1 && job.ky === 1 && !masky.some(Boolean) && !maskyT.some(Boolean) && !barvit.some(Boolean) && !barveneVlasy.some(Boolean) && !job.list.some((l) => l.erb || l.cls === "stin" || l.ukryj || l.uvnitr)) return;   // nic k úpravě: zůstanou obyčejné vrstvy
     let obr, mobr, tobr;
     try {
-      obr = await Promise.all(job.list.map((l) => l.cls === "stin" ? nacti(l.src).catch(() => null) : nacti(l.src)));   // chybějící stín nevadí
+      obr = await Promise.all(job.list.map((l) => l.cls === "stin" ? nacti(l.src).catch(() => null) : nacti(l.src).catch(() => (l.cls === "telo" ? Promise.reject(new Error("telo")) : PRAZDNA()))));   // 1.0-3-102: chybějící díl oblečení nezruší celou postavu (na mobilu „prázdný ovál“)   // chybějící stín nevadí
       mobr = await Promise.all(masky.map((m) => m ? nacti(m).catch(() => null) : null));
       tobr = await Promise.all(maskyT.map((m) => m ? nacti(m).catch(() => null) : null));
       var vobr = await Promise.all(job.list.map((l) => l.maskIn ? nacti(l.maskIn).catch(() => null) : null));
@@ -432,6 +432,7 @@ const Postava = (() => {
   }
 
   /** 1.0-3-58: celá postava složená do jednoho plátna 1024 × 1536 (pro živé scény, např. souboj). Vrací canvas, nebo null. */
+  const PRAZDNA = () => { const c = document.createElement("canvas"); c.width = 1; c.height = 1; return c; };
   async function platno(me, base) {
     const L = me.looks || {}, id = "fig" + (++fid);
     const cv = document.createElement("canvas"); cv.width = W; cv.height = H; cv.id = id; cv.hidden = true;

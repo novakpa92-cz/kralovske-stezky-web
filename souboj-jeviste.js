@@ -395,7 +395,7 @@
         if (!u) { u = { id, j: x.j, strana: "n", slot: x.pos ?? POLI - 1, x: slotX(x.pos ?? POLI - 1), yo: 0, lean: 0, alpha: 1, sy: 1, flash: 0, st: {}, mrtvy: false }; U.push(u); }
         const boss = !!x.boss;
         Object.assign(u, { jm: jmeno(x.name), hp: x.health, max: x.max_health, vlk: zvire, druh: zvire ? druhJmena(x.name) : "", pohled: zvire ? "L" : HLEDI_VPRAVO.test(x.name) ? "R" : "",
-          src: x.obraz || (opt.obrazNepritele ? opt.obrazNepritele(x) : ""), vys: (zvire ? (boss ? 200 : 165) : (boss ? 300 : 272)) * mer, tezky: TEZKY.test(x.name), boss,
+          src: x.obraz || (opt.obrazNepritele ? opt.obrazNepritele(x) : ""), vys: (zvire ? (/medvěd/i.test(x.name) ? (boss ? 320 : 270) : boss ? 200 : 165) : (boss ? 300 : 272)) * mer, tezky: TEZKY.test(x.name), boss,
           zamer: x.intent || "", cil: x.cil || "", znacka: x.znacka, odkryt: x.odkryt, noha: x.noha, nuz: /lapka|zbojník|zloděj|ničema/i.test(x.name) });
         if (!anim) { if (x.pos != null) { u.slot = x.pos; u.x = slotX(x.pos); } u.mrtvy = false; u.alpha = 1; u.lean = 0; u.yo = 0; u.dir = 0; }
       });
@@ -918,7 +918,7 @@
     }
     function smycka(t) {
       if (!zivy) return;
-      const dt = Math.min(50, t - posl); posl = t; const sk = root.clientWidth / W || 1; UIS = Math.max(1, Math.min(2.8, .8 / sk));
+      const dt = Math.min(50, t - posl); posl = t; const sk = root.clientWidth / W || 1; UIS = Math.max(1, Math.min(2.8, .8 / sk)); ZEM = H - (UIS > 1.15 ? Math.round(54 * UIS + 12) : 80);   // 1.0-3-102: na telefonu se životy a výdrž pod postavou vejdou (dřív uříznuté)
       if (t < ZMRAZ) TW.forEach((w) => { w.t0 += dt; });
       for (let i = TW.length - 1; i >= 0; i--) { const w = TW[i], p = Math.min(1, (t - w.t0) / w.d); w.fn(p); if (p >= 1) { TW.splice(i, 1); w.ok(); } }
       U.forEach((u) => { u.flash = Math.max(0, u.flash - dt / 200); if (!u.mrtvy && !TW.length) u.sy += ((u.st.odpociva ? .9 : u.st.kryti ? .95 : 1) + Math.sin(t / 600 + u.slot) * .006 - u.sy) * .1; });
@@ -953,7 +953,7 @@
       pomer(r) {                                                   // poměr výška/šířka jeviště (9/16 normálně, víc na mobilu na výšku)
         r = Math.max(.5625, Math.min(1.3, r || .5625));
         const h = Math.round(W * r); if (h === H) return H;
-        H = h; ZEM = H - 80; cv.height = H; PMER = 1 + Math.min(.75, (r - .5625) * 1.5);
+        H = h; ZEM = H - 80; cv.height = H; PMER = 1 + Math.min(1.25, (r - .5625) * 2.6);   // 1.0-3-102 (Pavel: „postavy v boji jsou malý“) – na telefonu na výšku větší
         if (ST && !anim) nastav(ST);
         return H;
       },
