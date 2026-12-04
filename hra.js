@@ -157,7 +157,7 @@ let pending = 0;
 // a točící se ukazatel se ukáže jen u akcí hráče, které trvají déle než chvilku.
 const SPOJ = { letici: new Map(), ovladace: new Set(), busyT: 0 };
 const CTENI = new Set(["me", "vyzvy", "raid", "mini", "chat", "cas", "place", "shop", "icons", "card", "mapa_obr", "vyhlasky", "denik", "zverinec", "napoje", "hraci", "cock",
-  "kampan", "auctions", "duels", "people", "poradi", "kroniky", "farm", "truhla", "domov", "uloziste", "tapety", "dum_predat_info", "domy", "vareni", "podnik", "zakazky_hracu", "admin_check", "status"]);
+  "kampan", "auctions", "duels", "people", "poradi", "kroniky", "farm", "truhla", "domov", "uloziste", "tapety", "dum_predat_info", "domy", "vareni", "podnik", "zakazky_hracu", "admin_check", "status", "br_stav", "br_chat_cist"]);
 const LIMIT = (op) => (["card", "mapa_obr", "icons"].includes(op) ? 45000 : op === "raid_click" ? 30000 : 15000);
 function busyUkaz(zap) {
   clearTimeout(SPOJ.busyT);
@@ -474,10 +474,11 @@ document.querySelectorAll("[data-lang]").forEach((b) => b.addEventListener("clic
 // r27-6: vlastní erb na štítu postavy — erb se vykreslí stejně jako v editoru a pole štítu se předá figuře
 const ERBSTIT = { klic: "", url: "", bezi: false };
 async function erbNaStit() {
-  if (!S.me || !S.me.has_arms || ERBSTIT.bezi) return;
+  const brStit = !!(S.me && S.me.bratrstvo && S.me.bratrstvo.stit);   // 1.0-3-97: erb bratrstva na štítu (výsada od 4. úrovně slávy)
+  if (!S.me || !(S.me.has_arms || brStit) || ERBSTIT.bezi) return;
   ERBSTIT.bezi = true;
   try {
-    const r = await call("erb", {}, true);
+    const r = await call("erb", brStit ? { pro: "br" } : {}, true);
     const klic = JSON.stringify(r.design);
     if (klic !== ERBSTIT.klic) {
       const cv = document.createElement("canvas");
@@ -2460,12 +2461,13 @@ function erbSvg(R, div, opt = {}) {
   return `<svg viewBox="0 0 200 240"><clipPath id="${id}"><path d="${ERB_STIT}"/></clipPath><g clip-path="url(#${id})"><rect width="200" height="240" fill="${barvy[0]}"/>${casti}${body}</g><path d="${ERB_STIT}" fill="none" stroke="#3a2a18" stroke-width="9"/></svg>`;
 }
 VIEWS.erb = async (view) => {
-  view.replaceChildren(h(`${sceneHead("mesto-radnice", L(["Erb", "Coat of arms"]), L(["Písař heroldů: „Barva, dělení, figura — a heslo, které tě přežije.“", "Herald's clerk: \"Tincture, division, charge — and a motto to outlive you.\""]), true)}
+  const BR = S.arg === "bratrstvo", EP = BR ? { pro: "br" } : {};   // 1.0-3-97: stejný editor kreslí i prapor bratrstva
+  view.replaceChildren(h(`${sceneHead("mesto-radnice", BR ? L(["Prapor bratrstva", "Brotherhood banner"]) : L(["Erb", "Coat of arms"]), BR ? L(["Malíř korouhví: „Pod tímhle praporem půjdete všichni. Ať je vidět zdaleka.“", "Banner painter: \"You will all march under it.\""]) : L(["Písař heroldů: „Barva, dělení, figura — a heslo, které tě přežije.“", "Herald's clerk: \"Tincture, division, charge — and a motto to outlive you.\""]), true)}
     <div id="erb" class="erb-editor"><div class="panel empty">…</div></div>
     <p><button class="btn" data-go="misto/radnice-rychtar">← ${esc(t("back"))}</button></p>`));
   mountLive(view);
-  view.querySelector("[data-go]").onclick = () => go("misto/radnice-rychtar");
-  let r; try { r = await call("erb"); } catch { return; }
+  view.querySelector("[data-go]").onclick = () => go(BR ? "bratrstvo/sprava" : "misto/radnice-rychtar");
+  let r; try { r = await call("erb", { ...EP }); } catch { return; }
   const box = $("#erb"); if (!box) return;
   const R = { ...r, d: JSON.parse(JSON.stringify(r.design)) }, d = R.d, T = r.tinktury;
   const zam = r.has ? " disabled" : "";
@@ -2526,11 +2528,11 @@ VIEWS.erb = async (view) => {
         ${d.stuha !== "svitek" ? `<div id="erb-perg">${pergamen()}</div>` : ""}
         <p class="erb-popis" id="erb-popis">${esc(r.popis)}</p></div>
       <div class="panel erb-volby">
-        ${r.has ? `<p class="upozorneni ok">${esc(L(["Tenhle erb ti byl udělen. Je vidět na kartě postavy a v kronice.", "These arms are yours."]))}</p>` : ""}
+        ${r.has ? `<p class="upozorneni ok">${esc(r.bratrstvo ? L(["Prapor bratrstva mění jen hejtman.", "Only the captain changes the banner."]) : L(["Tenhle erb ti byl udělen. Je vidět na kartě postavy a v kronice.", "These arms are yours."]))}</p>` : ""}
         <div class="erb-karty">${[["stit", L(["Štít a barvy", "Field"])], ["figury", L([`Figury (${d.vrstvy.length})`, `Charges (${d.vrstvy.length})`])], ["heslo", L(["Heslo", "Motto"])]].map(([k, n]) => `<button class="erb-karta${k === karta ? " on" : ""}" data-karta="${k}">${esc(n)}</button>`).join("")}</div>
         <div class="erb-obsah">${karta === "stit" ? stitKarta() : karta === "figury" ? vrstvaKarta() : hesloKarta()}</div>
         ${r.has ? "" : r.why.length ? `<div class="erb-podminky">${r.why.map((w) => `<p class="upozorneni ne">${esc(w)}</p>`).join("")}</div>`
-          : `<button class="btn primary big" id="erb-udelit">${esc(L(["Udělit erb", "Grant the arms"]))} · ${esc(t("coins", r.price))}</button>`}
+          : `<button class="btn primary big" id="erb-udelit">${esc(BR ? L(["Vyvěsit prapor", "Raise the banner"]) : L(["Udělit erb", "Grant the arms"]))} · ${esc(r.price ? t("coins", r.price) : L(["zdarma", "free"]))}</button>`}
         ${r.has ? "" : `<p class="muted small">${esc(L(["Návrh se ukládá průběžně. Erb se uděluje jednou — potom už ho nezměníš.", "Your draft is saved. Arms are granted once."]))}</p>`}
       </div></div>`;
     nahled();
@@ -2581,17 +2583,17 @@ VIEWS.erb = async (view) => {
     }
     const hs = $("#erb-heslo");
     if (hs) hs.oninput = () => { d.heslo = hs.value; const p = $("#erb-perg"); if (p) p.innerHTML = pergamen(); uloz(); };
-    const ud = $("#erb-udelit"); if (ud) ud.onclick = () => { if (!confirm(L(["Udělit erb takhle? Potom už ho nezměníš.", "Grant these arms? They cannot be changed later."]))) return;
-      ud.disabled = true; call("erb_udelit", { design: d }).then(() => { Zvuk.sfx("mince"); toast(L(["Erb ti byl udělen!", "Your arms have been granted!"])); render(); }).catch(() => { ud.disabled = false; }); };
+    const ud = $("#erb-udelit"); if (ud) ud.onclick = () => { if (!BR && !confirm(L(["Udělit erb takhle? Potom už ho nezměníš.", "Grant these arms? They cannot be changed later."]))) return;
+      ud.disabled = true; call("erb_udelit", { design: d, ...EP }).then(() => { Zvuk.sfx("mince"); toast(BR ? L(["Nový prapor vlaje nad bratrstvem!", "The new banner is raised!"]) : L(["Erb ti byl udělen!", "Your arms have been granted!"])); if (BR) go("bratrstvo/sprava"); else render(); }).catch(() => { ud.disabled = false; }); };
   };
-  const uloz = () => { if (r.has) return; clearTimeout(ulozit); ulozit = setTimeout(() => call("erb", { design: d }, true).then((x) => { r.popis = x.popis; const p = $("#erb-popis"); if (p && x.popis) p.textContent = x.popis; }).catch(() => {}), 500); };
+  const uloz = () => { if (r.has) return; clearTimeout(ulozit); ulozit = setTimeout(() => call("erb", { design: d, ...EP }, true).then((x) => { r.popis = x.popis; const p = $("#erb-popis"); if (p && x.popis) p.textContent = x.popis; }).catch(() => {}), 500); };
   let poradi = 0;
   const nahled = async () => {
     const cv = $("#erb-cv"), im = $("#erb-img"); if (!cv) return;
     const moje = ++poradi;
     if (await erbKresli(cv, R)) { cv.hidden = false; im.hidden = true; return; }
     cv.hidden = true;            // malby ještě nejsou → náhled od serveru
-    try { const x = await call("erb_nahled", { design: { ...d, heslo: "" } }, true); if (moje === poradi && $("#erb-img") === im) { im.src = "data:image/png;base64," + x.image; im.hidden = false; } } catch { /* nic */ }
+    try { const x = await call("erb_nahled", { design: { ...d, heslo: "" }, ...EP }, true); if (moje === poradi && $("#erb-img") === im) { im.src = "data:image/png;base64," + x.image; im.hidden = false; } } catch { /* nic */ }
   };
   kresli();
 };
@@ -4089,7 +4091,7 @@ const SPOTS = [   // klikací místa na mapě (% šířky a výšky obrázku mes
   { id: "zverinec", x: 65.4, y: 82.2, n: ["Zvěřinec", "Menagerie"], nad: true },
   { id: "kolbiste", x: 48.5, y: 84.5, n: ["Kolbiště", "Arena"], nad: true },
   { id: "brana", x: 14.7, y: 87.7, n: ["Brána", "Town gate"], nad: true },
-  { id: "dvur", x: 31.5, y: 83.1, n: ["Tvůj dvůr", "Your yard"], nad: true },   // vlákno D (Pavel 3. 12.): dům, chalupa, podnik a statek z jednoho místa
+  { id: "dvur", x: 31.5, y: 83.1, n: ["Majetek", "Estate"], nad: true },   // vlákno D (Pavel 3. 12.): dům, chalupa, podnik a statek z jednoho místa
   { id: "hrbitov", x: 93.6, y: 52.6, n: ["Hřbitov", "Graveyard"], nad: true },                    // r27-4: hřbitov u kostela
   { id: "dul", x: 40.0, y: 10.5, n: ["Stříbrný důl", "Silver mine"], nad: true },                   // 1.0-3-18: těžní věž nad městem
 ];
@@ -4130,6 +4132,7 @@ const PLACES = {
       { sect: ["Práce a služby", "Work and services"] },
       { panel: "board", ic: "📋", n: ["Nástěnka", "Notice board"], d: ["Zakázky a výzvy", "Jobs and challenges"] },
       { go: "privydelek", ic: "🧹", n: ["Přivýdělek", "Odd jobs"], d: ["Práce pro hostinského za pár grošů, jídlo a pití", "Odd jobs for a few coins, food and drink"] },   // 1.0-3-68
+      { go: "bratrstvo", ic: "🛡️", n: ["Bratrstva", "Brotherhoods"], d: ["Vývěska bratrstev, založení, tvá síň a zakázky na výrobu", "Brotherhood board, your hall and orders"] },   // 1.0-3-97
       { panel: "lodging", ic: "🛏️", n: ["Nocleh", "Lodging"], d: ["Vyspat se do sytosti", "Sleep until rested"] },
       { go: "obchod/Hostinský", ic: "🍺", n: ["Občerstvení a zásoby", "Food and supplies"], d: ["Jídlo, pití, suroviny", "Food, drink and goods"] },
       { go: "napoje", ic: "🍻", n: ["Nalít si", "Have a drink"], d: ["Pivo, víno, medovina, pálenka · pozvat hráče na žejdlík", "Beer, wine, mead · treat a player"] },
@@ -4288,12 +4291,12 @@ const PLACES = {
       { go: "obchod/Rolník", ic: "🌾", obr: "domov/nahled-brana-rolnik", n: ["Rolník Ondřej", "Ondřej the farmer"], d: ["Srpy, sazenice, osivo a hnůj · lekce rolnictví", "Sickles, seed and manure · farming lessons"] },
       { go: "obchod/Starý lovčí", ic: "🥩", obr: "domov/nahled-brana-lovci", n: ["Starý lovčí Hynek", "Hynek the old huntsman"], d: ["Maso, kůže, šípy a návnady · lekce lovectví pro lovčí", "Meat, hides, arrows, bait · hunting lessons"] },   // 1.0-3-29 (Pavel)
       { go: "ohniste", ic: "🔥", obr: "domov/nahled-brana-ohniste", n: ["Ohniště", "Campfire"], d: ["Opeč si syrové maso — zdarma, jen ať se nepřipálí", "Roast raw meat — free, just don't burn it"] },   // 1.0-3-66 (Pavel)
-      { sect: ["U brány", "At the gate"], when: (m) => m.nosic > 0 || m.origin === "lapka" },   // vlákno D: domov, podnik a statek jsou v Tvém dvoře
+      { sect: ["U brány", "At the gate"], when: (m) => m.nosic > 0 || m.origin === "lapka" },   // vlákno D: domov, podnik a statek jsou v Majetku
       { cid: "ks:porter:menu", ic: "📦", n: ["Kořist u brány", "Loot at the gate"], d: ["Co se po výpravě nevešlo — vzít, prodat nebo nechat odnést", "What didn't fit after the expedition"], when: (m) => m.nosic > 0 },
       { cid: "ks:gate:steal", ic: "🕵️", n: ["Věci u brány", "Things at the gate"], d: ["Lapka se prohrabe zapomenutým", "A bandit rummages through left goods"], when: (m) => m.origin === "lapka" },
     ] },
-  // vlákno D (Pavel 3. 12. 2026): Tvůj dvůr — karty všeho, co hráč vlastní (dům, chalupa, podnik, statek); systémy zůstávají, jen cesta do nich je z jednoho místa
-  dvur: { img: "mesto-dvur", n: ["Tvůj dvůr", "Your yard"], say: ["Co je tvoje, to máš tady — dům, dílna i statek.", "Everything you own, in one place."],
+  // vlákno D (Pavel 3. 12. 2026): Majetek (dřív Tvůj dvůr, přejmenováno 4. 12.) — karty všeho, co hráč vlastní (dům, chalupa, podnik, statek); systémy zůstávají, jen cesta do nich je z jednoho místa
+  dvur: { img: "mesto-dvur", n: ["Majetek", "Estate"], say: ["Co je tvoje, to máš tady — dům, dílna i statek.", "Everything you own, in one place."],
     get opts() {
       const m = S.me || {}, typ = BIZT(), biz = !!m.business;
       const BIZ_N = { kovar: "Kovárna", lovci: "Střelmistrova dílna", apatykar: "Apatyka", lapka: "Doupě", sedlak: "Dílna usedlosti", krejci: "Krejčovská dílna" };
@@ -4307,7 +4310,9 @@ const PLACES = {
             why: () => ["Podnik si koupíš na radnici (Nemovitosti → Koupit podnik) — podle původu, od úrovně 6. Krejčovskou dílnu může mít každý od úrovně 8.", "Buy a business at the town hall."] }];
       if (m.origin === "sedlak") podnik.push({ go: "statek", ic: "🌾", obr: "statek/pole-zrale-obili", n: ["Statek", "Farmstead"], d: ["Pole, chlév, dvůr a výroba", "Fields, barn, yard"],
         lock: (x) => !x.business, why: () => ["Usedlost si koupíš na radnici (Nemovitosti → Koupit podnik).", "Buy the farmstead at the town hall."] });
-      return [{ sect: ["Bydlení", "Home"] }, ...bydleni, { sect: ["Podnik a hospodářství", "Business"] }, ...podnik];
+      const br = m.bratrstvo && m.bratrstvo.id ? [{ sect: ["Bratrstvo", "Brotherhood"] },   // 1.0-3-97: tvrz bratrstva (na mapě města není – stojí za městem)
+        { go: "bratrstvo/tvrz", ic: "🏰", obr: "bratrstvo/tvrz-" + Math.max(0, Math.min(5, m.bratrstvo.tvrz || 0)), n: ["Tvrz bratrstva", "Brotherhood keep"], d: [`${m.bratrstvo.jmeno} [${m.bratrstvo.zkratka}] – stavba, truhly, přístavky`, "Building, chests, annexes"] }] : [];
+      return [{ sect: ["Bydlení", "Home"] }, ...bydleni, { sect: ["Podnik a hospodářství", "Business"] }, ...podnik, ...br];
     } },
   chalupa: { img: "domov/chalupa-venku", n: ["Chalupa", "Cottage"], say: ["Roubenka za hradbami, kouř z komína a vlastní práh.", "A log cottage beyond the walls."],
     opts: [
@@ -4778,7 +4783,7 @@ const PANEL_BACK = { inn: "misto/hostinec", lodging: "misto/hostinec", board: "m
   trails: "misto/brana", smuggler: "obchod/Pašerák", home: "domov" };
 const BIZ_IMG = { krejci: "mesto-krejcovna", kovar: "domov/podnik-kovarna", lovci: "domov/podnik-strelmistrova-dilna", apatykar: "domov/podnik-apatyka",
   sedlak: "domov/podnik-usedlost", lapka: "domov/podnik-doupe" };
-const BIZ_BACK = { krejci: "misto/dvur", kovar: "misto/dvur", lovci: "misto/dvur", apatykar: "misto/dvur", sedlak: "misto/dvur", lapka: "misto/dvur" };   // vlákno D: podniky jsou v Tvém dvoře
+const BIZ_BACK = { krejci: "misto/dvur", kovar: "misto/dvur", lovci: "misto/dvur", apatykar: "misto/dvur", sedlak: "misto/dvur", lapka: "misto/dvur" };   // vlákno D: podniky jsou v Majetku
 const panelBack = (key) => PANEL.back || (key === "biz" ? BIZ_BACK[BIZT()] : PANEL_BACK[key]) || "misto/radnice";
 
 VIEWS.panel = async (view) => {
@@ -6963,7 +6968,7 @@ VIEWS.podnikprace = async (view) => {
     </div></div>
     <p><button class="btn" id="pback">← ${esc(t("back"))}</button></p>`));
   mountLive(view);
-  $("#pback").onclick = () => go("podnik");   // vlákno D: z částí podniku zpět do dílny, z dílny do Tvého dvora
+  $("#pback").onclick = () => go("podnik");   // vlákno D: z částí podniku zpět do dílny, z dílny do Majetku
   view.querySelectorAll("[data-go2]").forEach((b) => b.onclick = () => { if (b.dataset.go2 === "vykresy") VYK.zpet = "podnikprace"; go(b.dataset.go2); });
   view.querySelectorAll("[data-pz2]").forEach((b) => b.onclick = () => { PZAL.z = b.dataset.pz2; Zvuk.sfx("klik"); render(); });
   const orig = BIZT(), box = () => $("#ppbox");
@@ -7039,7 +7044,7 @@ VIEWS.podnikuloziste = async (view) => {
     <p><button class="btn" id="pback">← ${esc(t("back"))}</button></p>`));
   const sc = view.querySelector(".scene"); if (sc) { sc.dataset.img = artReady(sc.dataset.img) ? sc.dataset.img : (BIZ_IMG[BIZT()] || "mesto-trziste"); }
   mountLive(view);
-  $("#pback").onclick = () => go("podnik");   // vlákno D: z částí podniku zpět do dílny, z dílny do Tvého dvora
+  $("#pback").onclick = () => go("podnik");   // vlákno D: z částí podniku zpět do dílny, z dílny do Majetku
   view.querySelectorAll("[data-us]").forEach((b) => b.onclick = () => { ULOZ.strana = b.dataset.us; Zvuk.sfx("klik"); render(); });
   view.querySelectorAll("[data-kolik]").forEach((r) => r.oninput = () => { r.nextElementSibling.textContent = r.value; });
   // 1.0-3-73 (Pavel): pojmenování vlastního výrobku — malé pole místo tlačítek
@@ -7092,7 +7097,7 @@ ${(() => { const R = P.rozsireni; if (!R) return "";   // 1.0-3-59: rozšířen�
     <p><button class="btn" id="pback">← ${esc(t("back"))}</button></p>`));
   const sc = view.querySelector(".scene"); if (sc) { sc.dataset.img = artReady(sc.dataset.img) ? sc.dataset.img : (BIZ_IMG[BIZT()] || "mesto-trziste"); }
   mountLive(view);
-  $("#pback").onclick = () => go("podnik");   // vlákno D: z částí podniku zpět do dílny, z dílny do Tvého dvora
+  $("#pback").onclick = () => go("podnik");   // vlákno D: z částí podniku zpět do dílny, z dílny do Majetku
   view.querySelectorAll("[data-ps]").forEach((b) => b.onclick = async () => { b.disabled = true; try { toast((await call("podnik_stav", { co: b.dataset.ps })).zprava); } catch { b.disabled = false; return; } render(); });
   { const b = $("#sp-rozsirit"); if (b) b.onclick = async () => { if (!confirm(L(["Rozšířit dílnu? Groše se zaplatí hned.", "Expand now?"]))) return; b.disabled = true;
       try { const r = await call("podnik_rozsirit", {}); Zvuk.sfx("zvon"); toast(r.zprava); if (r.me) setMe(r.me); render(); } catch { b.disabled = false; } }; }

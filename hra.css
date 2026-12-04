@@ -5653,3 +5653,50 @@ html.boj-jev.boj-vyska .vyp.v2.jev .jev-log,html.boj-jev.boj-vyska .vyp.v2.jev .
 .kp-log{max-height:none;overflow:visible}
 .kp-drive[open]>.kp-krok:first-of-type{margin-top:4px}
 .kp-drive[open]{max-height:45vh;overflow:auto}
+
+/* 1.0-3-97 (vlákno C): Bratrstva – vývěska, síň, pokladna, tvrz, činnosti, soupeření */
+.br-zal{flex-wrap:wrap}.br-zal .dk-zal-b{flex:1 1 auto;min-width:88px;font-size:.88rem;padding:8px 6px}
+.br-obsah{display:flex;flex-direction:column;gap:10px;margin-top:10px}.br-obsah .panel{margin:0}
+.br-hlava{display:flex;gap:14px;align-items:center}.br-hlava h3{margin:0}.br-hl-t{min-width:0;flex:1}.br-hl-t p{margin:3px 0}
+.br-prapor{width:84px;height:auto;flex:none;filter:drop-shadow(0 3px 5px #0008)}.br-prapor.maly{width:56px}
+.br-prapor.prazdny{display:inline-grid;place-items:center;width:56px;height:66px;font-size:2rem;background:#2a1d12;border-radius:6px}
+.ram-stribrny .br-prapor,.br-karta.ram-stribrny .br-prapor{outline:3px solid #c8c8c0;outline-offset:2px;border-radius:4px}
+.ram-zlaty .br-prapor,.br-karta.ram-zlaty .br-prapor{outline:3px solid #d8a83a;outline-offset:2px;border-radius:4px}
+.br-zk{color:#c9a55a;font-weight:600}.br-heslo{font-style:italic;color:#d8c08a;margin:2px 0}.br-zarodek{color:#e0884a}
+.br-titul{font-size:.78rem;padding:1px 6px;border:1px solid #8a6a3c;border-radius:9px;color:#e6c87a}
+.br-prog{display:inline-block;width:110px;height:8px;background:#2a1d12;border:1px solid #6b5030;border-radius:5px;vertical-align:middle;overflow:hidden}
+.br-prog i{display:block;height:100%;background:linear-gradient(90deg,#9c6b28,#e0b553)}
+.br-karta{display:flex;gap:12px;align-items:flex-start;padding:10px 12px;background:#1a120bcc;border:1px solid #5b4428;border-radius:8px}
+.br-karta.zarodek{opacity:.8}.br-karta p{margin:3px 0}
+.br-akce{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px}
+.br-radek{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.br-radek input[type=number]{width:84px}.br-radek input:not([type]),.br-radek input[type=text]{flex:1;min-width:140px}
+.br-form{display:flex;flex-direction:column;gap:8px}.br-form label{display:flex;flex-direction:column;gap:3px}
+.br-form textarea,.br-motd input{width:100%}.br-dva{display:flex;flex-wrap:wrap;gap:12px}
+.br-navrhy{display:flex;flex-wrap:wrap;gap:6px}
+.br-chat-p{display:flex;flex-direction:column;gap:8px}
+.br-chat{list-style:none;margin:0;padding:0;max-height:min(46vh,420px);overflow:auto;display:flex;flex-direction:column;gap:4px}
+.br-chat li{padding:4px 8px;background:#1a120b99;border-radius:6px}.br-chat li.ja{background:#3a2a1699}.br-chat small{color:#a08a62}
+.br-vysady{margin:6px 0 0;padding-left:18px}.br-vysady li.ne{opacity:.5}
+.br-seznam{display:flex;flex-direction:column;gap:6px}
+.br-clen{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:6px 8px;border-bottom:1px solid #3a2a16}.br-clen.ja{background:#2a1d1288}
+.br-clen p{margin:2px 0}.br-kde.on{color:#8fce7a}
+.br-pokl h3{margin:0;font-size:1.6rem}
+.br-ucty{width:100%;border-collapse:collapse;font-size:.88rem}.br-ucty td{padding:3px 6px;border-bottom:1px solid #3a2a16}
+.br-ucty .plus{color:#8fce7a}.br-ucty .minus{color:#e08a6a}
+.br-pot{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;padding:4px 0}.br-pot>span:first-child{min-width:120px}.br-pot.ok{opacity:.7}
+.br-tvrz-obr{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start}.br-tvrz-obr picture img{width:min(420px,100%);border-radius:8px}
+.br-kroky{list-style:none;margin:0;padding:0}.br-kroky li.ok{color:#8fce7a}
+.br-prist summary{cursor:var(--k-klik,pointer)}.br-prist.stoji summary b{color:#8fce7a}
+.br-trofeje{margin:4px 0;padding-left:18px}
+.br-kron{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;max-height:min(55vh,520px);overflow:auto}.br-kron small{color:#a08a62;margin-right:4px}
+.br-log{white-space:pre-wrap;font:.85rem/1.4 var(--serif);background:#1a120b99;padding:8px;border-radius:6px;max-height:40vh;overflow:auto}
+.br-int{display:flex;flex-wrap:wrap;gap:6px}
+.br-listy{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.br-list{padding:8px 10px;border-left:3px solid #8a6a3c;background:#1a120b99;border-radius:4px}.br-list.in{border-left-color:#c9a55a}.br-list p{margin:4px 0}
+.br-skore{font-size:1.8rem;text-align:center;margin:4px 0}
+.br-vliv{width:100%;border-collapse:collapse;font-size:.9rem}.br-vliv th,.br-vliv td{padding:4px 6px;border-bottom:1px solid #3a2a16;text-align:left}.br-vliv tr.nase{background:#3a2a1699}
+.br-hodn fieldset{border:1px solid #5b4428;border-radius:6px;margin:0 0 8px;display:flex;flex-wrap:wrap;gap:4px 12px}.br-hodn .br-hn{flex-basis:100%}
+.br-navsteva .panel{max-width:560px;max-height:85vh;overflow:auto;margin:auto}
+@media (max-width:760px){.br-prapor{width:64px}.br-hlava{gap:10px}.br-zal .dk-zal-b{min-width:30%;font-size:.82rem}.br-pot>span:first-child{min-width:0;flex-basis:100%}}
+#br input:not([type=checkbox]),#br select,#br textarea{font:inherit;font-size:16px;padding:6px 8px;border-radius:5px;border:1px solid #8a6a3c;background:#140e09;color:#efe2c2;max-width:100%}
+.br-int .btn,.br-akce .btn{white-space:normal;text-align:left}.br-hlava h3{font-size:1.15rem;letter-spacing:.04em}
