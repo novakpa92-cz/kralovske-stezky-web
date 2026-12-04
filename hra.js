@@ -463,8 +463,30 @@ const CelaObr = {
   tl.forEach((b) => { b.onclick = prepni; }); ukaz();
   document.addEventListener("keydown", (e) => { if ((e.key === "m" || e.key === "M") && !e.ctrlKey && !e.metaKey && !e.altKey && !/INPUT|TEXTAREA|SELECT/.test((e.target || {}).tagName || "") && !e.target.isContentEditable && !document.querySelector(".mh")) prepni(); });
 }
+{ const n = $("#tb-nast");   // 1.0-3-102 (Pavel): nastavení v pravém horním rohu na telefonu
+  if (n) n.onclick = () => { if (typeof Zvuk !== "undefined") Zvuk.sfx("klik"); OSTATNI.nast = true; if (S.tab === "more") render(); else go("more"); };
+  const roh = () => {          // na telefonu zvuk, celá obrazovka a nastavení do pravého horního rohu; pošta zůstává v řádku s časem
+    const tb = document.querySelector(".topbar"); if (!tb) return;
+    let r = tb.querySelector(".tb-roh");
+    const mob = document.documentElement.classList.contains("mobil"), ik = tb.querySelector(".tb-ikony");
+    let rp = tb.querySelector(".tb-roh-p");   // Pavel: v řádku jména – vlevo zvuk, celá obrazovka, nastavení · vpravo zprávy
+    const jm = $("#tb-name"), kdo = tb.querySelector(".tb-kdo");
+    let jr = tb.querySelector(".tb-jr");
+    if (mob && jm && kdo) {
+      if (!jr) { jr = document.createElement("div"); jr.className = "tb-jr"; kdo.prepend(jr); }
+      if (!r) { r = document.createElement("div"); r.className = "tb-roh"; }
+      if (!rp) { rp = document.createElement("div"); rp.className = "tb-roh tb-roh-p"; }
+      if (jr.firstChild !== r) jr.prepend(r);
+      if (jm.parentElement !== jr) r.after(jm);
+      if (rp.parentElement !== jr) jr.append(rp);
+      ["#tb-zvuk", "#tb-full", "#tb-nast"].forEach((s2) => { const x = $(s2); if (x && x.parentElement !== r) r.appendChild(x); });
+      const po = $("#tb-posta"); if (po && po.parentElement !== rp) rp.appendChild(po);
+    } else if (jr && ik && kdo) { ["#tb-posta", "#tb-zvuk", "#tb-full", "#tb-nast"].forEach((s2) => { const x = $(s2); if (x) ik.appendChild(x); }); if (jm) kdo.prepend(jm); jr.remove(); }
+  };
+  roh(); addEventListener("resize", roh); setTimeout(roh, 800);
+}
 { const b = $("#tb-full");
-  if (b) { b.hidden = !CelaObr.umi() || /iPhone|iPad/.test(navigator.userAgent) || matchMedia("(display-mode: standalone)").matches; b.onclick = CelaObr.prepni; }   // z ikony na ploše už hra běží bez lišty
+  if (b) { b.hidden = !CelaObr.umi() || /iPhone|iPad/.test(navigator.userAgent); b.onclick = CelaObr.prepni; }   // 1.0-3-102 (Pavel): i v aplikaci na Androidu – schová stavový řádek   // z ikony na ploše už hra běží bez lišty
   const zmena = () => { document.body.classList.toggle("cela", CelaObr.je()); if (b) b.title = CelaObr.je() ? L(["Ukončit celou obrazovku (F)", "Exit fullscreen (F)"]) : L(["Celá obrazovka (F)", "Fullscreen (F)"]); };
   document.addEventListener("fullscreenchange", zmena); document.addEventListener("webkitfullscreenchange", zmena);
   document.addEventListener("keydown", (e) => { if ((e.key === "f" || e.key === "F") && !e.ctrlKey && !e.metaKey && !e.altKey && !/INPUT|TEXTAREA|SELECT/.test((e.target || {}).tagName || "") && !e.target.isContentEditable && !document.querySelector(".mh")) CelaObr.prepni(); });
@@ -5142,6 +5164,12 @@ function mistoScena(klic, p, opts) {
   };
   return { obraz, panel, body };
 }
+// 1.0-3-103 (Pavel: „kliknu na krejčího na mapě a jsem v obchodě“): postava s jedinou volbou ji rovnou otevře, bez mezistránky
+function mscJedina(b) {
+  if (!b || b.reci || (b.vol || []).length !== 1) return false;
+  const c = document.querySelector("#msc-panel .msc-vol > *"); if (!c || c.classList.contains("zamceno")) return false;
+  c.click(); return true;
+}
 // klik a najetí podle průhlednosti vrstev: vrátí index bodu pod ukazatelem (nejmenší vrstva vyhrává), nebo -1
 function mscKdo(ram, body, ev) {
   const r = ram.getBoundingClientRect(), px = (ev.clientX - r.left) / r.width * 100, py = (ev.clientY - r.top) / r.height * 100;
@@ -5233,7 +5261,7 @@ VIEWS.misto = (view) => {
       const box = $("#msc-panel"); if (!box) return;
       box.innerHTML = sc.panel(card); navaz(box); stav();
       box.querySelectorAll("[data-mscb]").forEach((x) => x.onclick = () => { const [k, i] = x.dataset.mscb.split(":").map(Number); MSC.bod[S.arg] = i; MSC.sez = false; Zvuk.sfx("klik");
-        if (k !== (MSC.kout[S.arg] || 0)) { MSC.kout[S.arg] = k; render(); } else kresli(); });
+        if (k !== (MSC.kout[S.arg] || 0)) { MSC.kout[S.arg] = k; render(); } else { kresli(); mscJedina(sc.body.find((y) => y.i === i)); } });
       const sz = box.querySelector("[data-mscsez]"); if (sz) sz.onclick = () => { MSC.sez = !MSC.sez; Zvuk.sfx("klik"); kresli(); };
     };
     ram.onpointermove = (ev) => { if (ev.pointerType !== "mouse") return; const k = mscKdo(ram, sc.body, ev); if (k !== najeto) { najeto = k; stav(); } };
@@ -5241,6 +5269,7 @@ VIEWS.misto = (view) => {
     ram.onclick = (ev) => { const k = mscKdo(ram, sc.body, ev); if (k < 0) return;
       const sb = sc.body.find((x) => x.i === k); if (sb && sb.spi) { Zvuk.sfx("klik"); toast(L(["Je noc a všichni spí. Otevírá se ráno ve čtyři.", "Night – everyone is asleep. Opens at four in the morning."])); return; }
       MSC.bod[S.arg] = k; MSC.sez = false; Zvuk.sfx("klik"); kresli();
+      if (mscJedina(sb)) return;
       const b = sc.body.find((x) => x.i === k); if (b && b.reci) { const i = document.querySelector("#hospoda-reci input"); if (i && !jeMobil()) i.focus({ preventScroll: true }); } };
     view.querySelectorAll("[data-msckout]").forEach((x) => x.onclick = (ev) => { ev.stopPropagation(); MSC.kout[S.arg] = +x.dataset.msckout; delete MSC.bod[S.arg]; MSC.sez = false; Zvuk.sfx("klik"); render(); });
     kresli(); mscVyska(); requestAnimationFrame(mscVyska);
@@ -8078,7 +8107,7 @@ VIEWS.obchod = async (view) => {
   const grain = shopId === "Mlynář" ? ((data.mine || []).find((i) => i.id === "Obilí") || {}).count || 0 : 0;
   box.replaceChildren(h(`${shopId === "Mlynář" ? `<div class="panel notice" style="margin-bottom:12px">⚙️ ${esc(L(["Mlynář ti semele obilí na mouku za 1 groš za pytel.", "The miller grinds your grain into flour for 1 groschen a sack."]))}
       <button class="btn small primary" id="mill"${grain ? "" : " disabled"}>${esc(L(["Semlít obilí", "Grind grain"]))}${grain ? ` (${grain}×)` : ""}</button></div>` : ""}
-    <div class="panel truhla-stav obchod-stav"><div class="ts-info"><b>${esc(data.name)}</b>
+    <div class="panel truhla-stav obchod-stav"><div class="ob-podobizna">${IMG(u.img)}</div><div class="ts-info"><b>${esc(data.name)}</b>${u.say && L(u.say) ? `<i class="ob-rec">${esc(L(u.say))}</i>` : ""}
       <span>${esc(L(["Měšec: ", "Purse: "]) + t("coins", S.me.coins))}</span>${data.pokladna != null ? `<span class="dim">${esc(L(["Na výkup má ", "Buying budget "]) + t("coins", data.pokladna))}</span>` : ""}${data.smuggler ? `<span class="dim">${esc(data.night ? L(["Každou noc jiné zboží · vykupuje jen cennosti a trofeje", "New goods every night · buys only valuables and trophies"]) : L([`Pašerák tu není — přijde v noci (21–5), asi za ${Math.floor(data.opens_min / 60)} h ${data.opens_min % 60} min.`, "The smuggler comes at night (9 pm–5 am)."]))}</span>` : `<span class="dim">🔄 ${esc(t("restock", left))}</span>`}</div>
       ${data.vztah ? `<div class="ob-vztah ${esc(data.vztah.st)}" title="${esc(L(["Deník → Vztahy → Lidé ve městě", "Journal → Relationships"]))}"><small>${esc(L(["Vztah k tobě", "Attitude to you"]))}</small>
         <b>${esc(data.vztah.jm + (data.vztah.zap ? " 🔒" : ""))}</b><span class="li-body ${esc(data.vztah.st)}"><i style="left:50%;width:${Math.abs(data.vztah.b || 0) / 2}%;${(data.vztah.b || 0) < 0 ? "transform:translateX(-100%)" : ""}"></i></span><em>${esc(data.vztah.txt)}</em>${data.vztah.souper ? `<em class="ob-souper">⚔️ ${esc(data.vztah.souper)}</em>` : ""}${data.vztah.dalsi && !data.vztah.zap ? `<em class="dim">${esc(L([`do stupně ${data.vztah.dalsi.jm} chybí ${data.vztah.dalsi.chybi}`, `${data.vztah.dalsi.chybi} to ${data.vztah.dalsi.jm}`]))}</em>` : ""}</div>` : ""}
@@ -9845,7 +9874,10 @@ async function farmClick(id, values = [], el = null) {
 // r27-40: Ostatní na PC jako kniha se záložkami (jako deník) — vždy jeden list, bez posouvání stránky
 const OSTATNI = { k: 0 };
 function knihaOstatni(view) {
-  if (jeMobil() || innerWidth <= 1100) return;
+  if (jeMobil() || innerWidth <= 1100) {   // 1.0-3-102: ozubené kolo na telefonu – posune na Nastavení
+    if (OSTATNI.nast) { OSTATNI.nast = false; setTimeout(() => { const p = view.querySelector(".nastaveni-panel"); if (p) p.scrollIntoView({ block: "start", behavior: "smooth" }); }, 120); }
+    return;
+  }
   const mriz = view.querySelector(".ostatni-mrizka"); if (!mriz) return;
   const napad = mriz.querySelector(".napad");
   if (napad) { const p = document.createElement("div"); p.className = "panel napad-panel"; const h3 = document.createElement("h3"); h3.textContent = L(["Nápad nebo chyba", "Idea or bug"]);
@@ -9861,6 +9893,7 @@ function knihaOstatni(view) {
   const ukaz = () => { OSTATNI.k = Math.min(OSTATNI.k, listy.length - 1); listy.forEach((p, i) => { p.hidden = i !== OSTATNI.k; });
     kniha.querySelectorAll("[data-ost]").forEach((b) => b.classList.toggle("on", Number(b.dataset.ost) === OSTATNI.k)); };
   kniha.querySelectorAll("[data-ost]").forEach((b) => b.onclick = () => { OSTATNI.k = Number(b.dataset.ost); Zvuk.sfx("stranka"); ukaz(); });
+  if (OSTATNI.nast) { OSTATNI.nast = false; const i = listy.findIndex((p) => p.classList.contains("nastaveni-panel")); if (i >= 0) OSTATNI.k = i; }   // 1.0-3-102: ozubené kolo v rohu
   mriz.replaceWith(kniha); ukaz();
   vejdiDoOkna(".ost-strana", 360);
 }
