@@ -4605,6 +4605,7 @@ VIEWS.mesto = (view) => {
   // 1.0-3-59 (Pavel): podniky jiného původu hráči vůbec neukazovat
   const cizi = (id) => !S.me.zk_vse && !!PODNIK_MISTA[id] && S.me.origin !== PODNIK_MISTA[id][0];
   const SP = SPOTS.filter((p) => !cizi(p.id));
+  sc.pic.querySelectorAll(".spot").forEach((x) => x.remove());   // 1.0-3-97-1 (Pavel): scéna mapy se při překreslení znovu použije – staré popisky pryč, ať se nevrší přes sebe
   sc.pic.insertAdjacentHTML("beforeend", SP.map((p) => `<button class="spot${PLACES[p.id] ? "" : " later"}${zamceno(p.id) ? " zamceno" : ""}" data-spot="${p.id}" data-kraj="${p.x < 13 ? "l" : p.x > 87 ? "r" : ""}"${p.nad ? " data-nad" : ""} style="left:${p.x}%;top:${p.y}%"><span${p.nadY ? ` style="--nadY:${p.nadY}px"` : ""}>${esc(L(p.n))}${ZUR[p.id] && !S.me.zk_vse ? `<small class="spot-ur">${esc(L(["úr. ", "lvl "]) + ZUR[p.id])}</small>` : ""}</span></button>`).join(""));
   { // r27-11: na mobilu seznam míst pod mapou (mapa se dá posouvat prstem do stran)
     const mm = view.querySelector(".mesto-mapa");
