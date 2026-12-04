@@ -6104,3 +6104,12 @@ html.mobil .tbs{padding:2px 3px 4px 3px;gap:2px}html.mobil .tbs-t b{font-size:.7
 .dov-karta .dv-hl .dv-lvl{white-space:nowrap}
 /* 1.0-3-99: na podstránkách je vlevo Zpět — název hry se schová, ať se nepřekrývají */
 body:has(.zpet-hore:not([hidden])) .topbar .brand span[data-t]{display:none!important}
+/* 1.0-3-100: na PC je mapa „cover“ – noční a počasí vrstvy musí mít masku stejně (jinak tmavý střed a světlé okraje) */
+@media (min-width:1001px){
+  html:not(.mobil) .mesto-mapa .townmap .stage .overlay,html:not(.mobil) .mesto-mapa .townmap .stage .night,html:not(.mobil) .mesto-mapa .townmap .stage .frost{-webkit-mask-size:cover;mask-size:cover}
+}
+/* 1.0-3-100 (Pavel): jemnější zvýraznění zón – tenký teplý obrys, ve dne zlatý, v noci měsíčně stříbrný */
+.msc-vr.h{opacity:1;filter:brightness(1.05) drop-shadow(0 0 1px #fff3d1cc) drop-shadow(0 0 4px #ffcf6a88)}
+.msc-vr.on{opacity:1;filter:brightness(1.1) drop-shadow(0 0 1.5px #fff3d1) drop-shadow(0 0 6px #ffcf6aaa)}
+.msc-ram.noc .msc-vr.h,.msc-ram:has(img[src*="/noc/"]) .msc-vr.h{filter:brightness(1.15) drop-shadow(0 0 1px #e8f0ffcc) drop-shadow(0 0 4px #9fb8ff88)}
+.msc-ram.noc .msc-vr.on,.msc-ram:has(img[src*="/noc/"]) .msc-vr.on{filter:brightness(1.2) drop-shadow(0 0 1.5px #eef4ff) drop-shadow(0 0 6px #a9c2ffaa)}

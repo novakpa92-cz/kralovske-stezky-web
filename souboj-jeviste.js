@@ -551,7 +551,7 @@
         pop: strel ? "Mířená střela: přesnější, o kostku zranění víc." : "−2 k zásahu, ale o kostku zranění víc. Těžký nápřah, otřese zemí." });
       z.push({ k: "vypad", akce: "quick", jm: "Výpad", sk: "utok", tr: strel ? "p" : "u", cena: ceny.quick ?? 1, cil: "nepr", kroky: strel ? 0 : 2,
         pop: strel ? "Rychlá střela: +2 k zásahu, slabší rána." : "Rozběhne se až o 2 pole k nepříteli a bodne: +2 k zásahu, −2 zranění." });
-      (ja.schop || []).forEach((a) => z.push({ k: a.k, akce: "ab-" + a.k, jm: a.jm, sk: a.cil === "nepr" ? "spec" : "podpora", tr: "k", cena: a.cena, cil: a.cil === "nepr" ? "nepr" : "ja", kroky: a.strela ? 0 : 1,
+      (ja.schop || []).forEach((a) => z.push({ k: a.k, akce: "ab-" + a.k, jm: a.jm, sk: a.cil === "nepr" ? "spec" : "podpora", tr: "k", cena: a.cena, cil: a.cil === "nepr" ? "nepr" : "ja", kroky: a.strela || a.cil !== "nepr" ? 0 : 1,
         pop: `${a.pop} (zbývá ${a.zbyva}× v boji)`, nejde: a.nejde ? (a.zbyva <= 0 ? "Už vyčerpáno." : "Málo výdrže.") : null }));
       const sous = (dosah) => U.filter((t) => t.strana === "d" && !t.mrtvy && vzd(u, t) <= dosah);
       z.push({ k: "obvaz", akce: "obvaz", jm: `Obvaz ${ja.obvazy}`, sk: "podpora", tr: "o", cena: 0, cil: "druh", cile: () => sous(ja.ranhojic ? 2 : 1),

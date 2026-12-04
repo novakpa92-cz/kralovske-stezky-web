@@ -267,7 +267,7 @@ function brDvurNavaz(box) {
   ram.onclick = (ev) => { const k = mscKdo(ram, body, ev); if (k < 0) return; stav(k); const pk = body[k].pk;
     const cil = pk ? box.querySelector(`details[data-pk="${pk}"]`) : box.querySelector(".br-kroky");
     if (cil) { if (cil.tagName === "DETAILS") cil.open = true; cil.scrollIntoView({ behavior: "smooth", block: "center" }); } };
-  ram.classList.add("uvod"); setTimeout(() => ram.classList.remove("uvod"), 1500);
+  // 1.0-3-100 (Pavel): bez úvodního zvýraznění všech zón
   if (typeof mscEfekty === "function") mscEfekty(ram, [["ohen", 45, 46, 3], ["jiskry", 45, 47], ["kour", 28, 6, .8], ["kour", 44, 36, .6], ["prach", 40, 40, 90, 80]]);
 }
 function brTvrz() {
