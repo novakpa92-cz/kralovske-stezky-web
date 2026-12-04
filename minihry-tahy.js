@@ -40,12 +40,15 @@
     let uhel = 0, posl = null, rych = 0, uvnitr = 0, t0 = performance.now(), drzi = false, vir = 0;
     const cs = cas(sc);
     pokyn(ovl, f.p2 || ["Krouži myší (prstem) kolem nádoby — ani zbrkle, ani líně. Ručička vpravo musí zůstat v zeleném.", "Circle steadily — keep the gauge in the green."]);
-    const pohyb = (e) => { const [px, py] = P.bod(e), cx = P.W() / 2, cy = P.H() / 2 + 5, a = Math.atan2(py - cy, px - cx);
-      if (posl !== null && drzi) { let d = a - posl; if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; uhel += d; rych = rych * 0.8 + Math.abs(d) * 6 * 0.2 * 60 / 6.28; }
-      posl = a; };
-    P.c.addEventListener("pointerdown", (e) => { drzi = true; P.c.setPointerCapture(e.pointerId); pohyb(e); });
+    let poslT = 0;
+    const pohyb = (e) => { const [px, py] = P.bod(e), cx = P.W() / 2, cy = P.H() / 2 + 5, a = Math.atan2(py - cy, px - cx), tt = e.timeStamp || performance.now();
+      if (posl !== null && drzi) { let d = a - posl; if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; uhel += d;
+        // 1.0-3-105: rychlost podle skutečného času (ne podle počtu událostí – telefon jich posílá jinak často než myš) → otáčky za sekundu × 6 (jako dřív při 60 událostech za s)
+        const dts = Math.max(0.008, Math.min(0.1, (tt - poslT) / 1000)); rych = rych * 0.75 + (Math.abs(d) / dts / 6.28 * 6) * 0.25; }
+      posl = a; poslT = tt; };
+    P.c.addEventListener("pointerdown", (e) => { e.preventDefault(); drzi = true; posl = null; try { P.c.setPointerCapture(e.pointerId); } catch {} pohyb(e); });
     P.c.addEventListener("pointermove", (e) => { if (e.pointerType === "mouse") drzi = true; pohyb(e); });
-    P.c.addEventListener("pointerup", () => { drzi = false; });
+    P.c.addEventListener("pointerup", () => { drzi = false; }); P.c.addEventListener("pointercancel", () => { drzi = false; });
     setStop(smycka((now, dt) => {
       rych *= Math.pow(0.35, dt); const okk = rych >= lo && rych <= hi; if (okk) uvnitr += dt; vir += rych * dt * 2.2;
       const x = P.x, W = P.W(), H = P.H(), cx = W / 2, cy = H / 2 + 5, R = Math.min(W, H) * 0.42;

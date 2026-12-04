@@ -6143,8 +6143,6 @@ html.mobil .chat.hospoda .chat-online ul{display:flex;flex-wrap:wrap;gap:2px 14p
 html.mobil .chat.hospoda .chat-online li{white-space:normal}
 /* 1.0-3-102 (Pavel z telefonu): boj – vyprávění a kdo je na tahu pod sebou, celý text bez malých posuvníků */
 html.mobil .vyp.v2.jev .jev-dole{grid-template-columns:1fr!important}
-html.mobil .vyp.v2.jev .jev-log,html.mobil .vyp.v2.jev .jev-popis{height:auto!important;min-height:0!important;max-height:none!important;overflow:visible!important}
-html.mobil .vyp.v2.jev .jev-log p:nth-child(n+3){display:none}
 /* 1.0-3-102 (Pavel: „text se nevejde – dej mu prostor, zmenši obrázek nad ním“): výprava na telefonu – menší obraz, text dostane zbytek výšky */
 @media (max-width:760px){
   html.mobil.bez-menu .vyp.v2:not(.boj):not(.jev) .vscene{height:24dvh!important;min-height:140px!important}
@@ -6214,7 +6212,6 @@ html.mobil.chat-cele,html.mobil.chat-cele body{overflow:hidden}
 html.mobil.chat-cele nav.tabs{display:none}
 
 /* 1.0-3-104: panely pod jevištěm na telefonu se stálou výškou, aby jeviště po každé akci neskákalo */
-html.mobil .vyp.v2.jev .jev-log,html.mobil .vyp.v2.jev .jev-popis{min-height:6.2em!important}
 
 /* 1.0-3-104 (Pavel): na telefonu „Ve hře“ rozbalovací – klepnutím seznam hráčů pod sebou */
 html.mobil .hospoda-reci .chat-online>b{display:flex;align-items:center;justify-content:space-between;cursor:pointer;padding:8px 12px;user-select:none}
@@ -6224,3 +6221,18 @@ html.mobil .hospoda-reci .chat-online ul{display:none!important}
 html.mobil .hospoda-reci.online-otev .chat-online ul{display:block!important;max-height:30dvh;overflow-y:auto;padding:0 12px 8px;margin:0}
 html.mobil .hospoda-reci.online-otev .chat-online li{display:block;padding:5px 0;border-bottom:1px solid #6b522833}
 html.mobil .hospoda-reci.otevreno .chat-online{max-height:none!important;overflow:visible!important}
+
+/* 1.0-3-105 (Pavel: „boj je po každé akci jinak zobrazený“): panely pod jevištěm na telefonu mají PEVNOU výšku – jeviště se po akci nepřepočítá.
+   Vyprávění: nejnovější řádky nahoře (starší se schovají), na tahu: jméno a životy. */
+html.mobil .vyp.v2.jev .jev-log{height:3.9em!important;min-height:0!important;max-height:none!important;overflow:hidden!important;font-size:13px!important;line-height:1.3;padding:5px 9px!important}
+html.mobil .vyp.v2.jev .jev-popis{height:4.6em!important;min-height:0!important;max-height:none!important;overflow:hidden!important;font-size:13px!important;line-height:1.3;padding:5px 9px!important}
+html.mobil .vyp.v2.jev .jev-log p{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html.mobil .vyp.v2.jev .jev-log p:first-child{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+html.mobil .vyp.v2.jev .jev-popis h3{font-size:13.5px!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* 1.0-3-105 (Pavel): minihra na telefonu ve vyskakovacím okně přes celou obrazovku, start až po „Začít“ */
+.mp-okno{position:fixed;inset:0;z-index:9500;background:#0d0805f2;display:flex;align-items:center;justify-content:center;padding:calc(10px + env(safe-area-inset-top,0px)) 8px calc(10px + env(safe-area-inset-bottom,0px));overflow-y:auto;overscroll-behavior:contain}
+.mp-okno>*{width:100%;max-width:560px;margin:auto;display:block!important}
+.mp-okno .mp{background:linear-gradient(#2a1a0e,#1a1008);border:1px solid #8a6a3c;border-radius:12px;padding:12px 8px;box-shadow:0 10px 40px #000}
+.mp-okno .mp-zacit{min-width:220px;font-size:1.15rem;padding:12px 20px}
+html.mp-otevreno,html.mp-otevreno body{overflow:hidden}

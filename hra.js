@@ -7133,12 +7133,18 @@ function miniPostup(box, { nazev = "", ikona = "", faze = [], t = 0.5, scena = "
     const kd = (e) => { if (e.code === "Space") { e.preventDefault(); if (!klavesy.has("sp")) { klavesy.add("sp"); box.dispatchEvent(new CustomEvent("mp-dolu")); } } };
     const ku = (e) => { if (e.code === "Space") { klavesy.delete("sp"); box.dispatchEvent(new CustomEvent("mp-nahoru")); } };
     addEventListener("keydown", kd); addEventListener("keyup", ku);
+    // 1.0-3-105 (Pavel: minihra na telefonu hned nahoře, ne půlka mimo obrazovku): box se přesune do okna přes celou obrazovku
+    // (a tím i mimo panel, který se mezitím může překreslit) a po konci se vrátí na své místo
+    const okno = document.documentElement.classList.contains("mobil") ? document.createElement("div") : null;
+    let misto = null;
+    if (okno) { okno.className = "mp-okno"; misto = document.createComment("minihra"); box.before(misto); okno.appendChild(box); document.body.appendChild(okno); document.documentElement.classList.add("mp-otevreno"); }
+    const vratit = () => { if (!okno) return; if (misto && misto.parentNode) misto.replaceWith(box); else box.remove(); okno.remove(); document.documentElement.classList.remove("mp-otevreno"); };
     const konec = () => { removeEventListener("keydown", kd); removeEventListener("keyup", ku);
       const sc = Math.round(5 * sk.reduce((a, b) => a + b, 0) / Math.max(1, sk.length));
       box.querySelector(".mp-scena").innerHTML = `<div class="mp-vysl"><b>${esc(L(["Hotovo", "Done"]))}: ${sc} / 5</b><small>${sk.map((x, k) => esc(L(faze[k].n)) + " " + Math.round(x * 100) + " %").join(" · ")}</small></div>`;
       box.querySelector(".mp-ovl").innerHTML = "";
       mpFx("konec", { sc });
-      setTimeout(() => { if (box._scena) { box._scena.znic(); box._scena = null; } MP_FX = null; hotovo(sc); }, scena ? 1500 : 900); };
+      setTimeout(() => { if (box._scena) { box._scena.znic(); box._scena = null; } MP_FX = null; vratit(); hotovo(sc); }, scena ? 1500 : 900); };
     box.innerHTML = `<div class="mp">${ikona ? `<img class="mp-ik" src="${ikona}" alt="">` : ""}<p class="mp-nazev">${esc(nazev)}</p>
       <ol class="mp-kroky">${faze.map((f, k) => `<li data-k="${k}">${esc(L(f.n))}</li>`).join("")}</ol>
       <p class="mp-pokyn"></p><div class="mp-scena"></div><div class="mp-ovl"></div></div>`;
@@ -7146,10 +7152,17 @@ function miniPostup(box, { nazev = "", ikona = "", faze = [], t = 0.5, scena = "
     const dalsi = (v) => { sk.push(Math.max(0, Math.min(1, v))); const li = box.querySelector(`.mp-kroky li[data-k="${i}"]`); if (li) { li.classList.remove("ted"); li.classList.add(v >= 0.6 ? "ok" : v >= 0.3 ? "napul" : "ne"); }
       Zvuk.sfx(v >= 0.6 ? "mince" : "klik"); i++; if (stop) { stop(); stop = null; } setTimeout(() => i < faze.length ? zacni() : konec(), 450); };
     const zacni = () => { const f = faze[i]; mpFx("faze", { typ: f.typ, vzhled: f.vzhled }); box.querySelector(`.mp-kroky li[data-k="${i}"]`)?.classList.add("ted"); pok.textContent = L(f.p || ["", ""]); ovl.innerHTML = ""; sc.innerHTML = ""; sc.className = "mp-scena " + f.typ; MP_TYPY[f.typ](sc, ovl, tt, f, dalsi, (fn) => { stop = fn; }, box); };
-    if (scena && webglJde()) {   // 1.0-3-59: živá scéna — kroky začnou až po načtení
-      box.querySelector(".mp").classList.add("mp-pixi", "mp-" + scena);
-      mpScena(box.querySelector(".mp"), scena, pozadi).then((x) => { if (x) { box._scena = x; MP_FX = x.fx; } else box.querySelector(".mp").classList.remove("mp-pixi"); zacni(); });
-    } else zacni();
+    const spust = () => {
+      if (scena && webglJde()) {   // 1.0-3-59: živá scéna — kroky začnou až po načtení
+        box.querySelector(".mp").classList.add("mp-pixi", "mp-" + scena);
+        mpScena(box.querySelector(".mp"), scena, pozadi).then((x) => { if (x) { box._scena = x; MP_FX = x.fx; } else box.querySelector(".mp").classList.remove("mp-pixi"); zacni(); });
+      } else zacni();
+    };
+    if (okno) {                    // 1.0-3-105 (Pavel): na telefonu vyskakovací okno – začne až po „Začít“
+      pok.textContent = L(faze[0] && faze[0].p || ["", ""]);
+      ovl.innerHTML = `<button class="btn primary mp-zacit">${esc(L(["Začít", "Start"]))}</button>`;
+      ovl.querySelector(".mp-zacit").onclick = () => { Zvuk.sfx("klik"); ovl.innerHTML = ""; spust(); };
+    } else spust();
   });
 }
 const MP_TYPY = {
@@ -7198,7 +7211,8 @@ const MP_TYPY = {
       j.style.left = x + "%"; mpFx("okamzik", { x, z0, W }); raf = requestAnimationFrame(krok); };
     const klik = () => { if (hotov) return; hotov = true; cancelAnimationFrame(raf); const stred = z0 + W / 2, d = Math.abs(x - stred); mpFx("ted", { ok: d <= W / 2 });
       dalsi(d <= W / 2 ? 1 - (d / (W / 2)) * 0.25 : Math.max(0, 0.6 - (d - W / 2) / 25)); };
-    ovl.querySelector(".mp-ted").onclick = klik; const kl = (e) => { if (e.code === "Space") { e.preventDefault(); klik(); } }; addEventListener("keydown", kl);
+    ovl.querySelector(".mp-ted").onpointerdown = (e) => { e.preventDefault(); klik(); };   // 1.0-3-105: na telefonu hned při dotyku
+    const kl = (e) => { if (e.code === "Space") { e.preventDefault(); klik(); } }; addEventListener("keydown", kl);
     raf = requestAnimationFrame(krok);
     setStop(() => { cancelAnimationFrame(raf); removeEventListener("keydown", kl); });
   },
