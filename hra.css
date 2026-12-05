@@ -6281,3 +6281,7 @@ html.mobil .pp-pas .pp-napoveda{grid-column:6;align-self:center;justify-self:cen
 .usch-seznam{list-style:none;padding:0;margin:8px 0;display:flex;flex-direction:column;gap:6px}
 .usch-seznam li{display:flex;align-items:center;gap:10px}.usch-seznam li span{flex:1}.usch-seznam li img,.usch-seznam li .ic{width:32px;height:32px}
 .kohout{color:#5fa0ff}
+/* 1.0-3-120 (hráči: „Čepel Černého rytíře není v truhle vidět“): tmavé věci (černěná ocel…) na tmavém podkladu splývaly –
+   ikony v seznamech věcí mají světlou pergamenovou dlaždici jako ve výbavě */
+.item > img.icon.malovana{background:radial-gradient(circle at 50% 40%,#f3e6c4,#d8bf8c);border-radius:6px;padding:3px}
+.kus-st.legend{color:#3a2508;background:linear-gradient(#ffe39a,#d9a640);border-color:#b8862a;font-weight:600}

@@ -143,10 +143,11 @@ const kusAttr = (i) => i && i.kus != null ? ` data-kus="${esc(String(i.kus))}"${
 /** Počet pro řádek bez posuvníku: u konkrétního kusu jen jeho počet (jinak by šel celý stoh). */
 const kolikRadek = (b) => { const it = b.closest(".item"), r = it && it.querySelector("[data-kolik]"); return r ? +r.value : (it && it.dataset.q ? +it.dataset.q : 1); };   // 1.0-3-47: řádek bez posuvníku = 1 kus (dřív „vše“)
 const kusTag = (i) => (i && i.jmeno ? ` <span class="kus-jmeno">„${esc(i.jmeno)}“</span>` : "") + kusTag0(i);   // 1.0-3-73: pojmenovaný výrobek
-const kusTag0 = (i) => i && i.kus != null ? (Number(i.enh) ? ` <span class="kus-st">+${Number(i.enh)}</span>`
-    : (!i.color || i.color === "Přírodní") && !(i.wear < 100) ? ` <span class="kus-st obyc">${esc(L(["obyčejná", "plain"]))}</span>` : "")
+const jeLegenda = (id) => (((S.me && S.me.vzacnost) || {}).legendy || []).includes(id);   // 1.0-3-120 (Pavel): legenda má štítek „legendární“
+const kusTag0 = (i) => (i && jeLegenda(i.id) ? ` <span class="kus-st legend">${esc(L(["legendární", "legendary"]))}</span>` : "") + (i && i.kus != null ? (Number(i.enh) ? ` <span class="kus-st">+${Number(i.enh)}</span>`
+    : (!i.color || i.color === "Přírodní") && !(i.wear < 100) && !jeLegenda(i.id) ? ` <span class="kus-st obyc">${esc(L(["obyčejná", "plain"]))}</span>` : "")
   + (i.color && i.color !== "Přírodní" ? barvaStitek(i.color, i.hex || "") : "")
-  + (i.wear != null && i.wear < 100 ? ` <span class="kus-st ${i.wear <= 0 ? "rozb" : "opotr"}">${esc(i.wear <= 0 ? L(["rozbitá", "broken"]) : i.wear + " %")}</span>` : "") : "";
+  + (i.wear != null && i.wear < 100 ? ` <span class="kus-st ${i.wear <= 0 ? "rozb" : "opotr"}">${esc(i.wear <= 0 ? L(["rozbitá", "broken"]) : i.wear + " %")}</span>` : "") : "");
 const KUS = { pristi: null };
 document.addEventListener("click", (e) => { const k = e.target && e.target.closest ? e.target.closest("[data-kus]") : null; KUS.pristi = k ? k.dataset.kus : null; }, true);
 
