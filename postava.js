@@ -38,7 +38,7 @@ const Postava = (() => {
   // jinak je kryje maska helma-<x>-skryva.webp (vlasy pod čepicí a nad jejím okrajem), věneček sedí na vlasech bez masky.
   const SKRYJE_VLASY = new Set(["krouzkova-kukla", "bascinet", "velka", "rytirsky-helm", "barbuta", "bascinet-s-psi-kuklou", "batvat", "havirska"]);
   const SKRYJE_VOUSY = new Set(["velka", "rytirsky-helm", "bascinet-s-psi-kuklou"]);   // 1.0-3-77 (Pavel): psí kukla má zavřené hledí
-  const VOUSY_POD = new Set(["bascinet", "krouzkova-kukla"]);   // 1.0-3-77 (Pavel: „vousy přes helmu“): vousy pod kroužkovým závěsem, vidět jen v otvoru obličeje
+  const VOUSY_POD = new Set(["bascinet", "krouzkova-kukla", "barbuta"]);   // 1.0-3-112 (Pavel: „pořád ten knír“): barbuta má otvor do T – vousy jen v něm   // 1.0-3-77 (Pavel: „vousy přes helmu“): vousy pod kroužkovým závěsem, vidět jen v otvoru obličeje
   const PLAST = { "Cestovní plášť": "cestovni", "Lehký plášť": "lehky", "Vlněný plášť s kápí": "vlneny-s-kapi", "Kožešinový plášť": "kozesinovy", "Plášť s kápí a lemem": "s-kapi-a-lemem",
     "Plášť nočních cest": "nocnich-cest", "Plášť s hermelínovým lemem": "s-hermelinem" };   // 1.0-3-73
   const STIN_CLS = new Set(["odev", "zbroj", "plast", "helma"]);

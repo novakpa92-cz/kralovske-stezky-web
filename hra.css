@@ -4244,7 +4244,7 @@ html.mobil #vyzvy-panel{bottom:76px;right:8px;left:8px;max-width:none}
 .adm-post-fig .figura{position:absolute;inset:0}
 .adm-post-eq{margin:.3em 0;padding-left:1.1em;font-size:.92rem}.adm-post-eq small{color:var(--dim);display:inline-block;min-width:4.5em}
 .adm-post-x{position:absolute;right:8px;top:6px;border:0;background:none;font-size:1.2rem;cursor:var(--k-klik);color:inherit}
-@media (max-width:640px){.adm-post{grid-template-columns:1fr}.adm-post-fig{max-height:52vh}}
+@media (max-width:640px){.adm-post{grid-template-columns:1fr}.adm-post-fig{aspect-ratio:auto;height:48vh;width:32vh;max-width:100%;justify-self:center}}   /* 1.0-3-112: poměr + strop výšky dělal v okně prázdný pruh (prosvítala stránka) */
 .adm-post .muted{color:#6b5233}.adm-post-t h2{text-align:left;margin:0 0 .2em}.adm-post-t p{margin:.45em 0}
 
 /* 1.0-3-6: útržky map po oblastech v deníku */
