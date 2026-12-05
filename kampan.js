@@ -280,29 +280,49 @@ function kpPokoj(R, M) {
     ${M.nasel.length ? `<p class="kp-nasel">🔎 Stopy: ${esc(M.nasel.join(" · "))}</p>` : ""}${ost ? `<div class="kp-ostatni">${ost}</div>` : ""}`;
 }
 
-function kpVyhen(R, M) {   // 1.0-3-32: tři fáze — rozpálit, kovat, kalit; zakázka a příhoda
+function kpVyhen(R, M) {   // 1.0-3-32: tři fáze — rozpálit, kovat, kalit; 1.0-3-113: přehlednější (cíl žáru, rada ke kroku, škála barev)
   const role = M.role || [];
-  const od = M.od || 62, doo = M.do || 78;
+  const od = M.od || 62, doo = M.do || 78, cil = M.cil_zar || 70;
   const barva = (p) => p == null ? "#333" : p < 35 ? "#5a1a10" : p < od - 4 ? "#b2321a" : p <= doo ? "#f3c232" : "#fff6d8";
   const BARVY = { "bílá": "#fff8e6", "žlutá": "#f6d24a", "slámová": "#e2b85c", "hnědá": "#8a5a2b", "fialová": "#7a4a8f", "modrá": "#3d5fa8", "šedá": "#777" };
-  const zar = M.zar == null ? `<div class="kp-skryto">žár vidí ${esc(M.kdo.mech || "")}</div>` : `<div class="kp-zar"><i class="pas"></i><i class="hod" style="height:${M.zar}%"></i></div><small>žár ${M.zar}</small>`;
-  const kov = M.faze === "kaleni"
-    ? (M.barva == null ? `<div class="kp-skryto">železo vidí ${esc(M.kdo.kladivo || "")}</div>` : `<div class="kp-pruh" style="--c:${BARVY[M.barva] || "#777"}"></div><small>železo je <b>${esc(M.barva)}</b></small>`)
-    : (M.pruh == null ? `<div class="kp-skryto">železo vidí ${esc(M.kdo.kladivo || "")}</div>` : `<div class="kp-pruh" style="--c:${barva(M.pruh)}"></div><small>${M.pruh < od ? "studené" : M.pruh <= doo ? "žluté — bij!" : "přehřáté"}</small>`);
   const z = M.zakazka || {};
-  const faze = { rozpal: "1 · Rozpálit výheň", kovani: "2 · Kování", kaleni: "3 · Kalení" }[M.faze] || "";
+  const ka = z.kalit === "voda" ? "vody" : "oleje";
+  // teploměr: v 1. kroku čára cíle, při kování zelený pás = žár, při kterém železo zůstává žluté
+  const zar = M.zar == null ? `<div class="kp-skryto">žár vidí ${esc(M.kdo.mech || "")}</div>`
+    : `<div class="kp-zar">${M.faze === "rozpal" ? `<i class="cil" style="bottom:${cil}%"><s>${cil}</s></i>` : M.faze === "kovani" ? `<i class="pas" style="bottom:${od}%;height:${doo - od}%"></i>` : ""}<i class="hod${M.faze === "rozpal" && M.zar >= cil ? " ok" : ""}" style="height:${M.zar}%"></i></div>
+      <small>žár <b>${M.zar}</b>${M.faze === "rozpal" ? ` / ${cil}` : ""}</small>`;
+  let kov;
+  if (M.faze === "kaleni") {
+    const rada = Object.keys(BARVY);
+    kov = M.barva == null ? `<div class="kp-skryto">železo vidí ${esc(M.kdo.kladivo || "")}</div>`
+      : `<div class="kp-pruh" style="--c:${BARVY[M.barva] || "#777"}"></div><small>železo je <b>${esc(M.barva)}</b></small>
+        <div class="kp-skala">${rada.map((b) => `<i class="${b === M.barva ? "ted" : ""}${b === z.barva ? " cil" : ""}" style="--c:${BARVY[b]}" title="${esc(b)}"></i>`).join("")}</div>`;
+  } else if (M.pruh == null) kov = `<div class="kp-skryto">železo vidí ${esc(M.kdo.kladivo || "")}</div>`;
+  else kov = `<div class="kp-pruh" style="--c:${barva(M.pruh)}"></div><small>${M.faze === "rozpal" ? "železo se nahřívá — zatím nebij"
+    : M.pruh < od ? "studené — dej do ohně" : M.pruh <= doo ? "<b>žluté — bij!</b>" : "přehřáté — počkej"}</small>`;
+  const kroky = [["rozpal", "Rozpálit"], ["kovani", "Kovat"], ["kaleni", "Kalit"]];
+  const fi = kroky.findIndex(([k]) => k === M.faze);
+  const rada = {
+    rozpal: `Měchem dostaň žár přes čáru <b>${cil}</b>. Teprve pak se dá kovat.${M.kolo < 4 ? " Stihneš-li to do 4. kola, Radim to ocení." : ""}`,
+    kovani: `Bij jen do <b>žlutého</b> železa. Studené vrať <b>do ohně</b>, přehřáté nech chvíli být. Žár drž v zeleném pásu. Zbývá <b>${Math.max(0, z.rany - M.dobre)}</b> ${Math.max(0, z.rany - M.dobre) === 1 ? "rána" : "ran"}.`,
+    kaleni: `Železo každé kolo chladne o barvu. Až bude <b>${esc(z.barva || "")}</b> (orámovaná), kal do <b>${ka}</b>.`,
+  }[M.faze] || "";
+  const zbyva = M.max_kol - M.kolo;
   const tl = [];
   if (M.udalost) {
     tl.push(`<div class="kp-vy-udalost"><p>${kmd(M.udalost.t)}</p>${M.udalost.ja ? `<span class="row">${M.udalost.volby.map(([k, t]) => `<button class="btn small" data-mini='{"udalost":"${k}"}'>${esc(t)}</button>`).join("")}</span>` : `<p class="muted">Rozhoduje ${esc(M.udalost.kdo)}…</p>`}</div>`);
   } else {
-    if (role.includes("mech") && M.faze !== "kaleni") tl.push(`<span class="row">Měch${M.zvoleno.mech ? " ✔" : ""}: <button class="btn small" data-mini='{"mech":"silne"}'>💨 Silně</button><button class="btn small" data-mini='{"mech":"slabe"}'>Slabě</button><button class="btn small" data-mini='{"mech":"nic"}'>Nechat</button></span>`);
-    if (role.includes("kladivo") && M.faze === "kovani") tl.push(`<span class="row">Kladivo${M.zvoleno.kladivo ? " ✔" : ""}: <button class="btn small primary" data-mini='{"kladivo":"uder"}'>🔨 Udeřit</button><button class="btn small" data-mini='{"kladivo":"ohen"}'>🔥 Do ohně</button><button class="btn small" data-mini='{"kladivo":"cekat"}'>Počkat</button></span>`);
-    if (role.includes("kladivo") && M.faze === "kaleni") tl.push(`<span class="row">Kalit: <button class="btn small primary" data-mini='{"kladivo":"voda"}'>💧 Do vody</button><button class="btn small primary" data-mini='{"kladivo":"olej"}'>🫗 Do oleje</button><button class="btn small" data-mini='{"kladivo":"cekat"}'>Ještě počkat</button></span>`);
-    if (role.includes("uhli") && M.faze !== "kaleni") tl.push(`<span class="row">Uhlí: <button class="btn small" data-mini='{"uhli":1}'>⚫ Přiložit</button></span>`);
+    if (role.includes("mech") && M.faze !== "kaleni") tl.push(`<span class="row kp-vy-rad"><span class="kp-vy-co">Měch${M.zvoleno.mech ? " ✔" : ""}</span><button class="btn small${M.faze === "rozpal" ? " primary" : ""}" data-mini='{"mech":"silne"}'>💨 Silně <small>+22 · 1 uhlí</small></button><button class="btn small" data-mini='{"mech":"slabe"}'>Slabě <small>+10</small></button><button class="btn small" data-mini='{"mech":"nic"}'>Nechat <small>−12</small></button></span>`);
+    if (role.includes("kladivo") && M.faze === "kovani") tl.push(`<span class="row kp-vy-rad"><span class="kp-vy-co">Kladivo${M.zvoleno.kladivo ? " ✔" : ""}</span><button class="btn small primary" data-mini='{"kladivo":"uder"}'>🔨 Udeřit</button><button class="btn small" data-mini='{"kladivo":"ohen"}'>🔥 Do ohně</button><button class="btn small" data-mini='{"kladivo":"cekat"}'>Počkat</button></span>`);
+    if (role.includes("kladivo") && M.faze === "kaleni") tl.push(`<span class="row kp-vy-rad"><span class="kp-vy-co">Kalit</span><button class="btn small primary" data-mini='{"kladivo":"voda"}'>💧 Do vody</button><button class="btn small primary" data-mini='{"kladivo":"olej"}'>🫗 Do oleje</button><button class="btn small" data-mini='{"kladivo":"cekat"}'>Ještě počkat</button></span>`);
+    if (role.includes("uhli") && M.faze !== "kaleni") tl.push(`<span class="row kp-vy-rad"><span class="kp-vy-co">Uhlí</span><button class="btn small" data-mini='{"uhli":1}'>⚫ Přiložit <small>+2 uhlí</small></button></span>`);
   }
-  return `<p class="kp-vy-zak">📜 Zakázka: <b>${esc(z.jm || "")}</b> — ${z.rany} dobrých ran, kalit do <b>${z.kalit === "voda" ? "vody" : "oleje"}</b>, až bude železo <b>${esc(z.barva || "")}</b>.</p>
+  return `<p class="kp-vy-zak">📜 <b>${esc(z.jm || "")}</b> — ${z.rany} dobrých ran, kalit do <b>${ka}</b>, až bude železo <b>${esc(z.barva || "")}</b>.</p>
+    <div class="kp-vy-kroky">${kroky.map(([k, t], i) => `<span class="${i < fi ? "hotovo" : i === fi ? "ted" : ""}">${i + 1}. ${t}</span>`).join("")}
+      <span class="kp-vy-kola${zbyva <= 3 ? " malo" : ""}">zbývá ${zbyva} ${zbyva === 1 ? "kolo" : zbyva < 5 ? "kola" : "kol"}</span></div>
+    <p class="kp-vy-rada">${rada}</p>
     <div class="kp-vyhen-scena" style="--obr:url('${kobr("kampan/kp-vyhen")}')"><div class="kp-vy-sl">${zar}</div><div class="kp-vy-kov">${kov}</div>
-      <div class="kp-vy-stav"><b>${faze}</b> · kolo ${M.kolo + 1}/${M.max_kol} · rány <b>${M.dobre}/${z.rany}</b>${M.kazy ? ` · kazy ${M.kazy}/3` : ""} · uhlí ${M.uhli}</div></div>
+      <div class="kp-vy-stav">rány <b>${M.dobre}/${z.rany}</b>${M.kazy ? ` · kazy <b>${M.kazy}</b>/3` : ""} · uhlí ${M.uhli}</div></div>
     ${tl.length ? `<div class="kp-vy-tl">${tl.join("")}</div>` : `<p class="muted">Měch: ${esc(M.kdo.mech || "")} · kladivo: ${esc(M.kdo.kladivo || "")}${M.kdo.uhli ? " · uhlí: " + esc(M.kdo.uhli) : ""}</p>`}`;
 }
 

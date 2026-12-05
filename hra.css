@@ -2800,8 +2800,13 @@ html.mobil .vyp-priprava .vp-list .vp-volba small{font-size:.78rem;line-height:1
 html.mobil .vyp-priprava .vp-sk-hl{margin:8px 0 6px}
 html.mobil .vyp-priprava .vp-sk-hl small{display:none}
 html.mobil .vyp-priprava>p.dim{display:none}
-html.mobil .vyp-priprava .vp-start{position:sticky;bottom:calc(var(--nav-h,64px) + 6px);z-index:5;margin-top:10px;display:flex;gap:8px;flex-wrap:wrap}
-html.mobil .vyp-priprava .vp-start .btn{flex:1 1 100%;min-height:52px}
+html.mobil .vyp-priprava .vp-start{position:static;margin-top:10px;display:flex;gap:8px;flex-wrap:nowrap}
+html.mobil .vyp-priprava .vp-start .btn{flex:1 1 0;min-height:48px;min-width:0;padding-left:8px;padding-right:8px;font-size:1.05rem}
+html.mobil .vyp-priprava .vp-start .vp-dal:not(:only-child){background:#2b2115;color:#f3d9a0;border-color:var(--gold)}
+html.mobil #view .vyp-priprava .vp-list .vp-volby:has(> [data-diff]){grid-template-columns:1fr!important;gap:6px}
+html.mobil #view .vyp-priprava .vp-list .vp-nahled[data-diff]{flex-direction:row!important;min-height:0}
+html.mobil #view .vyp-priprava .vp-list .vp-nahled[data-diff] .vl-obr{width:34%!important;flex:0 0 34%;height:auto!important;min-height:84px;border-bottom:0!important;border-right:1px solid #6b5228!important}
+html.mobil #view .vyp-priprava .vp-list .vp-nahled[data-diff] .vl-txt{justify-content:center;padding:6px 10px!important;gap:1px}
 html.mobil .vyp-priprava .vp-start span{display:none}
 html.mobil #view[data-tab="vyprava"] .scene.live{height:110px!important;min-height:0!important}
 html.mobil #view[data-tab="vyprava"] .scene-cap p{display:none}
@@ -4199,12 +4204,26 @@ html.mobil .hk-schop .hk-vlastnost p{font-size:.95rem}
 .kp-vy-sl,.kp-vy-kov{display:flex;flex-direction:column;align-items:center;gap:4px;background:#120c08cc;border-radius:8px;padding:8px;color:var(--muted);font-size:.8rem}
 .kp-vy-kov{justify-self:center;align-self:end;width:min(260px,80%)}
 .kp-zar{position:relative;width:26px;height:160px;border-radius:13px;background:#1c140a;border:1px solid var(--line2);overflow:hidden}
-.kp-zar .pas{position:absolute;left:0;right:0;bottom:50%;height:25%;background:#7fa35a55;border-top:1px dashed var(--green);border-bottom:1px dashed var(--green)}
+.kp-zar .pas{position:absolute;left:0;right:0;bottom:62%;height:16%;background:#7fa35a55;border-top:1px dashed var(--green);border-bottom:1px dashed var(--green);z-index:2}
+.kp-zar .cil{position:absolute;left:0;right:0;height:0;border-top:2px solid #9ae07a;z-index:2}
+.kp-zar .cil s{position:absolute;right:-1px;top:-9px;font-size:.62rem;text-decoration:none;color:#c9f0b0;background:#120c08;padding:0 2px;border-radius:3px}
+.kp-zar .hod.ok{background:linear-gradient(#fff2a0,#e8a02a);box-shadow:0 0 10px #ffd25a}
 .kp-zar .hod{position:absolute;left:3px;right:3px;bottom:0;border-radius:10px;background:linear-gradient(#ffd25a,#e05a1a);transition:height .6s}
 .kp-pruh{width:100%;height:26px;border-radius:6px;background:var(--c);box-shadow:0 0 18px var(--c);transition:background .6s,box-shadow .6s}
 .kp-skryto{font-style:italic;text-align:center;padding:20px 4px}
 .kp-vy-stav{position:absolute;top:10px;right:12px;background:#120c08cc;padding:3px 10px;border-radius:6px;font-size:.88rem}
 .kp-vy-tl{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.kp-vy-rad{display:grid!important;grid-template-columns:4.4em repeat(3,1fr);align-items:stretch;gap:6px}.kp-vy-co{align-self:center;color:var(--muted)}
+.kp-vy-rad .btn{display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15;padding-left:4px;padding-right:4px;min-width:0}
+.kp-vy-rad .btn small{font-size:.7rem;opacity:.8;font-weight:400}
+.kp-vy-kroky{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:2px 0 4px;font-size:.85rem}
+.kp-vy-kroky span{border:1px solid var(--line2);border-radius:12px;padding:1px 9px;color:var(--muted)}
+.kp-vy-kroky span.ted{border-color:var(--gold);color:#f3d9a0;background:#2b2115;font-weight:600}
+.kp-vy-kroky span.hotovo{color:#9ae07a;border-color:#4d6b38;text-decoration:line-through;text-decoration-color:#9ae07a88}
+.kp-vy-kroky .kp-vy-kola{margin-left:auto;border:0}.kp-vy-kroky .kp-vy-kola.malo{color:#ff9a7a}
+.kp-vy-rada{margin:0 0 6px;padding:6px 10px;border-left:3px solid var(--gold);background:#2b211588;border-radius:4px;font-size:.92rem}
+.kp-skala{display:flex;gap:3px;margin-top:4px}.kp-skala i{width:18px;height:12px;border-radius:3px;background:var(--c);opacity:.55}
+.kp-skala i.ted{opacity:1;outline:2px solid #fff}.kp-skala i.cil{opacity:1;box-shadow:0 0 0 2px #9ae07a}
 .kp-vy-zak{margin:0 0 6px;font-size:.92rem}.kp-vy-udalost{border:1px solid var(--gold);border-radius:8px;padding:8px 10px;background:#2b2115}.kp-vy-udalost p{margin:0 0 6px}
 /* ulice */
 .kp-mesto{max-width:470px;margin:0 auto;display:grid;grid-template-columns:repeat(var(--w),1fr);gap:2px;border-radius:10px;padding:6px;background:linear-gradient(#1c160ee6,#1c160ee6),var(--obr) center/cover}

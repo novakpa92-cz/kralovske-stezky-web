@@ -113,7 +113,23 @@
   }
 
   const NADAVKY = ["Pojď blíž, ty smradlavej kozle!", "Moje bába tluče líp!", "To je všecko, co umíš?", "Utíkej domů za mámou!", "Ani prase bys nezapích!", "Šlapeš jak stará kobyla!"];
-  const NADAVKY_VLK = ["Hej, psisko! Ke mně!", "Pojď sem, ty prašivče!", "Kušnu! Ke mně, vlčku!"];
+  // 1.0-3-113 (Pavel: „na krysu postava volá pojď sem vlčku, zvířata dělají pchá“): provokace podle druhu zvířete
+  const NADAVKY_ZVIRE = {
+    vlk: ["Hej, prašivče! Ke mně!", "Pojď sem, vlčku!", "Kušnu, ty šedivá bestie!"],
+    pes: ["Hej, psisko! Ke mně!", "Kušnu, ty hladovej oříšku!", "Pojď sem, ty vořechu!"],
+    kanec: ["Pojď, ty čuníku!", "Hej, štětináči! Tady!", "Na mě, ty divoká svině!"],
+    medved: ["Pojď sem, ty chlupatej pecho!", "Hej, brumle! Tady jsem!", "Na mě, ty líná kožešino!"],
+    krysa: ["Pojď sem, ty potkane!", "Hej, ocasatá havěti!", "Ke mně, ty sklepní myšáku!"],
+    netopyr: ["Slez sem, ty kožená mucho!", "Hej, ty noční pištivče!"],
+    kocka: ["Čiči… tady, ty mrcho!", "Pojď, ty prskavá kočko!"],
+    fretka: ["Pojď sem, ty smradlavá lasice!", "Hej, ty kunovitej zloději!"],
+    liska: ["Pojď, ty zrzavá potvoro!", "Hej, lišáku! Tady jsem!"],
+    sokol: ["Slétni sem, ty pernatej zloději!", "Hej, ptáku! Tady!"],
+    havran: ["Pojď sem, ty černej krákoro!", "Hej, ty šibeniční ptáku!"],
+    sova: ["Slétni sem, ty houkalko!", "Hej, ty kulatá hlavo!"] };
+  const jeZvire = (t) => !!(t && (t.vlk || t.letec));
+  const NEVSIMA = { krysa: "(čmuchá dál)", netopyr: "(krouží dál)", kocka: "(olizuje si tlapu)", liska: "(ani neotočí čenich)", sokol: "(ignoruje tě)",
+    havran: "(ignoruje tě)", sova: "(ignoruje tě)", medved: "(ani se neotočí)", kanec: "(rýpe dál)" };
   const CTYRNOZEC = /vlk|vlč|divoč|kanec|medvěd|krys|netopýr|pes\b|psi|lišk|smečk|jelen|rys|kůň|býk|kanc/i;
   const TEZKY = /žoldnéř|rytíř|zbrojnoš|biřic|strážn|pán|hejtman|kapitán/i;
   // Obrázky nepřátel, které hledí doprava (ven z bojiště) — otočí se, aby hleděly na družinu. Zvěř je kreslená z boku hlavou vlevo.
@@ -328,11 +344,13 @@
       async proti(u) { u.st.proti = 1; zvuk("tasit"); await napriahni(u, 220, -.1); await sleep(250); u.lean = 0; },
       async provokace(u, t, ok) {
         await tween(200, (p) => { u.sy = 1 + .05 * Math.sin(p * Math.PI * 4); });
-        bublina(u, (t && t.vlk ? NADAVKY_VLK : NADAVKY)[r(t && t.vlk ? 3 : 6) - 1], "#f3e7cc", 1900); zvuk("posmech");
+        const nd = jeZvire(t) ? (NADAVKY_ZVIRE[t.druh] || NADAVKY_ZVIRE.vlk) : NADAVKY;
+        bublina(u, nd[r(nd.length) - 1], "#f3e7cc", 1900); zvuk("posmech");
         for (let i = 0; i < 3; i++) setTimeout(() => vlna(u.x + smer(u) * 40, hlava(u) + 30, "#f3e7cc66", 80 + i * 40, 3, 600), i * 140);
         await sleep(900);
-        if (t) { if (ok) { bublina(t, t.vlk ? "Vrrr!" : "Tebe si podám!", "#ff7a5a", 1300); FX.push({ typ: "vztek", t, zivot: 0, max: 1200 }); zvuk(t.vlk ? "vrcet" : "rev"); }
-          else { bublina(t, "Pchá.", "#b59f7a", 1100); if (!t.vlk) zvuk("posmech"); } }
+        if (t) { const zv = jeZvire(t), d = DRUHY[t.druh] || DRUHY.vlk;
+          if (ok) { bublina(t, zv ? d.krik : "Tebe si podám!", "#ff7a5a", 1300); FX.push({ typ: "vztek", t, zivot: 0, max: 1200 }); if (zv) hlas(t, "rev", { vol: .9 }); else zvuk("rev"); }
+          else { bublina(t, zv ? (NEVSIMA[t.druh] || "(nevšímá si tě)") : "Pchá.", "#b59f7a", 1100); if (!zv) zvuk("posmech"); } }
         u.sy = 1; await sleep(600);
       },
       async odpocinek(u) {
