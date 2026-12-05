@@ -130,6 +130,7 @@
   const jeZvire = (t) => !!(t && (t.vlk || t.letec));
   const NEVSIMA = { krysa: "(čmuchá dál)", netopyr: "(krouží dál)", kocka: "(olizuje si tlapu)", liska: "(ani neotočí čenich)", sokol: "(ignoruje tě)",
     havran: "(ignoruje tě)", sova: "(ignoruje tě)", medved: "(ani se neotočí)", kanec: "(rýpe dál)" };
+  const LETCI = /netopýr|havran|vrán|sov[ay]?\b|sokol|jestřáb|orel|supí|výr\b/i;   // 1.0-3-118: nepřátelé, kteří létají
   const CTYRNOZEC = /vlk|vlč|divoč|kanec|medvěd|krys|netopýr|pes\b|psi|lišk|smečk|jelen|rys|kůň|býk|kanc/i;
   const TEZKY = /žoldnéř|rytíř|zbrojnoš|biřic|strážn|pán|hejtman|kapitán/i;
   // Obrázky nepřátel, které hledí doprava (ven z bojiště) — otočí se, aby hleděly na družinu. Zvěř je kreslená z boku hlavou vlevo.
@@ -175,8 +176,8 @@
         cast({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 2, g: .25, barva, typ, vel: 2 + Math.random() * 3, max: 350 + Math.random() * 300 }); }
     }
     const prach = (x, n = 14, barva = "#b79a72") => { for (let i = 0; i < n; i++) cast({ x: x + (Math.random() - .5) * 60, y: ZEM - 4, vx: (Math.random() - .5) * 5, vy: -Math.random() * 2.5, g: -.01, barva, typ: "mrak", vel: 10 + Math.random() * 16, max: 700 + Math.random() * 400, a: .5 }); };
-    const hlava = (u) => ZEM - u.vys * u.sy + u.yo;
-    const stred = (u) => ZEM - u.vys * .55 + u.yo;
+    const hlava = (u) => ZEM - u.vys * u.sy + u.yo - (u.letec ? 150 : 0);   // 1.0-3-118: letci (netopýr, pták) jsou ve vzduchu – zásahy míří k nim
+    const stred = (u) => ZEM - u.vys * .55 + u.yo - (u.letec ? 150 : 0);
     const smer = (u) => u.dir || (u.strana === "d" ? 1 : -1);
     const cislo = (t, text, barva, vel = 46) => FX.push({ typ: "cislo", x: t.x + (Math.random() - .5) * 30, y: hlava(t) - 10, text, barva, vel, zivot: 0, max: 1300 });
     const bublina = (u, text, barva = "#f3e7cc", max = 1800) => FX.push({ typ: "bublina", u, text, barva, zivot: 0, max: Math.max(max + 1200, 2600 + String(text).length * 85) });
@@ -409,10 +410,11 @@
       (e.units || []).forEach((x) => {
         const id = "n:" + x.j; zive.add(id);
         let u = najdi(id);
-        const zvire = !x.clovek && CTYRNOZEC.test(x.name);
+        const zvire = !x.clovek && CTYRNOZEC.test(x.name) && !/krysař|medvědář|vlkodlak/i.test(x.name);   // 1.0-3-118: Krysař je člověk
+        const letec = !x.clovek && LETCI.test(x.name);    // 1.0-3-118 (Pavel: „netopýr by měl létat, ne být u země“)
         if (!u) { u = { id, j: x.j, strana: "n", slot: x.pos ?? POLI - 1, x: slotX(x.pos ?? POLI - 1), yo: 0, lean: 0, alpha: 1, sy: 1, flash: 0, st: {}, mrtvy: false }; U.push(u); }
         const boss = !!x.boss;
-        Object.assign(u, { jm: jmeno(x.name), hp: x.health, max: x.max_health, vlk: zvire, druh: zvire ? druhJmena(x.name) : "", pohled: zvire ? "L" : HLEDI_VPRAVO.test(x.name) ? "R" : "",
+        Object.assign(u, { jm: jmeno(x.name), hp: x.health, max: x.max_health, vlk: zvire || letec, letec, druh: zvire || letec ? druhJmena(x.name) : "", pohled: zvire ? "L" : HLEDI_VPRAVO.test(x.name) ? "R" : "",
           src: x.obraz || (opt.obrazNepritele ? opt.obrazNepritele(x) : ""), vys: (zvire ? (/medvěd/i.test(x.name) ? (boss ? 320 : 270) : boss ? 200 : 165) : (boss ? 300 : 272)) * mer, tezky: TEZKY.test(x.name), boss,
           zamer: x.intent || "", cil: x.cil || "", znacka: x.znacka, odkryt: x.odkryt, noha: x.noha, nuz: /lapka|zbojník|zloděj|ničema/i.test(x.name) });
         if (!anim) { if (x.pos != null) { u.slot = x.pos; u.x = slotX(x.pos); } u.mrtvy = false; u.alpha = 1; u.lean = 0; u.yo = 0; u.dir = 0; }

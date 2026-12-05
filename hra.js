@@ -993,6 +993,15 @@ function render() {
 // 1.0-3-59 (přehlednost): Postava + Výbava + Mazlíček = jedna záložka; nahoře jeden pás místo záložek v záložkách
 function postavaPas(view) {
   if (!S.me || !S.me.has_character || view.querySelector(".pp-pas")) return;
+  // 1.0-3-118 (Pavel: „panel Vzhled až otazník organizovaněji a vizuálně líp“): na telefonu jedna řada karet s ikonou
+  const ik = (d) => `<svg class="pp-ik" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+  const PP_IK = {
+    "hero:vzhled": ik("M12 2.5a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM4.5 21c0-4.4 3.4-8 7.5-8s7.5 3.6 7.5 8z"),
+    "hero:stav": ik("M5 3h14v18H5zM8 7.5h8M8 11.5h8M8 15.5h5"),
+    "hero:schop": ik("M12 2l2.6 6.3 6.8.5-5.2 4.4 1.6 6.6L12 16.3 6.2 19.8l1.6-6.6L2.6 8.8l6.8-.5z"),
+    "bag": ik("M12 2.5l8 3v6c0 5-3.5 8.6-8 10-4.5-1.4-8-5-8-10v-6z"),
+    "pet": ik("M7 10a2 2 0 1 1 0-4 2 2 0 0 1 0 4zM17 10a2 2 0 1 1 0-4 2 2 0 0 1 0 4zM10 6.5a2 2 0 1 1 0-4 2 2 0 0 1 0 4zM14 6.5a2 2 0 1 1 0-4 2 2 0 0 1 0 4zM12 11c3 0 5.5 3.4 5.5 6 0 2-1.6 3-3.2 3-1 0-1.5-.6-2.3-.6s-1.3.6-2.3.6c-1.6 0-3.2-1-3.2-3 0-2.6 2.5-6 5.5-6z"),
+  };
   const m = S.me, P = m.profil || {};
   const Z = m.zvirata || [], hlad = Z.some((z) => z.hungry) || [P.pet, P.pet2].some((x) => x && x.hungry);
   const U = P.ucinky || [];
@@ -1007,7 +1016,7 @@ function postavaPas(view) {
   if (HERO.karta === "dov" || HERO.karta === "uc") HERO.karta = HERO.karta === "dov" ? "schop" : "stav";
   const akt = S.tab === "hero" ? "hero:" + HERO.karta : S.tab;
   const pas = h(`<nav class="pp-pas" aria-label="${esc(L(["Postava", "Character"]))}">${pol.map(([k, n, z]) =>
-    `<button type="button" data-pp="${k}" class="${k === akt ? "on" : ""}">${esc(n)}${z}</button>`).join("")}<button type="button" class="pp-napoveda" data-pp-help title="${esc(L(["Nápověda k této obrazovce", "Help"]))}">[?]</button></nav>`).firstElementChild;
+    `<button type="button" data-pp="${k}" class="${k === akt ? "on" : ""}">${mob ? PP_IK[k] || "" : ""}<span class="pp-n">${esc(n)}</span>${z}</button>`).join("")}<button type="button" class="pp-napoveda" data-pp-help title="${esc(L(["Nápověda k této obrazovce", "Help"]))}">[?]</button></nav>`).firstElementChild;
   view.prepend(pas);
   pas.querySelector("[data-pp-help]").onclick = () => napovedaObrazovky(akt);
   pas.querySelectorAll("[data-pp]").forEach((b) => b.onclick = () => {
@@ -8057,6 +8066,22 @@ function drobnaHtml(d) {
     <span>„${esc(d.veta)}“ <b>${esc(co)}</b> · ${esc(L([`vztah +${d.odmena}, ${d.grose} gr.`, `relation +${d.odmena}, ${d.grose} gr.`]))}</span>
     ${d.stav === "nelze" ? `<em>${esc(d.pozn)}</em>` : d.stav === "prijata" ? `<em>${esc(L(["Počítá se jen to, co získáš sám po přijetí — ne koupené ani darované.", "Only what you gather yourself counts."]))}</em>` : ""}${akce}</div>`;
 }
+/** 1.0-3-118: mlynářova úschova pro ty, kdo četli Pašeráckou mapu – věci, kam se zloděj nedostane (desátek z ceny). */
+async function uschovaKresli(box) {
+  let r; try { r = await call("uschova", {}, true); } catch { return; }
+  const U = r.uschova; if (!U || !box.isConnected) return;
+  let el = box.parentElement.querySelector(".uschova-panel");
+  if (!el) { el = document.createElement("div"); el.className = "panel uschova-panel"; box.after(el); }
+  el.innerHTML = `<h3>${esc(L(["Úschova u mlynáře", "The miller's safekeeping"]))} <small class="muted">${U.veci.length}/${U.druhu}</small></h3>
+    <p class="muted">${esc(L(["Mlynář mrkne: „Mouku ti nedám, mlčení ano.“ Co tu necháš, žádný zloděj nenajde. Při uložení bere desátek z ceny věci, vydá zadarmo.", "Safe from thieves; a tithe on deposit."]))}</p>
+    ${U.veci.length ? `<ul class="usch-seznam">${U.veci.map((v) => `<li>${icon(v.id)}<span>${esc(v.id)} ×${v.count}</span><button class="btn small" data-usch-ven="${esc(v.id)}">${esc(L(["Vyzvednout", "Take"]))}</button></li>`).join("")}</ul>` : `<p class="muted small">${esc(L(["Zatím tu nic nemáš.", "Nothing stored."]))}</p>`}
+    ${U.nesu.length ? `<div class="vl-form usch-vlozit"><label>${esc(L(["Schovat", "Store"]))} <select id="usch-co">${U.nesu.map((v) => `<option value="${esc(v.id)}" data-max="${v.count}">${esc(v.id)} (${v.count}) · ${esc(L(["desátek ", "fee "]) + v.poplatek)} gr./ks</option>`).join("")}</select></label>
+      <label>${esc(L(["Kusů", "Qty"]))} <input type="number" id="usch-q" min="1" value="1"></label><button class="btn primary" id="usch-ok">${esc(L(["Dát mlynáři", "Give"]))}</button></div>` : ""}`;
+  const hotovo = async (op, data) => { try { const x = await call(op, data); if (x.zprava) toast(x.zprava); if (x.me) S.me = x.me; uschovaKresli(box); } catch {} };
+  el.querySelectorAll("[data-usch-ven]").forEach((b) => b.onclick = () => hotovo("uschova_vybrat", { item: b.dataset.uschVen }));
+  const ok = el.querySelector("#usch-ok"); if (ok) ok.onclick = () => hotovo("uschova_vlozit", { item: el.querySelector("#usch-co").value, qty: el.querySelector("#usch-q").value });
+  loadIcons(U.veci.map((v) => v.id));
+}
 VIEWS.obchod = async (view) => {
   const shopId = S.arg;
   if (!shopId) { presmeruj("misto/trziste"); return; }   // 1.0-3-59: obchod bez obchodníka → tržiště
@@ -8081,6 +8106,7 @@ VIEWS.obchod = async (view) => {
   const box = $("#shop");
   if (!box || S.arg !== shopId) return;
   view.querySelector(".scene-cap h2").textContent = data.name;
+  if (shopId === "Mlynář") uschovaKresli(box);   // 1.0-3-118: pašerácká mapa – mlynářova úschova
   if (data.vztah) {   // r27-42: vztah s obchodníkem — proč je cena jiná (nebo proč s tebou nemluví)
     const V = data.vztah;
     // 1.0-1: vztah obchodníka k tobě je v hlavičce obchodu (mezi měšcem a hledáním)
@@ -8122,7 +8148,7 @@ VIEWS.obchod = async (view) => {
     const ik = hxv ? `<span class="ikona-barva${/zbroj|štít|stit/i.test(i.slot_name || "") ? " kov" : ""}" style="--b:${hxv};--m:url('${IMG_BASE}predmety/ikony/${Postava.slug(i.id)}.webp')">${icon(i.id)}<i></i></span>` : icon(i.id);
     return `<div class="item${i.level > lvl ? " nad-ur" : ""}">${obTip(i, ik)}
       <div><div class="nm">${esc(i.name)}${i.level > lvl ? `<span class="tag lock">${esc(t("from_level", i.level))}</span>` : ""}${i.objednavka ? `<span class="tag ok" title="${esc(L(["Vyprodané — obchodník ti ho objedná díky dobrému vztahu", "Sold out — ordered for you"]))}">${esc(L(["na objednávku", "to order"]))}</span>` : ""}${i.vyprodano ? `<span class="tag lock">${esc(L(["vyprodáno", "sold out"]))}</span>` : ""}</div>
-      <div class="meta">${esc(i.slot_name)}${i.fx ? ` · <b class="fx">${esc(i.fx)}</b>` : ""}${i.count ? " · " + esc(t("have", i.count)) : ""}${i.sklad != null && !i.vyprodano ? " · " + esc(L(["skladem ", "in stock "]) + i.sklad) : ""}</div>${statyHtml(i)}</div>
+      <div class="meta">${esc(i.slot_name)}${i.fx ? ` · <b class="fx">${esc(i.fx)}</b>` : ""}${i.count ? " · " + esc(t("have", i.count)) : ""}${i.sklad != null && !i.vyprodano ? " · " + esc(L(["skladem ", "in stock "]) + i.sklad) : ""}${i.tajne ? ` · <b class="kohout">${esc(L(["jen pro modrého kohouta", "for the blue rooster only"]))}</b>` : ""}</div>${statyHtml(i)}</div>
       <div class="acts">${i.vyprodano ? "" : mnoz(Math.min(mx, i.sklad != null && !i.objednavka ? i.sklad : mx), cena(i))}<span class="price" data-cena-txt>${esc(t("coins", cena(i)))}</span>${i.sipka ? `<span class="cena-sipka ${i.sipka === "▲" ? "nahoru" : "dolu"}" title="${esc(i.sipka_proc || "")}">${i.sipka}</span>` : ""}
         <button class="btn small primary" data-buy="${esc(i.id)}"${i.colors ? ` data-barva="${esc(zvol[i.id] || "Přírodní")}"` : ""}${i.vyprodano || i.level > lvl || cena(i) > S.me.coins ? " disabled" : ""}>${esc(t("buy"))}</button></div>
       ${i.colors ? (() => { const c = zvol[i.id] || "Přírodní", hx = i.colors[c];

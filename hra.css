@@ -6262,3 +6262,22 @@ html.mp-otevreno,html.mp-otevreno body{overflow:hidden}
 /* 1.0-3-117 (hráč Ranger: „nesprávné osvětlení sídla bratrstva v noci“): tvrz na mapě je nad noční vrstvou – ztmaví se sama jako zbytek mapy */
 .stage.is-night .mapa-vr.stala:not(.h){filter:brightness(.4) saturate(.7) contrast(1.05)}
 .stage.is-eve .mapa-vr.stala:not(.h){filter:brightness(.78) saturate(.9)}
+
+/* 1.0-3-118 (Pavel): karty postavy na telefonu – jedna řada s ikonami, nápověda jako pečeť na konci řady */
+html.mobil .pp-pas{display:grid!important;grid-template-columns:1fr 1fr 1.3fr 1fr 1.1fr 42px;flex-wrap:nowrap;align-items:stretch;padding:0;border-radius:6px;
+  background:linear-gradient(#22170d,#140d07);border:1px solid #8a6a3c;box-shadow:0 4px 14px #0008,inset 0 1px 0 #ffffff10}
+html.mobil .pp-pas button:not(.pp-napoveda){flex:none;max-width:none;min-width:0;display:flex;flex-direction:column;gap:3px;padding:8px 2px 7px;border:0;border-right:1px solid #8a6a3c40;
+  font-family:var(--serif);font-size:clamp(9.5px,2.6vw,11.5px);letter-spacing:-.01em;text-transform:none;position:relative;color:#c9ad7a;white-space:nowrap;overflow:visible}
+html.mobil .pp-pas button:nth-last-child(2){border-left:0;border-right:0}
+html.mobil .pp-pas .pp-n{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+html.mobil .pp-pas .pp-ik{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round;opacity:.85}
+html.mobil .pp-pas button.on{background:linear-gradient(#e9cf8f,#c9a55a);color:#2b1d12;border-radius:4px;margin:3px 1px;box-shadow:0 2px 6px #0006}
+html.mobil .pp-pas button.on .pp-ik{opacity:1;stroke-width:1.9}
+html.mobil .pp-pas .pp-zn{position:absolute;top:2px;right:4px}
+html.mobil .pp-pas .pp-napoveda{grid-column:6;align-self:center;justify-self:center;margin:0!important;width:36px!important;height:36px!important;min-width:36px}
+
+/* 1.0-3-118: pašerácká mapa – úschova u mlynáře, tajné zboží pašeráka */
+.uschova-panel{margin-top:14px}.uschova-panel h3 small{font-size:.8rem}
+.usch-seznam{list-style:none;padding:0;margin:8px 0;display:flex;flex-direction:column;gap:6px}
+.usch-seznam li{display:flex;align-items:center;gap:10px}.usch-seznam li span{flex:1}.usch-seznam li img,.usch-seznam li .ic{width:32px;height:32px}
+.kohout{color:#5fa0ff}
