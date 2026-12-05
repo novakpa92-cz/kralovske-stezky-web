@@ -6259,3 +6259,6 @@ html.mp-otevreno,html.mp-otevreno body{overflow:hidden}
 /* 1.0-3-116: tlačítko ± u záporných čísel v adminu (telefonní klávesnice nemá minus) */
 .adm-zn-r{display:flex;gap:6px;align-items:stretch}.adm-zn-r input{flex:1;min-width:5em}
 .adm-pm{min-width:44px;font-size:1.2rem;font-weight:700}
+/* 1.0-3-117 (hráč Ranger: „nesprávné osvětlení sídla bratrstva v noci“): tvrz na mapě je nad noční vrstvou – ztmaví se sama jako zbytek mapy */
+.stage.is-night .mapa-vr.stala:not(.h){filter:brightness(.4) saturate(.7) contrast(1.05)}
+.stage.is-eve .mapa-vr.stala:not(.h){filter:brightness(.78) saturate(.9)}

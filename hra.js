@@ -1483,6 +1483,12 @@ VIEWS.admin = async (view) => {
           <label class="siroky">Jak se to hráči ukáže <input id="a-pm-d" maxlength="60" placeholder="např. požehnání svaté Barbory / kletba" value="${esc(vy && vy.postih ? vy.postih.duvod || "" : "")}"></label>
           <button class="btn primary" data-hr="postih">Nastavit</button></div>
           <span>Kladné = bonus, záporné = postih. Obojí 0 a „Nastavit“ zruší. Hráč ho vidí v účincích postavy.</span></div>
+        <div class="vl-box"><small>Kletba${vy && vy.postih && vy.postih.kletba ? ` (teď ${esc(vy.postih.duvod || "kletba")}${vy.postih.zbyva_h ? `, ještě ${vy.postih.zbyva_h} h` : ""})` : ""}</small>
+          <div class="vl-form"><label>Síla <select id="a-kl-st"><option value="1">kletba (−1)</option><option value="2">těžká kletba (−2)</option><option value="3">strašlivá kletba (−3)</option></select></label>
+          <label>Na kolik hodin <input type="number" id="a-kl-h" min="0.5" step="0.5" value="24"></label>
+          <label class="siroky">Zpráva hráči <textarea id="a-kl-z" rows="2" maxlength="600" placeholder="Pán Bůh viděl, co jsi provedl. Jeho trest tě stihne."></textarea></label>
+          <button class="btn danger" data-hr="kletba">Uvalit kletbu</button><button class="btn" data-hr="kletba_sejmout">Sejmout</button></div>
+          <span>Hráči vyskočí zpráva. Kletba ubere k útoku, zkouškám i obraně, hráč ji vidí v účincích postavy.</span></div>
         <div class="vl-box"><small>Stav zbraně${vy && vy.zbran ? ` — ${esc(vy.zbran)} ${vy.zbran_stav} %` : " — nemá v ruce zbraň"}</small>
           <div class="vl-form"><label>Věc (prázdné = zbraň v ruce) <input id="a-zb-it" autocomplete="off" placeholder="${esc(vy && vy.zbran ? vy.zbran : "")}"></label>
           <label>Procent <input type="number" id="a-zb-n" min="0" max="100" value="20"></label>
@@ -1564,6 +1570,7 @@ VIEWS.admin = async (view) => {
     if (co === "povest" || co === "povest_nastavit") data.pocet = $("#a-pov").value;   // 1.0-3-66
     if (co === "zivoty" || co === "zivoty_nastavit") data.pocet = $("#a-hp").value;   // 1.0-3-115
     if (co === "postih") { data.atk = $("#a-pm-a").value; data.dfn = $("#a-pm-o").value; data.hodiny = $("#a-pm-h").value; data.duvod = $("#a-pm-d").value; }
+    if (co === "kletba" || co === "kletba_sejmout") { data.stupen = $("#a-kl-st").value; data.hodiny = $("#a-kl-h").value; data.zprava = $("#a-kl-z").value; }   // 1.0-3-117
     if (co.startsWith("zbran_")) { data.predmet = $("#a-zb-it").value; data.pocet = $("#a-zb-n").value; }
     if (co === "nemoc") { data.nemoc = $("#a-nem").value; data.stupen = $("#a-nem-st").value; }   // 1.0-3-18
     if (!confirm(`Opravdu upravit hráče ${$("#a-hrac").selectedOptions[0].text.split(" · ")[0]}?`)) return;
