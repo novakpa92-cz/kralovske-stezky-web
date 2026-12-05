@@ -3321,8 +3321,13 @@ VIEWS.lekce = async (view) => {
       const pr = Math.min(100, 100 * k.xp / Math.max(1, k.need));
       // 1.0-3-59: lekce je zrychlení (nemusíš mít plnou praxi); strop dovednosti roste s úrovní postavy
       const strop = k.strop != null && k.lvl >= k.strop;
-      const stav = strop ? L([`Víc teď nepobereš — strop roste s úrovní (teď ${k.strop}).`, `Capped by your level (${k.strop}).`])
-        : k.lekci_konec ? L(["Víc tě nenaučí — dál jen praxí.", "Practice only from here."])
+      // 1.0-3-108 (Pavel: „jasnější hlášku“): proč to dál nejde a co s tím
+      const ur = (S.me && S.me.level) || 1, urDalsi = (k.strop - 1) * 3, PRAXE = { lockpicking: "páčením zámků na výpravách", smithing: "prací v kovárně",
+        herbal: "výrobou v apatyce a sběrem bylin", mining: "těžbou v dole", woodcut: "kácením dřeva", farming: "prací na poli", hunting: "lovem", firstaid: "ošetřováním",
+        tracking: "stopováním na výpravách", riding: "jízdou na koni", cooking: "vařením", fishing: "rybařením" }[k.key] || "prací";
+      const dnes = k.dnes && k.lvl >= 5 ? L([" Dnes ti už bod přibyl — další nejdřív zítra (herní den).", " Already raised today."]) : "";
+      const stav = strop ? L([`Strop ${k.strop}: víc teď nepobereš. Strop roste s úrovní postavy — další bod půjde od úrovně ${urDalsi} (máš ${ur}).`, `Capped at ${k.strop} by your level; next point from level ${urDalsi}.`])
+        : k.lekci_konec ? L([`Lekce učí jen do 3. Dál roste jen praxí (${PRAXE}): ${k.xp}/${k.need} — s plnou praxí přibude bod sám, od 5 nejvýš jeden za herní den (strop teď ${k.strop}).`, `Lessons end at 3; practice ${k.xp}/${k.need}.`]) + dnes
         : L([`Praxe ${k.xp}/${k.need} — bod přijde sám, lekce ho dá hned.`, `Practice ${k.xp}/${k.need} — a lesson grants the point now.`]);
       k.plna = true; k.dnes = false; if (strop) k.lekci_konec = true;
       return `<div class="nm-sluzba${k.jen ? " ne" : ""}"><span class="nm-obr">${IMG(M[3])}</span><div><b>${esc(k.jm + " " + k.lvl + "/" + k.max)}</b>
@@ -4126,7 +4131,7 @@ VIEWS.denik = async (view) => {
     box.innerHTML = `<p class="kapitola">${esc(L(["Kapitola IV", "Chapter IV"]))}</p><h3 class="dk-nadpis">${esc(L(["Mapy", "Maps"]))}</h3>
       <p class="muted small">${esc(L(["Mapy oblastí koupíš u písaře. Každá oblast má svoje útržky mapy (4–6 kusů). Až jich máš dost, slož si je tady do mapy pokladu — složit jde až 10 útržků a každý navíc dělá poklad bohatší. Po vykopání pokladu mapa zmizí.", "Buy area maps from the scribe. Each area has its own map scraps; three scraps of an area make its treasure map."]))}</p>
       ${roztrhaneMapy(D)}
-      ${(D.utrzky_oblasti || []).length ? `<div class="dk-utrzky">${D.utrzky_oblasti.map((u) => `<div class="dk-utrzek${u.n >= (u.treba || 6) ? " plno" : ""}${u.poklad ? " poklad" : ""}"><img alt="" src="${IMG_BASE}predmety/ikony/${Postava.slug(u.item)}.webp" data-nahrada="${IMG_BASE}predmety/ikony/utrzek-mapy-k-pokladu.webp"><span><b>${esc(u.name)}</b><small>${esc(u.poklad ? L(["mapa pokladu hotová", "treasure map ready"]) : L(["útržky ", "scraps "]) + Math.min(u.n, (u.treba || 6)) + " / " + (u.treba || 6))}${u.n > (u.treba || 6) && !u.poklad ? esc(L([" (+" + (Math.min(10, u.n) - (u.treba || 6)) + " navíc → bohatší poklad)", ""])) : ""}</small></span></div>`).join("")}</div>` : ""}
+      ${(D.utrzky_oblasti || []).length ? `<div class="dk-utrzky">${D.utrzky_oblasti.map((u) => `<div class="dk-utrzek${u.n >= (u.treba || 6) ? " plno" : ""}${u.poklad ? " poklad" : ""}"><img alt="" src="${IMG_BASE}predmety/ikony/${Postava.slug(u.item)}.webp" data-nahrada="${IMG_BASE}predmety/ikony/utrzek-mapy-k-pokladu.webp"><span><b>${esc(u.name)}</b><small>${esc(u.poklad ? L(["mapa pokladu hotová", "treasure map ready"]) : L(["útržky ", "scraps "]) + Math.min(u.n, (u.treba || 6)) + " / " + (u.treba || 6))}${u.n > (u.treba || 6) && !u.poklad ? esc(L([" (+" + (Math.min(10, u.n) - (u.treba || 6)) + " navíc → bohatší poklad)", ""])) : ""}</small>${!u.obr && !u.poklad && u.n >= (u.treba || 6) ? `<button class="btn primary small" data-sloz="${esc(u.key)}">${esc(L(["Složit mapu", "Assemble the map"]))}</button>` : ""}</span></div>`).join("")}</div>` : ""}
       ${M.length ? [...new Set(M.map((m) => m.name))].map((loc) => `<section class="dk-kat dk-mapa-kat"><h4>${esc(loc)}</h4><div class="mapy">${M.filter((m) => m.name === loc).map((m) => `<button class="mapa-karta${m.kind === "poklad" ? " poklad" : ""}" data-mapa="${esc(m.key)}" data-poklad="${m.kind === "poklad" ? 1 : ""}">
           <b>${esc(m.kind === "poklad" ? L(["Mapa pokladu", "Treasure map"]) : L(["Mapa oblasti", "Area map"]))}</b>
           <small>${esc(m.kind === "poklad" ? L(["poklad leží u: ", "buried at: "]) + m.spot + L([" · vezmi lopatu", " · bring a shovel"]) : m.name)}</small></button>`).join("")}</div>
@@ -4154,6 +4159,11 @@ VIEWS.denik = async (view) => {
           o.querySelector("[data-ok]").onclick = () => { o.remove(); render(); };
         } catch { o.remove(); }
       };
+      if (!u.obr) {   // 1.0-3-108 (hráči: „nejde složit mapa“ – Posázaví a Pirkštejn nemají malovanou mapu): složit rovnou, bez skládačky
+        const o = document.createElement("div"); o.className = "rekap-obal skl-obal";
+        o.innerHTML = `<div class="rekap vyp-pergamen skl"><h2>${esc(L(["Skládáš mapu…", "Assembling…"]))}</h2></div>`;
+        document.body.appendChild(o); hotovo(o); return;
+      }
       skladacka(u, hotovo);
     });
 

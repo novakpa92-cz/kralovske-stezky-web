@@ -115,7 +115,8 @@
     const dotyk = document.documentElement.classList.contains("mobil");   // 1.0-3-105 (Pavel: „neuznává moje ťuknutí“): na dotyk širší okno
     const udeř = (now, naCil) => { if (!cil) return; const fz = clamp((now - start) / perioda, 0, 2), d = Math.abs(fz - 1), k = dotyk ? 1.7 : 1;
       let sk = d < 0.07 * k ? 1 : d < 0.16 * k ? 0.7 : d < 0.28 * k ? 0.35 : 0;
-      if (naCil && !sk && fz > 0.45) sk = 0.35;                       // trefa přímo do zlatého kroužku se počítá aspoň jako „ujelo“ body += sk; n++; uder = now;
+      if (naCil && !sk && fz > 0.45) sk = 0.35;                       // trefa přímo do zlatého kroužku se počítá aspoň jako „ujelo“
+      body += sk; n++; uder = now;   // 1.0-3-108: tohle se v 1.0-3-107 omylem ocitlo v komentáři → zásahy se nepočítaly
       zpr = sk >= 1 ? L(["Přesně!", "Perfect!"]) : sk >= 0.7 ? L(["Dobře", "Good"]) : sk ? L(["Ujelo", "Off"]) : L(["Vedle", "Miss"]); zprT = now;
       const r = P.c.getBoundingClientRect(); mpFx(sk ? "zasah" : "vedle", { x: r.left + cil[0] * r.width, y: r.top + cil[1] * r.height });
       Zvuk.sfx(sk ? (f.zvuk || "kovadlina") : "klik"); poc.textContent = n + " / " + N;
