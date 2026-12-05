@@ -8797,7 +8797,12 @@ function jevVejdi() {
   if (!naVysku && t.top < r.bottom - 10) { vs.style.removeProperty("width"); vs.style.removeProperty("aspect-ratio"); if (JEV.scena) JEV.scena.pomer(.5625); return; }   // telefon na šířku: panel vedle jeviště
   const nad = r.top + scrollY, mezera = Math.max(0, t.top - r.bottom), rodic = vs.parentElement.clientWidth;
   const obsah = [...telo.children].filter((e) => e.offsetParent).reduce((a, e) => a + e.offsetHeight, 0) + 6 * Math.max(0, telo.children.length - 1);   // telo může být natažené – počítá se jen obsah
-  const vyska = innerHeight - nad - mezera - obsah - 18;
+  let vyska = innerHeight - nad - mezera - obsah - 18;
+  if (naVysku) {   // 1.0-3-109 (Pavel: jeviště jednou normální, jednou přes tlačítka): během boje se jeviště jen zmenšuje – když na chvíli chybí panely, nenaroste
+    const kl = innerWidth + "x" + innerHeight;
+    if (JEV.vyskaKl !== kl || JEV.vyskaMin == null) { JEV.vyskaKl = kl; JEV.vyskaMin = vyska; } else JEV.vyskaMin = Math.min(JEV.vyskaMin, vyska);
+    vyska = Math.max(rodic * 0.55, JEV.vyskaMin);
+  }
   if (naVysku) {
     vs.style.setProperty("width", rodic + "px", "important");
     const h = JEV.scena ? JEV.scena.pomer(vyska / rodic) : 720;
@@ -8811,7 +8816,7 @@ function jevVejdi() {
 }
 addEventListener("resize", () => requestAnimationFrame(jevVejdi));
 const JEV_RO = typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => requestAnimationFrame(jevVejdi)) : null;
-function jevKonec() { document.documentElement.classList.remove("boj-jev"); if (JEV.scena) JEV.scena.znic(); if (JEV.host) JEV.host.remove(); JEV.scena = null; JEV.host = null; JEV.klic = ""; JEV.nacita = null; }
+function jevKonec() { JEV.vyskaMin = null; document.documentElement.classList.remove("boj-jev"); if (JEV.scena) JEV.scena.znic(); if (JEV.host) JEV.host.remove(); JEV.scena = null; JEV.host = null; JEV.klic = ""; JEV.nacita = null; }
 const JEV_DALSI = { useitem: ["brasna", ["Brašna", "Bag"]], flee: ["utek", ["Útěk", "Flee"]], flee_no: ["utok", ["Bojovat dál", "Keep fighting"]], withdraw: ["utek", ["Ustoupit", "Withdraw"]], panel: ["ruka", ["Družina", "Party"]] };
 function jevDalsi(m) {
   return (m.controls || []).filter((c) => JEV_DALSI[String(c.id).split(":").pop()]).map((c) => {

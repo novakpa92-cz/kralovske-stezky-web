@@ -299,21 +299,20 @@
   MP_TYPY.nalozit = (sc, ovl, t, f, dalsi, setStop) => {
     const RUDA = f.ruda || ["Stříbrná ruda", "Železná ruda"], HLUS = f.hlusina || ["Kámen"];
     const N = 8 + Math.round(t * 4);
-    const kusy = Array.from({ length: N }, (_, i) => { const r = i < Math.ceil(N * 0.45) ? 1 : 0; return { r, jm: r ? RUDA[Math.floor(Math.random() * RUDA.length)] : HLUS[Math.floor(Math.random() * HLUS.length)], v: null,
+    const kusy = Array.from({ length: N }, (_, i) => { const r = i < Math.ceil(N * 0.45) ? 1 : 0; return { r, jm: r ? RUDA[Math.floor(Math.random() * RUDA.length)] : HLUS[Math.floor(Math.random() * HLUS.length)], v: 0,   // 1.0-3-109: co nenaložíš, jde samo na haldu
       rot: Math.round((Math.random() - .5) * 50), sc: (0.85 + Math.random() * 0.3).toFixed(2) }; }).sort(() => Math.random() - 0.5);
     sc.innerHTML = `<div class="nl"><div class="nl-hromada">${kusy.map((k, i) => `<button type="button" class="nl-kus" data-i="${i}" style="--r:${k.rot}deg;--s:${k.sc}">
         <img alt="" src="${ICON_SRC(k.jm)}"><em></em></button>`).join("")}</div>
       <div class="nl-cile"><div class="nl-cil voz"><b>🛒 ${esc(L(["Do vozíku", "Into the cart"]))}</b><span data-n="1">0</span></div>
         <div class="nl-cil halda"><b>🪨 ${esc(L(["Na haldu", "On the heap"]))}</b><span data-n="0">0</span></div></div>
-      <div class="nl-ovl"><small class="muted">${esc(L(["Klikni na kus: poprvé → do vozíku, podruhé → na haldu, potřetí zpět na hromadu.", "Click: cart → heap → back."]))}</small>
-        <button type="button" class="btn primary nl-hotovo" disabled>${esc(L(["Hotovo — odvézt", "Done"]))}</button></div></div>`;
+      <div class="nl-ovl"><small class="muted">${esc(L(["Ťukni na rudu → do vozíku (znovu ťukni → zpět). Co nenaložíš, jde samo na haldu.", "Tap ore to load it; the rest goes on the heap."]))}</small>
+        <button type="button" class="btn primary nl-hotovo">${esc(L(["Hotovo — odvézt", "Done"]))}</button></div></div>`;
     pokyn(ovl, ["Z rubání je hromada kamení. Rudu naložíš do vozíku, hlušinu vyhodíš na haldu. Ruda se leskne nebo má rezavou či stříbrnou barvu; hlušina je matná šedá. Nespěchej — vybírej.",
       "Load the ore into the cart, throw the waste on the heap. Ore shines or is rusty/silvery; waste is dull grey."]);
     const btns = [...sc.querySelectorAll(".nl-kus")], hot = sc.querySelector(".nl-hotovo");
-    const pocty = () => { sc.querySelector('[data-n="1"]').textContent = kusy.filter((k) => k.v === 1).length; sc.querySelector('[data-n="0"]').textContent = kusy.filter((k) => k.v === 0).length;
-      hot.disabled = kusy.some((k) => k.v === null); hot.textContent = hot.disabled ? L([`Rozhodni ještě ${kusy.filter((k) => k.v === null).length} kusů`, "Sort the rest"]) : L(["Hotovo — odvézt", "Done"]); };
-    btns.forEach((b) => b.onclick = () => { const k = kusy[+b.dataset.i]; k.v = k.v === null ? 1 : k.v === 1 ? 0 : null;
-      b.classList.toggle("voz", k.v === 1); b.classList.toggle("halda", k.v === 0); b.querySelector("em").textContent = k.v === 1 ? "🛒" : k.v === 0 ? "🪨" : "";
+    const pocty = () => { sc.querySelector('[data-n="1"]').textContent = kusy.filter((k) => k.v === 1).length; sc.querySelector('[data-n="0"]').textContent = kusy.filter((k) => k.v !== 1).length; };
+    btns.forEach((b) => b.onclick = () => { const k = kusy[+b.dataset.i]; k.v = k.v === 1 ? 0 : 1;
+      b.classList.toggle("voz", k.v === 1); b.querySelector("em").textContent = k.v === 1 ? "🛒" : "";
       Zvuk.sfx(k.v === 1 ? "kladivo" : "klik"); pocty(); });
     pocty();
     hot.onclick = () => { hot.disabled = true; let dobre = 0;
