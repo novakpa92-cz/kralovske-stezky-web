@@ -1467,18 +1467,18 @@ VIEWS.admin = async (view) => {
           <label>Text <textarea id="a-up-t" rows="3" maxlength="1500" placeholder="Co mu chceš vzkázat…"></textarea></label>
           <button class="btn primary" data-upoz="1">Poslat hráči</button><button class="btn" data-upoz="vsem">Poslat všem</button></div></div>
         <div class="vl-box"><small>Jméno</small><div class="vl-form"><label>Nové jméno (2–32 znaků) <input id="a-jm" maxlength="32" value="${esc(vy ? vy.name : "")}"></label><button class="btn primary" data-hr="jmeno">Přejmenovat</button></div></div>
-        <div class="vl-box"><small>Groše</small><div class="vl-form"><label>Počet (záporný ubere) <input type="number" id="a-gr" value="100"></label><button class="btn primary" data-hr="penize">Připsat</button></div></div>
+        <div class="vl-box"><small>Groše</small><div class="vl-form"><label>Počet (záporný ubere) <input type="number" class="adm-zn" id="a-gr" value="100"></label><button class="btn primary" data-hr="penize">Připsat</button></div></div>
         <div class="vl-box"><small>Zaseknutá výprava${vy && vy.vyprava ? " — " + esc(vy.vyprava) : ""}</small><div class="vl-form"><button class="btn primary" data-hr="uvolnit"${vy && vy.vyprava ? "" : " disabled"}>Vrátit do města</button></div>
           <span>Ukončí jeho výpravu návratem do města (bez ztrát z pádu, nález si nechá). V družině ho jen odebere, ostatní pokračují.</span></div>
-        <div class="vl-box"><small>Pověst (teď ${vy ? vy.povest ?? 0 : 0})</small><div class="vl-form"><label>Body (záporné uberou) <input type="number" id="a-pov" value="10"></label>
+        <div class="vl-box"><small>Pověst (teď ${vy ? vy.povest ?? 0 : 0})</small><div class="vl-form"><label>Body (záporné uberou) <input type="number" class="adm-zn" id="a-pov" value="10"></label>
           <button class="btn primary" data-hr="povest">Přidat</button><button class="btn" data-hr="povest_nastavit">Nastavit na</button></div>
           <span>V rozpisu pověsti se ukáže jako „úprava správcem“.</span></div>
-        <div class="vl-box"><small>Životy (teď ${vy ? vy.hp : 0} / ${vy ? vy.hp_max : 0})</small><div class="vl-form"><label>Počet (záporný ubere) <input type="number" id="a-hp" value="-5"></label>
+        <div class="vl-box"><small>Životy (teď ${vy ? vy.hp : 0} / ${vy ? vy.hp_max : 0})</small><div class="vl-form"><label>Počet (záporný ubere) <input type="number" class="adm-zn" id="a-hp" value="-5"></label>
           <button class="btn primary" data-hr="zivoty">Přidat / ubrat</button><button class="btn" data-hr="zivoty_nastavit">Nastavit na</button></div>
           <span>Nejméně 1, nejvýš plné životy.</span></div>
         <div class="vl-box"><small>Bonus / postih${vy && vy.postih && (vy.postih.atk || vy.postih.dfn) ? ` (teď útok ${vy.postih.atk > 0 ? "+" : ""}${vy.postih.atk}, obrana ${vy.postih.dfn > 0 ? "+" : ""}${vy.postih.dfn}${vy.postih.zbyva_h ? `, ještě ${vy.postih.zbyva_h} h` : ""})` : ""}</small>
-          <div class="vl-form"><label>Útok a zkoušky (−5…+5) <input type="number" id="a-pm-a" min="-5" max="5" value="${vy && vy.postih ? vy.postih.atk || 0 : 0}"></label>
-          <label>Obrana (−5…+5) <input type="number" id="a-pm-o" min="-5" max="5" value="${vy && vy.postih ? vy.postih.dfn || 0 : 0}"></label>
+          <div class="vl-form"><label>Útok a zkoušky (−5…+5) <select id="a-pm-a">${[5,4,3,2,1,0,-1,-2,-3,-4,-5].map((n) => `<option value="${n}"${n === (vy && vy.postih ? vy.postih.atk || 0 : 0) ? " selected" : ""}>${n > 0 ? "+" + n : n < 0 ? "−" + -n : "0"}</option>`).join("")}</select></label>
+          <label>Obrana (−5…+5) <select id="a-pm-o">${[5,4,3,2,1,0,-1,-2,-3,-4,-5].map((n) => `<option value="${n}"${n === (vy && vy.postih ? vy.postih.dfn || 0 : 0) ? " selected" : ""}>${n > 0 ? "+" + n : n < 0 ? "−" + -n : "0"}</option>`).join("")}</select></label>
           <label>Na kolik hodin (0 = do zrušení) <input type="number" id="a-pm-h" min="0" step="0.5" value="${vy && vy.postih && vy.postih.zbyva_h ? vy.postih.zbyva_h : 24}"></label>
           <label class="siroky">Jak se to hráči ukáže <input id="a-pm-d" maxlength="60" placeholder="např. požehnání svaté Barbory / kletba" value="${esc(vy && vy.postih ? vy.postih.duvod || "" : "")}"></label>
           <button class="btn primary" data-hr="postih">Nastavit</button></div>
@@ -1535,6 +1535,11 @@ VIEWS.admin = async (view) => {
     try { msg(await call("admin", { action: "datum", data })); await obnov(); } catch {}
   };
   const ah = $("#a-hrac"); if (ah) ah.onchange = () => { ADM.hrac = ah.value; render(); };
+  // 1.0-3-116 (Pavel: „nemůžu udělat minus“): číselná klávesnice na telefonu nemá minus – tlačítko ± u polí, která berou i záporná čísla
+  view.querySelectorAll("input.adm-zn").forEach((inp) => { if (inp.parentElement?.classList.contains("adm-zn-r")) return;
+    const b = document.createElement("button"); b.type = "button"; b.className = "btn small adm-pm"; b.textContent = "±"; b.title = "Změnit znaménko";
+    b.onclick = () => { const v = Number(inp.value) || 0; inp.value = String(-v); };
+    const w = document.createElement("span"); w.className = "adm-zn-r"; inp.before(w); w.append(inp, b); });
   view.querySelectorAll("[data-adm-post]").forEach((b) => b.onclick = () => admPostava(b.dataset.admPost));   // 1.0-3-3
   { const b = $("#a-oz-ok"); if (b) b.onclick = async () => {   // 1.0-3-52: oznámení na Discord
     const text = ($("#a-oz-t").value || "").trim();

@@ -6255,3 +6255,7 @@ html.mobil .vyp.v2.jev .jev-popis h3{font-size:13.5px!important;white-space:nowr
 .mp-okno .mp{background:linear-gradient(#2a1a0e,#1a1008);border:1px solid #8a6a3c;border-radius:12px;padding:12px 8px;box-shadow:0 10px 40px #000}
 .mp-okno .mp-zacit{min-width:220px;font-size:1.15rem;padding:12px 20px}
 html.mp-otevreno,html.mp-otevreno body{overflow:hidden}
+
+/* 1.0-3-116: tlačítko ± u záporných čísel v adminu (telefonní klávesnice nemá minus) */
+.adm-zn-r{display:flex;gap:6px;align-items:stretch}.adm-zn-r input{flex:1;min-width:5em}
+.adm-pm{min-width:44px;font-size:1.2rem;font-weight:700}
