@@ -3464,6 +3464,21 @@ VIEWS.vydaje = async (view) => {
   try { kresli((await call("vydaje")).vydaje); } catch { /* chyba v toastu */ }
 };
 
+const UTR = { pro: [] };
+function utrataHtml(U, hoste) {   // 1.0-3-119 (hráč TheStenly): pozvat celou hospodu / vybrané – pijí na můj účet
+  if (!U) return "";
+  const cas = (ts) => new Date(ts * 1000).toLocaleTimeString("cs-CZ", { hour: "2-digit", minute: "2-digit" });
+  const smim = (U.smim || []).map((u) => `<li>🍺 <b>${esc(u.jm)}</b> ${esc(L([`platí rundu – zbývá ${u.zbyva} gr., do ${cas(u.do)}. Vypil jsi ${u.moje_vypito}/${U.max_na_hosta}.`, `pays a round – ${u.zbyva} gr. left.`]))}</li>`).join("");
+  const moje = U.moje ? `<p>${esc(L([`Tvoje útrata: zbývá ${U.moje.zbyva} z ${U.moje.limit} gr., propito ${U.moje.celkem} gr., platí do ${cas(U.moje.do)} · pijí: ${U.moje.pro ? U.moje.pro.join(", ") : "všichni"}.`, `Your tab: ${U.moje.zbyva} gr. left.`]))}</p>
+      <button class="btn" id="ut-zavrit">${esc(L(["Zavřít útratu a vzít zbytek", "Close the tab"]))}</button>`
+    : `<p class="muted small">${esc(L([`Slož u hostinského zálohu a ostatní si objednávají na tvůj účet (každý nejvýš ${U.max_na_hosta} nápojů). Co se nevypije, dostaneš zpátky.`, "Leave a deposit; others drink on your tab."]))}</p>
+      <div class="hoste"><button class="chip${UTR.pro.length ? "" : " on"}" data-ut-pro="">${esc(L(["Celá hospoda", "Everyone"]))}</button>
+        ${(hoste || []).map((x) => `<button class="chip${UTR.pro.includes(x.id) ? " on" : ""}" data-ut-pro="${esc(x.id)}">${esc(x.name)}</button>`).join("")}</div>
+      <div class="vl-form"><label>${esc(L(["Záloha (gr.)", "Deposit"]))} <input type="number" id="ut-lim" min="${U.limit[0]}" max="${U.limit[1]}" value="100"></label>
+        <label>${esc(L(["Na jak dlouho", "For how long"]))} <select id="ut-h"><option value="1">1 h</option><option value="2" selected>2 h</option><option value="3">3 h</option><option value="4">${esc(L(["celý večer (4 h)", "4 h"]))}</option></select></label>
+        <button class="btn primary" id="ut-ok">${esc(L(["Platím rundu!", "Pay a round!"]))}</button></div>`;
+  return `<div class="sect">${esc(L(["Runda na můj účet", "A round on me"]))}</div>${smim ? `<ul class="pozvani">${smim}</ul>` : ""}${moje}`;
+}
 VIEWS.napoje = async (view) => {
   view.replaceChildren(h(`${sceneHead("mesto-hostinec", L(["Nalévárna", "The taproom"]), L(["Hostinský: „Co to bude? A pro koho?“", "Innkeeper: \"What'll it be? And for whom?\""]), true)}
     <div id="napoje" class="napoje"><div class="panel empty">…</div></div>
@@ -3485,23 +3500,32 @@ VIEWS.napoje = async (view) => {
           <div class="items">${r.napoje.map((n) => `<div class="item">${icon(n.id)}
             <div><div class="nm">${esc(n.name)}</div><div class="meta">${n.fx ? `<b class="fx">${esc(n.fx)}</b>` : esc(L(["síla ", "strength "]) + "+" + n.sila + " %")}</div></div>
             <div class="acts"><span class="price">${esc(t("coins", n.price))}</span>
-              <button class="btn small primary" data-pij="${esc(n.id)}"${n.price > r.coins ? " disabled" : ""}>${esc(host ? L(["Pozvat", "Treat"]) : L(["Vypít", "Drink"]))}</button></div></div>`).join("")}</div></div>
+              <button class="btn small primary" data-pij="${esc(n.id)}"${n.price > r.coins && (host || !((r.utrata || {}).smim || []).some((u) => u.zbyva >= n.price && u.moje_vypito < r.utrata.max_na_hosta)) ? " disabled" : ""}>${esc(host ? L(["Pozvat", "Treat"]) : L(["Vypít", "Drink"]))}</button></div></div>`).join("")}</div></div>
         <div class="panel"><h3>${esc(L(["Pozvat na žejdlík", "Treat a player"]))}</h3>
           <p class="muted small">${esc(L(["Vyber hosta a pak nápoj vlevo. Platíš ty, pije on — a v hospodských řečech se to ozve.", "Pick a guest, then a drink. You pay, they drink."]))}</p>
           <div class="hoste"><button class="chip${host ? "" : " on"}" data-host="">${esc(L(["Nikoho — piju sám", "Nobody — for me"]))}</button>
           ${r.hoste.map((x) => `<button class="chip${host === x.id ? " on" : ""}" data-host="${esc(x.id)}"><i class="tecka-on"></i>${esc(x.name)} <small>${x.level}</small></button>`).join("")}</div>
           ${r.hoste.length ? "" : `<p class="muted small">${esc(L(["Nikdo další teď ve hře není — pozvat jde jen hráče, kteří jsou zrovna ve hře.", "Nobody else is in the game right now."]))}</p>`}
+          ${utrataHtml(r.utrata, r.hoste)}
           ${r.pozvani.length ? `<div class="sect">${esc(L(["Naposledy tě pozvali", "Recently treated by"]))}</div><ul class="pozvani">${r.pozvani.map((p) => `<li><b>${esc(p.od)}</b> — ${esc(p.napoj)}</li>`).join("")}</ul>` : ""}
         </div></div>`;
     loadIcons(r.napoje.map((n) => n.id));
     vejdiObchod(".napoje .truhla-sloupce .items, .napoje .hoste");   // r27-41: stránka se neposouvá, jen seznam nápojů
     box.querySelectorAll("[data-host]").forEach((b) => b.onclick = () => { host = b.dataset.host; kresli(); });
+    // 1.0-3-119: runda pro hospodu – útrata na můj účet
+    box.querySelectorAll("[data-ut-pro]").forEach((b) => b.onclick = () => { const id = b.dataset.utPro; UTR.pro = id ? (UTR.pro.includes(id) ? UTR.pro.filter((x) => x !== id) : [...UTR.pro, id]) : []; kresli(); });
+    const uo = box.querySelector("#ut-ok"); if (uo) uo.onclick = async () => {
+      const limit = Number(box.querySelector("#ut-lim").value) || 0, hodiny = Number(box.querySelector("#ut-h").value) || 2;
+      if (!confirm(L([`Složit u hostinského zálohu ${limit} gr.? Co se nevypije, dostaneš zpátky.`, `Deposit ${limit} gr.?`]))) return;
+      try { const x = await call("utrata_otevrit", { limit, hodiny, pro: UTR.pro }); toast(x.zprava); r.utrata = x.utrata; r.coins = x.me ? x.me.coins : r.coins - limit; UTR.pro = []; kresli(); } catch {} };
+    const uz = box.querySelector("#ut-zavrit"); if (uz) uz.onclick = async () => {
+      try { const x = await call("utrata_zavrit"); toast(x.zprava); r.utrata = x.utrata; if (x.me) r.coins = x.me.coins; kresli(); } catch {} };
     box.querySelectorAll("[data-pij]").forEach((b) => b.onclick = () => {
       b.disabled = true;
       call("napit", { drink: b.dataset.pij, target: host || null }).then((x) => {
         Zvuk.sfx("mince");
-        toast(x.pending ? L([`Pozvání pro ${x.guest} odešlo — zaplatíš, až ho přijme.`, `Invitation sent to ${x.guest}.`]) : x.treat ? L([`${x.guest} si připíjí ${x.drink.toLowerCase()} na tvůj účet.`, `${x.guest} drinks on you.`]) : L([`Na zdraví! Opilost ${x.level} %`, `Cheers! Drunkenness ${x.level} %`]) + (x.stage && !x.treat ? " · " + x.stage : ""));
-        Object.assign(O, x.opilost); r.coins -= x.price; kresli();
+        toast(x.na_ucet ? L([`Na zdraví! Platí ${x.na_ucet}.`, `Cheers! ${x.na_ucet} pays.`]) : x.pending ? L([`Pozvání pro ${x.guest} odešlo — zaplatíš, až ho přijme.`, `Invitation sent to ${x.guest}.`]) : x.treat ? L([`${x.guest} si připíjí ${x.drink.toLowerCase()} na tvůj účet.`, `${x.guest} drinks on you.`]) : L([`Na zdraví! Opilost ${x.level} %`, `Cheers! Drunkenness ${x.level} %`]) + (x.stage && !x.treat ? " · " + x.stage : ""));
+        Object.assign(O, x.opilost); r.coins -= x.price; if (x.utrata) r.utrata = x.utrata; kresli();
       }).catch(() => { b.disabled = false; });
     });
   };
