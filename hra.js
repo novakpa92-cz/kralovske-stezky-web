@@ -8809,7 +8809,8 @@ function jevVejdi() {
     vs.style.setProperty("aspect-ratio", `1280 / ${h}`, "important");
   } else {
     vs.style.removeProperty("aspect-ratio"); if (JEV.scena) JEV.scena.pomer(.5625);
-    const w = Math.max(Math.min(rodic, 280), Math.min(rodic, 1400, vyska * 16 / 9));
+    // 1.0-3-111 (hráč: na širokém monitoru drobné jeviště při „Čeká se na ostatní…“): na PC nikdy pod polovinu šířky okna
+    const w = Math.max(Math.min(rodic, 1400, Math.max(280, innerWidth * 0.5)), Math.min(rodic, 1400, vyska * 16 / 9));
     if (Math.abs(w - r.width) > 2) vs.style.setProperty("width", Math.floor(w) + "px", "important");
   }
   if (scrollY > 0 && document.documentElement.scrollHeight <= innerHeight + 4) scrollTo(0, 0);
