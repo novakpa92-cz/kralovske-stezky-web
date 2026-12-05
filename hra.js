@@ -1473,6 +1473,21 @@ VIEWS.admin = async (view) => {
         <div class="vl-box"><small>Pověst (teď ${vy ? vy.povest ?? 0 : 0})</small><div class="vl-form"><label>Body (záporné uberou) <input type="number" id="a-pov" value="10"></label>
           <button class="btn primary" data-hr="povest">Přidat</button><button class="btn" data-hr="povest_nastavit">Nastavit na</button></div>
           <span>V rozpisu pověsti se ukáže jako „úprava správcem“.</span></div>
+        <div class="vl-box"><small>Životy (teď ${vy ? vy.hp : 0} / ${vy ? vy.hp_max : 0})</small><div class="vl-form"><label>Počet (záporný ubere) <input type="number" id="a-hp" value="-5"></label>
+          <button class="btn primary" data-hr="zivoty">Přidat / ubrat</button><button class="btn" data-hr="zivoty_nastavit">Nastavit na</button></div>
+          <span>Nejméně 1, nejvýš plné životy.</span></div>
+        <div class="vl-box"><small>Bonus / postih${vy && vy.postih && (vy.postih.atk || vy.postih.dfn) ? ` (teď útok ${vy.postih.atk > 0 ? "+" : ""}${vy.postih.atk}, obrana ${vy.postih.dfn > 0 ? "+" : ""}${vy.postih.dfn}${vy.postih.zbyva_h ? `, ještě ${vy.postih.zbyva_h} h` : ""})` : ""}</small>
+          <div class="vl-form"><label>Útok a zkoušky (−5…+5) <input type="number" id="a-pm-a" min="-5" max="5" value="${vy && vy.postih ? vy.postih.atk || 0 : 0}"></label>
+          <label>Obrana (−5…+5) <input type="number" id="a-pm-o" min="-5" max="5" value="${vy && vy.postih ? vy.postih.dfn || 0 : 0}"></label>
+          <label>Na kolik hodin (0 = do zrušení) <input type="number" id="a-pm-h" min="0" step="0.5" value="${vy && vy.postih && vy.postih.zbyva_h ? vy.postih.zbyva_h : 24}"></label>
+          <label class="siroky">Jak se to hráči ukáže <input id="a-pm-d" maxlength="60" placeholder="např. požehnání svaté Barbory / kletba" value="${esc(vy && vy.postih ? vy.postih.duvod || "" : "")}"></label>
+          <button class="btn primary" data-hr="postih">Nastavit</button></div>
+          <span>Kladné = bonus, záporné = postih. Obojí 0 a „Nastavit“ zruší. Hráč ho vidí v účincích postavy.</span></div>
+        <div class="vl-box"><small>Stav zbraně${vy && vy.zbran ? ` — ${esc(vy.zbran)} ${vy.zbran_stav} %` : " — nemá v ruce zbraň"}</small>
+          <div class="vl-form"><label>Věc (prázdné = zbraň v ruce) <input id="a-zb-it" autocomplete="off" placeholder="${esc(vy && vy.zbran ? vy.zbran : "")}"></label>
+          <label>Procent <input type="number" id="a-zb-n" min="0" max="100" value="20"></label>
+          <button class="btn" data-hr="zbran_poskodit">Poškodit o</button><button class="btn" data-hr="zbran_nastavit">Nastavit na</button><button class="btn primary" data-hr="zbran_opravit">Opravit</button></div>
+          <span>0 % = rozbitá (velký postih), pod 40 % postih k útoku.</span></div>
         <div class="vl-box adm-it-box"><small>Předmět</small><div class="vl-form"><label>Předmět <input id="a-it" autocomplete="off" placeholder="začni psát…"></label>
           <label>Kusů <input type="number" id="a-it-n" min="1" max="99" value="1"></label><button class="btn primary" data-hr="predmet">Dát</button></div></div>
         <div class="vl-box"><small>Původ</small><div class="vl-form"><label>Původ <select id="a-pv">${Object.entries(r.puvody || {}).map(([k, n]) => `<option value="${k}"${vy && vy.origin === k ? " selected" : ""}>${esc(n)}</option>`).join("")}</select></label><button class="btn primary" data-hr="puvod">Nastavit</button></div></div>
@@ -1542,6 +1557,9 @@ VIEWS.admin = async (view) => {
     if (co === "jmeno") data.jmeno = $("#a-jm").value;   // 1.0-3-46
     if (co === "xp") data.pocet = $("#a-xp").value;
     if (co === "povest" || co === "povest_nastavit") data.pocet = $("#a-pov").value;   // 1.0-3-66
+    if (co === "zivoty" || co === "zivoty_nastavit") data.pocet = $("#a-hp").value;   // 1.0-3-115
+    if (co === "postih") { data.atk = $("#a-pm-a").value; data.dfn = $("#a-pm-o").value; data.hodiny = $("#a-pm-h").value; data.duvod = $("#a-pm-d").value; }
+    if (co.startsWith("zbran_")) { data.predmet = $("#a-zb-it").value; data.pocet = $("#a-zb-n").value; }
     if (co === "nemoc") { data.nemoc = $("#a-nem").value; data.stupen = $("#a-nem-st").value; }   // 1.0-3-18
     if (!confirm(`Opravdu upravit hráče ${$("#a-hrac").selectedOptions[0].text.split(" · ")[0]}?`)) return;
     try { msg(await call("admin", { action: "hrac", data })); await call("me", {}, true).catch(() => {}); render(); } catch {}   // 1.0-3-14: i vlastní groše hned
@@ -4073,12 +4091,20 @@ VIEWS.denik = async (view) => {
     const STAV = { "přijata": ["Přijata", "Taken"], "splněna": ["Splněna", "Done"], "vzdána": ["Vzdána", "Dropped"], "propadla": ["Propadla", "Expired"] };
     box.innerHTML = `<h3 class="dk-nadpis">${esc(L(["Zakázky", "Jobs"]))}</h3>
       <p class="muted">${esc(L([`Splněno celkem: ${Z.hotovo}. Nástěnka se obnoví za ${Math.floor((Z.konci_min || 0) / 60)} h ${String(Math.round((Z.konci_min || 0) % 60)).padStart(2, "0")} min herního času — nesplněné zakázky pak propadnou.`, `Completed: ${Z.hotovo}.`]))}</p>
-      <section class="dk-kat"><h4>${esc(L(["Rozpracované", "In progress"]))}</h4>
+      <section class="dk-kat"><h4>${esc(L(["Z nástěnky v hostinci", "From the inn board"]))}</h4>
       ${Z.aktivni.length ? `<ul class="dk-zakazky">${Z.aktivni.map((q) => `<li class="${q.ready ? "hotova" : ""}"><b>${esc(q.title)}</b>
         <span>${esc(q.text)}</span>
         <small>${esc(L(["Odměna ", "Reward "]) + q.coins + " gr. · " + q.xp + " ZK")}${q.mam != null ? esc(L([" · čerstvě získáno ", " · fresh "]) + q.mam + " / " + q.qty) : ""}${q.stare ? esc(L([` (${q.stare} ks máš z doby před zakázkou nebo koupené/darované — ty se nepočítají)`, ` (${q.stare} older/bought don't count)`])) : ""}${q.ready ? " · <em>" + esc(L(["připravena k odevzdání na nástěnce", "ready to turn in"])) + "</em>" : ""}</small></li>`).join("")}</ul>`
         : `<p class="empty">${esc(L(["Teď nemáš žádnou zakázku. Vezmi si ji v hostinci na nástěnce.", "No jobs taken."]))}</p>`}
       </section>
+      <section class="dk-kat"><h4>${esc(L(["Úkoly radnice", "Town hall tasks"]))}${Z.radnice_hotovo ? ` <small class="muted">· ${esc(L(["splněno ", "done "]) + Z.radnice_hotovo)}</small>` : ""}</h4>
+      ${(Z.radnice || []).length ? `<ul class="dk-zakazky">${Z.radnice.map((q) => `<li class="${q.ready ? "hotova" : ""}"><b>${esc(q.title)}</b>
+        <span>${esc(q.text)}</span>
+        <small>${esc(L(["Odměna ", "Reward "]) + q.coins + " gr. · " + q.xp + " ZK" + (q.renown ? L([" · pověst +", " · renown +"]) + q.renown : "") + " · " + q.prog + " / " + q.need
+          + (q.ends ? L([" · do ", " · until "]) + datum(q.ends) : "") + (q.ready ? L([" · hotovo, odevzdej na radnici", " · done, hand in"]) : ""))}</small></li>`).join("")}</ul>`
+        : `<p class="empty">${esc(L(["Žádný úkol radnice. Vyhlášky visí na radnici.", "No town hall tasks."]))}</p>`}</section>
+      ${(Z.vypsane || []).length ? `<section class="dk-kat"><h4>${esc(L(["Zakázky, které jsem vypsal", "Orders I posted"]))}</h4>
+        <ul class="dk-zakazky">${Z.vypsane.map((z) => `<li><b>${esc(z.item + " ×" + z.qty)}</b><small>${esc(L(["Odměna ", "Reward "]) + z.odmena + " gr." + L([" · platí do ", " · until "]) + datum(z.do))}</small></li>`).join("")}</ul></section>` : ""}
       ${[["splněna", L(["Splněné", "Completed"])], ["jine", L(["Vzdané a propadlé", "Dropped and expired"])]].map(([k, nad]) => { const lg = Z.log.filter((x) => k === "splněna" ? x.stav === "splněna" : x.stav !== "splněna" && x.stav !== "přijata");
         return `<section class="dk-kat"><h4>${esc(nad)}</h4>${lg.length ? `<ul class="dk-zaznamy">${lg.map((x) => `<li><span class="dz-cas">${esc(datum(x.t))}</span> <b>${esc(L(STAV[x.stav] || [x.stav, x.stav]))}:</b> ${esc(x.title)}${x.stav === "splněna" ? esc(" · +" + x.coins + " gr., +" + x.xp + " ZK") : ""}</li>`).join("")}</ul>`
           : `<p class="empty">${esc(L(["Zatím nic.", "Nothing yet."]))}</p>`}</section>`; }).join("")}`;

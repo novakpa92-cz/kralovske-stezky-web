@@ -278,6 +278,9 @@ const Postava = (() => {
     // 1.0-3-65: kde je vidět řemen brašny (mimo plášť), zbraň zmizí pod ním
     const r = document.createElement("canvas"); r.width = W; r.height = H;
     const rg = r.getContext("2d"); rg.drawImage(remen, 0, 0, W, H);
+    // 1.0-3-115 (Pavel: „palcát se schovává za velkým batohem“): zbraň mizí jen pod řemenem přes hruď – vak a brašna u pasu
+    // (od horní hrany opasku dolů) zbraň v ruce nezakrývají
+    rg.clearRect(0, H * 615 / 1536, W, H);
     if (pl) { rg.globalCompositeOperation = "destination-out"; rg.drawImage(pl, 0, 0, W, H); }
     const tg = t0.getContext("2d"); tg.save(); tg.globalCompositeOperation = "destination-out"; tg.drawImage(r, 0, 0); tg.restore();
     return t0;
