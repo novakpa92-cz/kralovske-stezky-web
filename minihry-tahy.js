@@ -213,13 +213,15 @@
 
   // ---------------------------------------------------------------- rovnováha: nes vědro / tác / tlač vozík, ať se nepřevrhne
   MP_TYPY.vyvaha = (sc, ovl, t, f, dalsi, setStop) => {
-    const P = platno(sc, 230, "vyvaha"), v = f.vzhled || "vedro", dur = f.dur || 7000, pomalu = f.pomalu || 1, PRIPRAVA = f.priprava || 0;
+    // 1.0-3-121 (Pavel: „minihra je krátká a vozík nejde naklánět“): delší (min. 11 s), nekončí předčasně, ruka působí silněji
+    //   a myš se sleduje po celé stránce (ne jen nad plátnem)
+    const P = platno(sc, 230, "vyvaha"), v = f.vzhled || "vedro", dur = Math.max(11000, f.dur || 7000), pomalu = f.pomalu || 1, PRIPRAVA = f.priprava || 0;
     const predmet = prop(v === "vozik" ? "vozik" : v === "tac" ? "tac" : v === "plizeni" ? "lucerna" : "vedro");
     let naklon = 0, rych = 0, ruka = 0, uvnitr = 0, rozlito = 0, t0 = performance.now() + PRIPRAVA, cesta = 0;
     const cs = cas(sc);
     pokyn(ovl, f.p2 || ["Pohybuj myší (prstem) doleva a doprava proti kymácení — drž to rovně.", "Move left and right against the sway — keep it level."]);
-    const mv = (e) => { const [px] = P.bod(e); ruka = clamp((px / P.W() - 0.5) * 2, -1, 1); };
-    P.c.addEventListener("pointermove", mv); P.c.addEventListener("pointerdown", mv);
+    const mv = (e) => { const r = P.c.getBoundingClientRect(); if (!r.width) return; ruka = clamp(((e.clientX - r.left) / r.width - 0.5) * 2.4, -1, 1); };
+    addEventListener("pointermove", mv); P.c.addEventListener("pointerdown", mv);
     const kl = (e) => { if (e.code === "ArrowLeft") ruka = clamp(ruka - 0.25, -1, 1); if (e.code === "ArrowRight") ruka = clamp(ruka + 0.25, -1, 1); }; addEventListener("keydown", kl);
     const stop = smycka((now, dt) => {
       if (now < t0) {                                     // 1.0-3-75: chvilka na přípravu s návodem, než se vozík rozjede
@@ -233,7 +235,7 @@
       dt *= pomalu;
       const tt = (now - t0) / 1000 * pomalu; cesta += dt;
       const vitr = Math.sin(tt * (1.1 + t)) * 0.9 + Math.sin(tt * 2.7 + 1) * (0.5 + t * 0.6) + (Math.random() - 0.5) * 0.6;
-      rych += (vitr * (1 + t) - ruka * 2.2 + naklon * 1.3) * dt * 1.6; rych *= Math.pow(0.4, dt); naklon = clamp(naklon + rych * dt, -1, 1);
+      rych += (vitr * (0.8 + t * 0.8) - ruka * 3.4 + naklon * 0.9) * dt * 1.6; rych *= Math.pow(0.35, dt); naklon = clamp(naklon + rych * dt, -1, 1);
       const okk = Math.abs(naklon) < 0.28; if (okk) uvnitr += dt; else rozlito += dt * Math.abs(naklon);
       const x = P.x, W = P.W(), H = P.H(); x.clearRect(0, 0, W, H);
       x.strokeStyle = "#5a432644"; x.lineWidth = 2; for (let k = 0; k < 8; k++) { const px = ((k * 90 - cesta * 120) % (W + 90) + W + 90) % (W + 90) - 45; x.beginPath(); x.moveTo(px, H - 20); x.lineTo(px + 40, H - 20); x.stroke(); }
@@ -248,9 +250,9 @@
         x.font = "600 13px serif"; x.textAlign = "center"; x.fillText(L(["sem", "here"]), ax, cy + 38);
       }
       const pr = (now - t0) / dur; cs.style.width = Math.min(100, pr * 100) + "%";
-      if (pr >= 1 || rozlito > 2.2 / pomalu) { dalsi(clamp(uvnitr / (dur / 1000 * pomalu) * 1.25 - rozlito * 0.15, 0, 1)); return false; }
+      if (pr >= 1) { dalsi(clamp(uvnitr / (dur / 1000 * pomalu) * 1.25 - rozlito * 0.1, 0, 1)); return false; }
     });
-    setStop(() => { stop(); removeEventListener("keydown", kl); });
+    setStop(() => { stop(); removeEventListener("keydown", kl); removeEventListener("pointermove", mv); });
   };
 
   // ---------------------------------------------------------------- pořadí: zapamatuj si recept a přidávej ve správném sledu

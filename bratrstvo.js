@@ -262,7 +262,7 @@ function brDvurNavaz(box) {
   const stav = (k) => { ram.querySelectorAll(".msc-vr").forEach((im) => im.classList.toggle("h", +im.dataset.i === k));
     jm.classList.toggle("v", k >= 0); if (k < 0) { jm.style.display = "none"; return; } const b = body[k];
     jm.textContent = b.n; Object.assign(jm.style, { display: "", position: "absolute", left: (b.x + b.w / 2) + "%", top: Math.max(2, b.y) + "%", transform: "translateX(-50%)" }); };
-  ram.onpointermove = (ev) => { if (ev.pointerType !== "mouse") return; const k = mscKdo(ram, body, ev); if (k !== naj) { naj = k; stav(k); ram.style.cursor = k >= 0 ? "pointer" : ""; } };
+  ram.onpointermove = (ev) => { if (ev.pointerType !== "mouse") return; const k = mscKdo(ram, body, ev); if (k !== naj) { naj = k; stav(k); ram.style.cursor = k >= 0 ? "var(--k-klik)" : ""; } };
   ram.onpointerleave = () => { naj = -1; stav(-1); };
   ram.onclick = (ev) => { const k = mscKdo(ram, body, ev); if (k < 0) return; stav(k); const pk = body[k].pk;
     const cil = pk ? box.querySelector(`details[data-pk="${pk}"]`) : box.querySelector(".br-kroky");

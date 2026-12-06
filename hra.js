@@ -2261,7 +2261,7 @@ VIEWS.truhla = async (view) => {
   view.querySelector("[data-go]").onclick = () => go("misto/hostinec");
   const klik = async (id, values, el) => {
     if (el) el.disabled = true;
-    try { const r = await call("raid_click", { id, values }); if (r.panel && r.panel.content) { const m = noEmoji(r.panel.content).replace(/\*\*/g, "").split("\n").find((x) => /^(Zaplaceno|Uložen|Vzato|Vzal|Truhla je okovaná|Obsah \()/.test(x.trim())); if (m) toast(m.trim()); } Zvuk.sfx("klik"); }
+    try { const r = await call("raid_click", { id, values }); if (r.panel && r.panel.content) { const m = noEmoji(r.panel.content).replace(/\*\*/g, "").split("\n").find((x) => /^(Zaplaceno|Truhla je okovaná)/.test(x.trim())); if (m) toast(m.trim()); } Zvuk.sfx("klik"); }
     catch {}
     render();
   };
@@ -2385,6 +2385,21 @@ function chatListHtml(room, msgs) {
  *  Vrací true, když se smí box přestavět celý. */
 // 1.0-3-38 (Pavel: odpočet sázek se sekal a zasekl): odpočet běží v prohlížeči každou vteřinu sám, obnova ze serveru ho jen srovná
 const ODPOCET = {};
+// 1.0-3-121 (Pavel): sázky – velký odpočet uprostřed, přehled stran, sázka hostinského, zamčená vlastní sázka
+const mmss = (z) => z > 0 ? `${Math.floor(z / 60)}:${String(z % 60).padStart(2, "0")}` : L(["za okamžik…", "any moment…"]);
+function sazkyHlava(o) {   // o: {key, secs, celkem, popis, strany:[{jm, kurz, vsazeno}], sazek, hostinsky, moje:{side, amount, kurz}}
+  const now = Date.now(), cil = now + o.secs * 1000, old = ODPOCET[o.key];
+  if (!old || Math.abs(old - cil) > 2500) ODPOCET[o.key] = cil;
+  const z = Math.max(0, Math.ceil((ODPOCET[o.key] - now) / 1000)), proc = Math.max(0, Math.min(100, z / (o.celkem || 120) * 100));
+  const tile = (st, i) => `<div class="sz-st${o.moje && o.moje.side === i ? " moje" : ""}"><div class="n">${esc(st.jm)}</div>${st.kurz != null ? `<div class="k">${Number(st.kurz).toFixed(2)}×</div>` : ""}<div class="s">${esc(L(["vsazeno ", "staked "]) + (st.vsazeno || 0) + " gr.")}</div></div>`;
+  const tiles = o.strany.length === 2 ? `<div class="sz-tb">${tile(o.strany[0], 0)}<div class="sz-mid">vs<br>${o.sazek} ${esc(L([o.sazek === 1 ? "sázející" : "sázejících", "bettors"]))}</div>${tile(o.strany[1], 1)}</div>`
+    : `<p class="sz-pocet">${esc(L(["Sázejících: ", "Bettors: "]) + o.sazek)}</p>`;
+  const h = o.hostinsky ? `<p class="sz-host">${esc(L([`Hostinský vsadil ${o.hostinsky.amount} gr. na ${o.hostinsky.na}`, `The innkeeper bet ${o.hostinsky.amount} gr. on ${o.hostinsky.na}`]))}${o.hostinsky.hlaska ? ` — <i>„${esc(o.hostinsky.hlaska)}“</i>` : ""}</p>` : "";
+  const m = o.moje ? `<div class="sz-lock"><span class="sz-zamek">${esc(L(["uzavřeno", "locked"]))}</span><div><p>${esc(L(["Tvá sázka: ", "Your bet: "]) + o.moje.amount + " gr. " + L(["na ", "on "]) + o.moje.na)}</p>
+      <span>${o.moje.kurz ? esc(L([`kurz teď ${Number(o.moje.kurz).toFixed(2)}× · možná výhra asi ${Math.round(o.moje.amount * o.moje.kurz)} gr. · `, `odds ${Number(o.moje.kurz).toFixed(2)}× · `])) : ""}${esc(L(["sázka je uzavřená, změnit ani přisadit nejde", "your bet is locked"]))}</span></div></div>` : "";
+  return `<div class="sz-hlava"><div class="sz-od${z <= 60 ? " hot" : ""}" data-odp-box="${esc(o.key)}" data-tot="${o.celkem || 120}"><small>${esc(o.popis || L(["sázky běží · začne za", "betting open · starts in"]))}</small>
+    <b class="odpocet" data-odp="${esc(o.key)}" data-fmt="mmss">${mmss(z)}</b><div class="sz-bar"><i style="width:${proc}%"></i></div></div>${tiles}${h}${m}</div>`;
+}
 function odpocetSazky(key, secs) {
   const now = Date.now(), cil = now + secs * 1000, o = ODPOCET[key];
   if (!o || Math.abs(o - cil) > 2500) ODPOCET[key] = cil;
@@ -2394,8 +2409,10 @@ setInterval(() => {
   document.querySelectorAll(".odpocet[data-odp]").forEach((el) => {
     const cil = ODPOCET[el.dataset.odp]; if (!cil) return;
     const z = Math.ceil((cil - Date.now()) / 1000);
-    const t = z > 0 ? z + " s" : L(["za okamžik…", "any moment…"]);
+    const t = el.dataset.fmt === "mmss" ? mmss(z) : z > 0 ? z + " s" : L(["za okamžik…", "any moment…"]);
     if (el.textContent !== t) el.textContent = t;
+    const box = el.closest("[data-odp-box]");             // 1.0-3-121: lišta a zčervenání v poslední minutě
+    if (box) { box.classList.toggle("hot", z <= 60); const bar = box.querySelector(".sz-bar i"); if (bar) bar.style.width = Math.max(0, Math.min(100, z / (+box.dataset.tot || 120) * 100)) + "%"; }
   });
 }, 500);
 function chatRebuild(box, html, rooms) {
@@ -4989,7 +5006,7 @@ function mapaObrysy(view, sc, SP, zamceno) {
     if (im.complete && im.naturalWidth) nacti(); else im.onload = nacti; });
   let najeto = -1;
   const stav = () => body.forEach((b) => { const on = b.i === najeto; vr(b.id).classList.toggle("h", on); const s0 = sp(b.id); if (s0) s0.classList.toggle("v", on); });
-  pic.onpointermove = (ev) => { if (ev.pointerType !== "mouse") return; const k = mscKdo(pic, body, ev); if (k !== najeto) { najeto = k; stav(); pic.style.cursor = k >= 0 ? "pointer" : ""; } };
+  pic.onpointermove = (ev) => { if (ev.pointerType !== "mouse") return; const k = mscKdo(pic, body, ev); if (k !== najeto) { najeto = k; stav(); pic.style.cursor = k >= 0 ? "var(--k-klik)" : ""; } };
   pic.onpointerleave = () => { najeto = -1; stav(); };
   pic.onclick = (ev) => { if (ev.target.closest(".spot")) return; const k = mscKdo(pic, body, ev); if (k < 0) return; const s0 = sp(body[k].id); if (s0) s0.click(); };
   // 1.0-3-100 (Pavel): bez úvodního zvýraznění všech zón
@@ -5365,7 +5382,7 @@ VIEWS.misto = (view) => {
     const stav = () => {
       // 1.0-3-100 (Pavel): v noci se zvýrazní jen to, co jde použít – spící zóny bez obrysu i jmenovky
       sc.body.forEach((b) => { const v = vr(b.i), vyb = b.i === MSC.bod[S.arg] && !MSC.sez && !b.spi, naj = b.i === najeto && !b.spi; v.classList.toggle("on", vyb); v.classList.toggle("h", naj && !vyb); jm(b.i).classList.toggle("v", vyb || naj); });
-      ram.style.cursor = najeto >= 0 && !(sc.body.find((x) => x.i === najeto) || {}).spi ? "pointer" : "";
+      ram.style.cursor = najeto >= 0 && !(sc.body.find((x) => x.i === najeto) || {}).spi ? "var(--k-klik)" : "";
     };
     const kresli = () => {
       const box = $("#msc-panel"); if (!box) return;
@@ -5549,6 +5566,7 @@ function showPanelResult(r, key = "") {
   noclehObr(box);   // r27-41
   listinyVzhled(box);   // r27-42: listiny pro rychtáře jako karty
   stezkyZalozky(box);   // r27-42: Na stezkách na záložky
+  nastenkaHlava(box);   // 1.0-3-121 (Pavel): nahoře jen výrazný čas obměny zakázek a odpočet
   setTimeout(panelDoOkna, 50); setTimeout(panelDoOkna, 600);   // 1.0-3-100 (Pavel): okno služby až k dolnímu okraji stránky, posouvá se jen opravdu dlouhý obsah   // r27-41: stránka se neposouvá — dlouhé okno se posouvá uvnitř
   wireLazebna(box);
   truhlarNabidka(box);   // r27-40: truhlář — karty s náhledem nábytku, místností a účinkem
@@ -5649,6 +5667,20 @@ function noclehObr(box) {
   zal.querySelectorAll("[data-nz]").forEach((x) => x.onclick = () => { Zvuk.sfx("klik"); ukaz(x.dataset.nz); });
   ukaz(zal.querySelector(`[data-nz="${NOCLEH_ZAL}"]`) ? NOCLEH_ZAL : "chudina");
 }
+// 1.0-3-121 (Pavel): nástěnka — místo úvodního textu jen výrazný čas obměny a živý odpočet
+function nastenkaHlava(box) {
+  const p = [...box.querySelectorAll(".dtext p")].find((x) => /^Nové zakázky v \d{1,2}:\d{2}/.test(x.textContent.trim()));
+  if (!p) return;
+  const [, hh, mm] = /v (\d{1,2}):(\d{2})/.exec(p.textContent);
+  const cil = new Date(); cil.setHours(+hh, +mm, 0, 0); if (cil - Date.now() < -60000) cil.setDate(cil.getDate() + 1);
+  const d = document.createElement("div"); d.className = "nb-obmena";
+  d.innerHTML = `<small>${esc(L(["Nové zakázky", "New contracts"]))}</small><b>${esc(hh + ":" + mm)}</b><span class="nb-od"></span>`;
+  p.replaceWith(d);
+  const od = d.querySelector(".nb-od");
+  const tik = () => { if (!od.isConnected) return clearInterval(tm); const z = Math.max(0, Math.round((cil - Date.now()) / 1000));
+    od.textContent = z ? L(["za ", "in "]) + (z >= 3600 ? Math.floor(z / 3600) + ":" : "") + String(Math.floor(z % 3600 / 60)).padStart(z >= 3600 ? 2 : 1, "0") + ":" + String(z % 60).padStart(2, "0") : L(["právě teď", "right now"]); };
+  const tm = setInterval(tik, 1000); tik();
+}
 function noveZobrazeni(box) {
   const dt = box.querySelector(".dtext"); if (!dt) return;
   box.classList.add("nove");
@@ -5658,7 +5690,7 @@ function noveZobrazeni(box) {
   const prvni = tituly.map((t) => t.split(" ")[0]);
   box.querySelectorAll(".vctl button.vbtn[data-cid]").forEach((b) => {
     const n = norm(b.textContent); if (n.length < 3) return;
-    const n2 = n.replace(/^(koupit|vzít|přijmout|zaplatit|získat|zapsat se|naučit se|vybrat|otevřít)\s+/, "");   // „Koupit měšťanské právo“ → měšťanské právo
+    const n2 = n.replace(/^(koupit|vzít|přijmout|zaplatit|získat|zapsat se|naučit se|vybrat|otevřít|odevzdat)\s+/, "");   // 1.0-3-121: „Odevzdat: zakázka“ k listu zakázky   // „Koupit měšťanské právo“ → měšťanské právo
     let i = tituly.findIndex((t) => t && [n, n2].some((x) => x.length > 2 && (t === x || t.startsWith(x) || x.startsWith(t))));
     if (i < 0) { const w = n.split(" ")[0]; if (w.length >= 4 && prvni.filter((p) => p === w).length === 1) i = prvni.indexOf(w); }
     if (i < 0) return;
@@ -5666,7 +5698,9 @@ function noveZobrazeni(box) {
     el.classList.add("s-akci");
     let a = el.querySelector(".z-akce");
     if (!a) { a = document.createElement("div"); a.className = "z-akce"; el.appendChild(a); }
-    b.classList.add("small"); a.appendChild(b);
+    b.classList.add("small");
+    if (/^odevzdat\s/.test(n)) { b.textContent = L(["Odevzdat", "Hand in"]); b.classList.add("primary"); a.querySelectorAll(".btn.primary").forEach((x) => x.classList.remove("primary")); a.prepend(b); }   // 1.0-3-121 (Pavel): splnit hned vedle Vzdát se
+    else a.appendChild(b);
   });
   box.querySelectorAll(".vctl .vrow").forEach((r) => { if (!r.children.length) r.remove(); });
   box.querySelectorAll(".vctl").forEach((v) => { if (!v.querySelector("button,select,fieldset")) v.remove(); });
@@ -6247,13 +6281,15 @@ function pestKresli() {
         <div class="kh-stat">Síla ${b.stats.Síla} · Obr. ${b.stats.Obratnost} · Odol. ${b.stats.Odolnost}${b.opilost >= 25 ? " · 🍺 " + b.opilost + " %" : ""}</div>
         <div class="kh-kurz"><span>${esc(L(["šance", "chance"]))} ${Math.round(s.chance[i] * 100)} %</span><b>${s.odds[i].toFixed(2)}×</b></div></div>`;
     const head = s.status === "betting"
-      ? `${esc(L(["Sázky běží, bije se za", "Betting open, fight starts in"]))} ${odpocetSazky("pesti:" + (s.id || ""), s.starts_in)} · ${esc(L(["sázejících", "bettors"]))} ${s.bettors} · ${esc(s.bs[0].name)} ${s.totals[0]} gr. · ${esc(s.bs[1].name)} ${s.totals[1]} gr.`
+      ? sazkyHlava({ key: "pesti:" + (s.id || ""), secs: s.starts_in, celkem: 90, popis: L(["sázky běží · bije se za", "betting open · starts in"]),
+          strany: s.bs.map((b, i) => ({ jm: b.name, kurz: s.odds[i], vsazeno: s.totals[i] })), sazek: s.bettors, hostinsky: s.hostinsky,
+          moje: s.my_bet ? { side: s.my_bet.side, amount: s.my_bet.amount, na: s.bs[s.my_bet.side].name, kurz: s.odds[s.my_bet.side] } : null })
       : fin ? `🏆 ${esc(L(["Vítěz", "Winner"]))}: <b>${esc(s.bs[s.winner].name)}</b>` : esc(L(["Sázky uzavřeny — bije se!", "Bets closed — fight!"]));
-    const sazet = s.status === "betting" && s.ja == null ? `<div class="skop-sazky">${s.bs.map((b, i) => `<div><span>${esc(L(["Vsadit na ", "Bet on "]) + b.name)}</span>${[5, 10, 20, 50, 100, 200].map((a) => `<button class="chip" data-pe-bet="${i}:${a}">${a}</button>`).join("")}</div>`).join("")}</div>` : "";
-    const moje = s.my_bet ? `<p class="dim small">${esc(L(["Tvá sázka: ", "Your bet: "]) + s.my_bet.amount + " gr. → " + s.bs[s.my_bet.side].name)}</p>` : "";
+    const sazet = s.status === "betting" && s.ja == null && !s.my_bet ? `<div class="skop-sazky">${s.bs.map((b, i) => `<div><span>${esc(L(["Vsadit na ", "Bet on "]) + b.name)}</span>${(s.amounts || [5, 10, 20, 50, 100, 200, 500, 1000]).map((a) => `<button class="chip" data-pe-bet="${i}:${a}">${a}</button>`).join("")}</div>`).join("")}</div>` : "";
+    const moje = s.my_bet && s.status !== "betting" ? `<p class="dim small">${esc(L(["Tvá sázka: ", "Your bet: "]) + s.my_bet.amount + " gr. → " + s.bs[s.my_bet.side].name)}</p>` : "";
     const log = s.rounds.slice(0, idx + 1).map((x) => `<li>${esc(x.text)}</li>`).join("");
     html = `<div class="skop-hra"><div class="kh-arena">${side(s.bs[0], 0)}<div class="kh-vs">${r ? `<small>${esc(L(["výměna ", "exchange "]) + r.n)}</small>` : ""}VS</div>${side(s.bs[1], 1)}</div>
-      <div class="skop-bok"><p class="kh-head">${head}</p>${moje}${sazet}${log ? `<ol class="kh-log skop-log">${log}</ol>` : ""}${chatHtml("pesti:" + s.id, s.chat)}</div></div>`;
+      <div class="skop-bok">${s.status === "betting" ? head : `<p class="kh-head">${head}</p>`}${moje}${sazet}${log ? `<ol class="kh-log skop-log">${log}</ol>` : ""}${chatHtml("pesti:" + s.id, s.chat)}</div></div>`;
     if (!chatRebuild(box, html, { ["pesti:" + s.id]: s.chat })) return;
     wireChat(box, () => pestNacti(true));
     if (idx !== PEST.shown && r) {
@@ -6333,13 +6369,15 @@ function skopKresli() {
         <div class="kh-kurz"><span>${esc(L(["šance", "chance"]))} ${Math.round(s.chance[i] * 100)} % · Odol. ${b.odolnost}</span><b>${s.odds[i].toFixed(2)}×</b></div></div>`;
     const stred = r ? `<div class="skop-stred">${skopIkon(r.napoj)}<b>${esc(L(["Kolo ", "Round "]) + r.n)}</b><small>${esc(r.napoj)}</small></div>` : `<div class="skop-stred"><b>VS</b><small>${s.vklad} gr.</small></div>`;
     const head = s.status === "betting"
-      ? `${esc(L(["Sázky běží, pije se za", "Bets open, drinking starts in"]))} ${odpocetSazky("skopek:" + (s.id || ""), s.starts_in)} · ${esc(L(["sázejících", "bettors"]))} ${s.bettors}`
+      ? sazkyHlava({ key: "skopek:" + (s.id || ""), secs: s.starts_in, celkem: 90, popis: L(["sázky běží · pije se za", "betting open · starts in"]),
+          strany: s.bs.map((b, i) => ({ jm: b.name, kurz: s.odds[i], vsazeno: s.totals[i] })), sazek: s.bettors, hostinsky: s.hostinsky,
+          moje: s.my_bet ? { side: s.my_bet.side, amount: s.my_bet.amount, na: s.bs[s.my_bet.side].name, kurz: s.odds[s.my_bet.side] } : null })
       : konec ? `🏆 ${esc(L(["Vítěz", "Winner"]))}: <b>${esc(s.bs[s.winner].name)}</b>` : esc(L(["Hostinský nalévá — pije se!", "Drinking!"]));
-    const sazet = s.status === "betting" && s.ja == null ? `<div class="skop-sazky">${s.bs.map((b, i) => `<div><span>${esc(L(["Vsadit na ", "Bet on "]) + b.name)}</span>${[5, 10, 20, 50, 100, 200].map((a) => `<button class="chip" data-sk-bet="${i}:${a}">${a}</button>`).join("")}</div>`).join("")}</div>` : "";
-    const moje = s.my_bet ? `<p class="dim small">${esc(L(["Tvá sázka: ", "Your bet: "]) + s.my_bet.amount + " gr. → " + s.bs[s.my_bet.side].name)}</p>` : "";
+    const sazet = s.status === "betting" && s.ja == null && !s.my_bet ? `<div class="skop-sazky">${s.bs.map((b, i) => `<div><span>${esc(L(["Vsadit na ", "Bet on "]) + b.name)}</span>${(s.amounts || [5, 10, 20, 50, 100, 200, 500, 1000]).map((a) => `<button class="chip" data-sk-bet="${i}:${a}">${a}</button>`).join("")}</div>`).join("")}</div>` : "";
+    const moje = s.my_bet && s.status !== "betting" ? `<p class="dim small">${esc(L(["Tvá sázka: ", "Your bet: "]) + s.my_bet.amount + " gr. → " + s.bs[s.my_bet.side].name)}</p>` : "";
     const log = s.rounds.slice(0, idx + 1).map((x) => `<li><b>${x.n}.</b> ${esc(x.napoj)} — ${x.lv[0]} % / ${x.lv[1]} %${x.text ? " · " + esc(x.text) : ""}</li>`).reverse().join("");
     html = `<div class="skop-hra"><div class="skop-stul">${strana(s.bs[0], 0)}${stred}${strana(s.bs[1], 1)}</div>
-      <div class="skop-bok"><p class="kh-head">${head}</p>${moje}${sazet}${log ? `<ul class="skop-log">${log}</ul>` : ""}${chatHtml("skopek:" + s.id, s.chat)}</div></div>`;
+      <div class="skop-bok">${s.status === "betting" ? head : `<p class="kh-head">${head}</p>`}${moje}${sazet}${log ? `<ul class="skop-log">${log}</ul>` : ""}${chatHtml("skopek:" + s.id, s.chat)}</div></div>`;
     if (!chatRebuild(box, html, { ["skopek:" + s.id]: s.chat })) return;
     wireChat(box, () => skopNacti(true));
     if (idx !== SKOP.shown && r) {
@@ -6385,16 +6423,18 @@ function drawCock() {
       <div class="kh-kurz"><span>${esc(L(["šance", "chance"]))} ${Math.round(c.chance[i] * 100)} %</span><b>${c.odds[i].toFixed(2)}×</b></div>
     </div>`;
   const head = c.status === "betting"
-    ? `${esc(L(["Sázky běží, zápas začne za", "Betting open, fight starts in"]))} ${odpocetSazky("kohout:" + c.id, c.starts_in)} · ${esc(L(["sázejících", "bettors"]))} ${c.bettors} · ${esc(c.cocks[0].name)} ${c.totals[0]} gr. · ${esc(c.cocks[1].name)} ${c.totals[1]} gr.`
+    ? sazkyHlava({ key: "kohout:" + c.id, secs: c.starts_in, celkem: 180, popis: L(["sázky běží · zápas začne za", "betting open · fight starts in"]),
+        strany: c.cocks.map((k, i) => ({ jm: k.name, kurz: c.odds[i], vsazeno: c.totals[i] })), sazek: c.bettors, hostinsky: c.hostinsky,
+        moje: c.my_bet ? { side: c.my_bet.side, amount: c.my_bet.amount, na: c.cocks[c.my_bet.side].name, kurz: c.odds[c.my_bet.side] } : null })
     : fin ? `${esc(L(["Vítěz", "Winner"]))}: <b>${esc(c.cocks[c.winner].name)}</b>${c.report ? " · " + dmdInline(noEmoji(c.report.replace(/^-#\s*/, ""))) : ""}`
     : esc(L(["Sázky uzavřeny — kohouti jsou v jámě!", "Bets closed — the cocks are in the pit!"]));
-  const mine = c.my_bet ? `<p class="dim small">${esc(L(["Tvá sázka", "Your bet"]))}: ${c.my_bet.amount} gr. ${esc(L(["na", "on"]))} ${esc(c.cocks[c.my_bet.side].name)}</p>` : "";
+  const mine = c.my_bet && c.status !== "betting" ? `<p class="dim small">${esc(L(["Tvá sázka", "Your bet"]))}: ${c.my_bet.amount} gr. ${esc(L(["na", "on"]))} ${esc(c.cocks[c.my_bet.side].name)}</p>` : "";
   const log = c.rounds.slice(0, idx + 1).map((x) => `<li>${esc(noEmoji(x.text))}</li>`).join("");
-  const bets = c.status === "betting" ? `<div class="row">${c.cocks.map((k, i) => `<button class="btn primary" data-kbet="${i}">${esc(L(["Vsadit na", "Bet on"]))} ${esc(k.name)}</button>`).join("")}</div>` : "";
+  const bets = c.status === "betting" && !c.my_bet ? `<div class="row">${c.cocks.map((k, i) => `<button class="btn primary" data-kbet="${i}">${esc(L(["Vsadit na", "Bet on"]))} ${esc(k.name)}</button>`).join("")}</div>` : "";
   const again = c.status === "done" ? (c.free_in > 0 ? `<p class="dim small">${esc(L([`Další zápas půjde vyvolat asi za ${Math.ceil(c.free_in / 60)} min.`, `Next fight in about ${Math.ceil(c.free_in / 60)} min.`]))}</p>`
     : `<button class="btn primary" id="knew">${esc(L(["Vyvolat další zápas", "Call another fight"]))}</button>`) : "";
   if (!chatRebuild(box, `<div class="kh-arena">${side(c.cocks[0], 0)}<div class="kh-vs">VS</div>${side(c.cocks[1], 1)}</div>
-    <p class="kh-head">${head}</p>${mine}${bets}${again}${log ? `<ol class="kh-log">${log}</ol>` : ""}${c.id ? chatHtml("kohout:" + c.id, c.chat) : ""}`, c.id ? { ["kohout:" + c.id]: c.chat } : {})) return;
+    ${c.status === "betting" ? head : `<p class="kh-head">${head}</p>`}${mine}${bets}${again}${log ? `<ol class="kh-log">${log}</ol>` : ""}${c.id ? chatHtml("kohout:" + c.id, c.chat) : ""}`, c.id ? { ["kohout:" + c.id]: c.chat } : {})) return;
   wireChat(box, () => cockLoad(true));
   box.querySelectorAll("[data-kbet]").forEach((b) => b.onclick = () => cockBet(Number(b.dataset.kbet)));
   const nb = $("#knew"); if (nb) nb.onclick = cockNew;
@@ -7032,11 +7072,11 @@ VIEWS.uloziste = async (view) => {
   view.querySelectorAll("[data-kolik]").forEach((r) => r.oninput = () => { r.nextElementSibling.textContent = r.value; });
   view.querySelectorAll("[data-pres]").forEach((b) => b.onclick = async () => {   // 1.0-3-79: z truhly rovnou do jiné
     b.disabled = true;
-    try { const x = await call("presun_doma", { klic: K.klic, do: b.dataset.pres, name: b.dataset.v, qty: kolikRadek(b) }); toast(x.zprava); Zvuk.sfx("klik"); } catch { b.disabled = false; return; }
+    try { const x = await call("presun_doma", { klic: K.klic, do: b.dataset.pres, name: b.dataset.v, qty: kolikRadek(b) }); Zvuk.sfx("klik"); /* 1.0-3-121 (Pavel): bez oznámení „Uloženo…“ */ } catch { b.disabled = false; return; }
     render(); });
   view.querySelectorAll("[data-ul]").forEach((b) => b.onclick = async () => {
     b.disabled = true;
-    try { const x = await call(b.dataset.ul, { name: b.dataset.v, qty: kolikRadek(b), klic: K.klic }); toast(x.zprava); Zvuk.sfx("klik"); } catch { b.disabled = false; return; }
+    try { const x = await call(b.dataset.ul, { name: b.dataset.v, qty: kolikRadek(b), klic: K.klic }); Zvuk.sfx("klik"); /* 1.0-3-121 (Pavel): bez oznámení „Uloženo…“ */ } catch { b.disabled = false; return; }
     render(); });
   loadIcons([...U.carried, ...U.kusy.flatMap((k) => k.items)].map((i) => i.id));
   vejdiObchod(".ul-sloupce .ul-items");
@@ -7856,9 +7896,10 @@ VIEWS.ohniste = async (view) => {
     box.querySelectorAll("[data-oh]").forEach((b) => b.onclick = async () => {
       b.disabled = true;
       // 1.0-3-68 (Pavel): minihra — čím líp otáčíš a sejmeš, tím méně se připálí
-      const hra = view.querySelector(".oh-hra"); hra.hidden = false; box.hidden = true; hra.scrollIntoView({ behavior: "smooth", block: "center" });
+      // 1.0-3-121 (Pavel): na PC se scéna při minihře zmenší na pásek, aby se minihra vešla bez posouvání
+      const hra = view.querySelector(".oh-hra"); hra.hidden = false; box.hidden = true; view.querySelector(".scene")?.classList.add("oh-hraje"); hra.scrollIntoView({ behavior: "smooth", block: "start" });
       const skore = await miniPostup(hra, { nazev: L(["Opékání masa", "Roasting meat"]), ikona: ICON_SRC("Syrové maso"), faze: OH_FAZE, t: 0.55 });
-      hra.hidden = true; hra.innerHTML = ""; box.hidden = false;
+      hra.hidden = true; hra.innerHTML = ""; box.hidden = false; view.querySelector(".scene")?.classList.remove("oh-hraje");
       try { const x = await call("ohniste_opect", { kolik: +b.dataset.oh, skore }); if (x.me) S.me = x.me; Zvuk.sfx(skore >= 3 ? "mince" : "klik"); kresli(x, (x.text + ` (${skore}/5)`).trim()); } catch { b.disabled = false; }
     });
   };
@@ -8251,7 +8292,7 @@ VIEWS.obchod = async (view) => {
     <div class="panel truhla-stav obchod-stav"><div class="ob-podobizna">${IMG(u.img)}</div><div class="ts-info"><b>${esc(data.name)}</b>${u.say && L(u.say) ? `<i class="ob-rec">${esc(L(u.say))}</i>` : ""}
       <span>${esc(L(["Měšec: ", "Purse: "]) + t("coins", S.me.coins))}</span>${data.pokladna != null ? `<span class="dim">${esc(L(["Na výkup má ", "Buying budget "]) + t("coins", data.pokladna))}</span>` : ""}${data.smuggler ? `<span class="dim">${esc(data.night ? L(["Každou noc jiné zboží · vykupuje jen cennosti a trofeje", "New goods every night · buys only valuables and trophies"]) : L([`Pašerák tu není — přijde v noci (21–5), asi za ${Math.floor(data.opens_min / 60)} h ${data.opens_min % 60} min.`, "The smuggler comes at night (9 pm–5 am)."]))}</span>` : `<span class="dim">🔄 ${esc(t("restock", left))}</span>`}</div>
       ${data.vztah ? `<div class="ob-vztah ${esc(data.vztah.st)}" title="${esc(L(["Deník → Vztahy → Lidé ve městě", "Journal → Relationships"]))}"><small>${esc(L(["Vztah k tobě", "Attitude to you"]))}</small>
-        <b>${esc(data.vztah.jm + (data.vztah.zap ? " 🔒" : ""))}</b><span class="li-body ${esc(data.vztah.st)}"><i style="left:50%;width:${Math.abs(data.vztah.b || 0) / 2}%;${(data.vztah.b || 0) < 0 ? "transform:translateX(-100%)" : ""}"></i></span><em>${esc(data.vztah.txt)}</em>${data.vztah.souper ? `<em class="ob-souper">⚔️ ${esc(data.vztah.souper)}</em>` : ""}${data.vztah.dalsi && !data.vztah.zap ? `<em class="dim">${esc(L([`do stupně ${data.vztah.dalsi.jm} chybí ${data.vztah.dalsi.chybi}`, `${data.vztah.dalsi.chybi} to ${data.vztah.dalsi.jm}`]))}</em>` : ""}</div>` : ""}
+        <b>${esc(data.vztah.jm + (data.vztah.zap ? " 🔒" : ""))}</b><span class="li-body ob-hodn ${esc(data.vztah.st)}" data-hodn="${esc(L(["Vztah ", "Attitude "]) + ((data.vztah.b || 0) > 0 ? "+" : "") + (data.vztah.b || 0) + L([" (od −100 do +100)", " (−100 to +100)"]))}"><i style="left:50%;width:${Math.abs(data.vztah.b || 0) / 2}%;${(data.vztah.b || 0) < 0 ? "transform:translateX(-100%)" : ""}"></i></span><em>${esc(data.vztah.txt)}</em>${data.vztah.souper ? `<em class="ob-souper">⚔️ ${esc(data.vztah.souper)}</em>` : ""}${data.vztah.dalsi && !data.vztah.zap ? `<em class="dim">${esc(L([`do stupně ${data.vztah.dalsi.jm} chybí ${data.vztah.dalsi.chybi}`, `${data.vztah.dalsi.chybi} to ${data.vztah.dalsi.jm}`]))}</em>` : ""}</div>` : ""}
       ${drobnaHtml(data.vztah && data.vztah.drobna)}
       ${data.smuggler && data.tip_cena ? `<div class="row ps-tip"><button class="btn danger" id="pstip" title="${esc(L(["Pašerák prozradí nejplnější cizí truhlu — ve vloupání v hostinci bude označená ⭐", "The smuggler names the fullest chest in town"]))}">${esc(L(["🕵️ Tip na plnou truhlu · ", "🕵️ Tip on a full chest · "]) + t("coins", data.tip_cena))}</button></div>` : ""}
       <div class="row">${shopId === "Písař" && ((S.me.level || 1) >= 4 || (S.me.posta || {}).zasilky) ? `<button class="btn${(S.me.posta || {}).neprecteno || (S.me.posta || {}).zasilky ? " primary" : ""}" id="posta-sh" title="${esc(L(["Dopisy, zásilky a nabídky hráčům", "Letters and parcels"]))}">${esc(L(["Pošta", "Post"]))}${(S.me.posta || {}).neprecteno || (S.me.posta || {}).zasilky ? ` (${S.me.posta.neprecteno || S.me.posta.zasilky})` : ""}</button>` : ""}${DILNA[shopId] !== undefined ? `<button class="btn" id="oprava" title="${esc(L(["Opotřebená výbava zpět na 100 %, zušlechtění nasazené", "Worn gear back to 100 %, improve what you wear"]))}">${esc(L(["Opravit a zušlechtit", "Repair and improve"]))}</button>` : ""}
@@ -9538,9 +9579,12 @@ function raidShopHtml(p) {
   const cena = (o) => (String(o.label).match(/—\s*(\d+)\s*gr\./) || [])[1] || "";
   const jm = (o) => String(o.label).replace(/\s*—\s*\d+\s*gr\..*$/, "");
   const strana = RSHOP.strana === "prodat" && sell ? "prodat" : buy ? "koupit" : "prodat";
-  const rada = (c, o, kup) => `<div class="item rs-item">${icon(o.value)}<div><div class="nm">${esc(jm(o))}</div>
-      ${o.desc && kup ? `<div class="meta">${esc(o.desc)}</div>` : o.desc ? `<div class="meta">${esc(o.desc)}</div>` : ""}</div>
-      <div class="acts"><button class="btn small ${kup ? "primary" : ""}" data-rs="${esc(c.id)}" data-rsv="${esc(o.value)}">${esc(kup ? L(["Koupit", "Buy"]) : L(["Prodat", "Sell"]))} · ${esc(cena(o))} gr.</button></div></div>`;
+  const rada = (c, o, kup) => {   // 1.0-3-121 (Pavel): u prodeje počet kusů a prodej víc kusů najednou jako ve městě
+    const ks = kup ? 1 : Number((String(o.desc || "").match(/(\d+) ks/) || [])[1] || 1), druh = String(o.desc || "").replace(/\s*·\s*\d+ ks$/, "");
+    return `<div class="item rs-item">${icon(o.value)}<div><div class="nm">${esc(jm(o))}${!kup && ks > 1 ? ` <span class="pocet">×${ks}</span>` : ""}</div>
+      ${druh ? `<div class="meta">${esc(druh)}</div>` : ""}</div>
+      <div class="acts">${!kup && ks > 1 ? `<input type="range" class="rs-kolik" min="1" max="${ks}" value="1" data-cena="${esc(cena(o))}"><span class="rs-q">1</span>` : ""}
+      <button class="btn small ${kup ? "primary" : ""}" data-rs="${esc(c.id)}" data-rsv="${esc(o.value)}"${kup ? "" : ` data-rsks="${ks}"`}>${esc(kup ? L(["Koupit", "Buy"]) : L(["Prodat", "Sell"]))} · <span class="rs-cena">${esc(cena(o))}</span> gr.</button></div></div>`; };
   return `<div class="rs"><div class="spread"><h3>${esc(nazev)}</h3>${kapsa ? `<span class="pill">${esc(L(["Měšec: ", "Purse: "]) + kapsa.trim() + " gr.")}</span>` : ""}</div>
     <p class="muted small">${esc(L(["Zboží je tu o polovinu dražší, ale vykoupí cokoli za 70 %.", "Goods cost half again as much; buys anything at 70 %."]))}</p>
     ${pozn && !/polovinu dražší/.test(pozn) ? `<p class="small">${esc(pozn)}</p>` : ""}
@@ -9795,7 +9839,11 @@ function showRaidPanel(p) {
       <div class="row" style="margin-top:10px"><button class="btn small" id="vclose">${esc(L(["Zavřít", "Close"]))}</button></div></div></div>`;
     $("#vclose").onclick = () => { RAID.panel = null; box.innerHTML = ""; };
     box.querySelectorAll("[data-rss]").forEach((b) => b.onclick = () => { RSHOP.strana = b.dataset.rss; showRaidPanel(p); });
-    box.querySelectorAll("[data-rs]").forEach((b) => b.onclick = () => raidClick(b.dataset.rs, [b.dataset.rsv], b));
+    box.querySelectorAll("[data-rs]").forEach((b) => b.onclick = () => {
+      const r = b.closest(".item") && b.closest(".item").querySelector(".rs-kolik"), q = r ? Number(r.value) : 1;   // 1.0-3-121: prodej víc kusů
+      raidClick(b.dataset.rs, [b.dataset.rsks && q > 1 ? b.dataset.rsv + "::" + q : b.dataset.rsv], b); });
+    box.querySelectorAll(".rs-kolik").forEach((r) => r.oninput = () => { const it = r.closest(".item"), q = Number(r.value);
+      it.querySelector(".rs-q").textContent = q; it.querySelector(".rs-cena").textContent = q * Number(r.dataset.cena || 0); });
     loadIcons([...box.querySelectorAll("[data-rsv]")].map((b) => b.dataset.rsv).filter((v) => !/^__/.test(v)));
     return;
   }
@@ -10935,7 +10983,7 @@ function snekKresli() {
   const snekImg = artReady("domov/snek") ? `<img alt="" src="${ART_SRC("domov/snek")}">` : `<span class="snek-em">🐌</span>`;
   const drahy = (z.jmena || ["", "", "", "", ""]).map((jm, i) => `<div class="snek-draha" style="--b:${z.barvy[i]}"><span class="snek-jm"><i></i>${esc(jm)}${z.moje && z.moje.snek === i ? " ⭐" : ""}</span>
       <div class="snek-pruh">${z.jmena ? `<span class="snek" data-i="${i}" style="left:0%">${snekImg}<em>${i + 1}</em></span>` : ""}<b class="snek-cil"></b></div></div>`).join("");
-  const moje = z.moje ? `<p class="snek-moje">${esc(L(["Tvoje sázka: ", "Your bet: "]))}<b>${esc(t("coins", z.moje.vklad))}</b> ${esc(L(["na", "on"]))} <b style="color:${z.barvy[z.moje.snek]}">${esc(z.jmena[z.moje.snek])}</b>
+  const moje = z.moje && z.faze !== "sazky" ? `<p class="snek-moje">${esc(L(["Tvoje sázka: ", "Your bet: "]))}<b>${esc(t("coins", z.moje.vklad))}</b> ${esc(L(["na", "on"]))} <b style="color:${z.barvy[z.moje.snek]}">${esc(z.jmena[z.moje.snek])}</b>
       ${z.faze === "vysledek" ? (z.moje.vyhra ? ` — <b class="hod-ok">${esc(L(["vyhráváš ", "you win "]) + z.moje.vyhra + " gr.!")}</b>` : ` — <span class="hod-ne">${esc(L(["prohra.", "lost."]))}</span>`) : ""}</p>` : "";
   let ovl = "";
   if (z.faze === "sazky" && !z.moje) {                 // 1.0-3-75 (Pavel): dvě části — Na koho sázíš · Kolik sázíš — a souhrn s tlačítkem
@@ -10958,7 +11006,11 @@ function snekKresli() {
   }
   const hl = z.faze === "klid" ? L(["Na prkně zatím nikdo neleze.", "No race yet."]) : z.faze === "sazky" ? L([`Sázky běží — start za ${dumCas(z.do_startu)}`, `Betting — start in ${z.do_startu} s`]) + (z.vyhlasil ? L([` · vyhlásil ${z.vyhlasil}`, ""]) : "")
     : z.faze === "zavod" ? L(["Šneci lezou!", "They're off!"]) : L([`Vyhrál ${z.jmena[z.vitez]}!`, `${z.jmena[z.vitez]} wins!`]);
-  box.innerHTML = `<div class="snek-hl"><b>${esc(hl)}</b><span class="muted small">${esc(L(["sázek: ", "bets: "]) + z.sazek)}</span></div>
+  const hlava = z.faze === "sazky" ? sazkyHlava({ key: "snek:" + z.id, secs: z.do_startu, celkem: 120, popis: L(["sázky běží · šneci vyrazí za", "betting open · race starts in"]),
+      strany: [], sazek: z.sazek, hostinsky: z.hostinsky,
+      moje: z.moje ? { side: z.moje.snek, amount: z.moje.vklad, na: z.jmena[z.moje.snek], kurz: z.vyhra } : null })   // 1.0-3-121
+    : `<div class="snek-hl"><b>${esc(hl)}</b><span class="muted small">${esc(L(["sázek: ", "bets: "]) + z.sazek)}</span></div>`;
+  box.innerHTML = `${hlava}
     <div class="snek-trat" style="--prkno:url('${IMG_BASE}domov/snek-prkno.webp')">${drahy}</div><p class="snek-udalost" id="snek-ud">&nbsp;</p>${moje}${ovl}
     ${z.historie && z.historie.length ? `<p class="muted small">${esc(L(["Minulé závody: ", "Past races: "]))}${z.historie.map((x) => esc(x.vitez)).join(" · ")}</p>` : ""}`;
   box.querySelectorAll("[data-sv]").forEach((b) => b.onclick = () => { SNEK.sazka.snek = Number(b.dataset.sv); Zvuk.sfx("klik"); snekKresli(); });
@@ -11093,11 +11145,12 @@ function dumKresli() {
   } else if (v.faze === "sazky") {
     const lze = !v.ja && !v.moje, vk = r.vklady;
     if (!vk.includes(DUM.sazka.vklad)) DUM.sazka.vklad = vk[0];
-    telo = `<div class="dum-hl"><span>${esc(L(["Sázky se uzavřou za", "Betting closes in"]))} <b id="dum-odpocet">${dumCas(v.do_startu)}</b></span><span class="muted small">${esc(L(["sázek: ", "bets: "]) + v.sazek)}</span></div>
+    telo = `${sazkyHlava({ key: "dum:" + (v.id || v.jm), secs: v.do_startu, celkem: 180, popis: L(["sázky se uzavřou za", "betting closes in"]), strany: [], sazek: v.sazek,
+        moje: v.moje ? { amount: v.moje.vklad, na: ((r.moznosti || []).find(([k]) => k === v.moje.moznost) || ["", "?"])[1], kurz: v.kurzy[v.moje.moznost] } : null })}
       <p>${v.ja ? esc(L(["Na tebe se teď sází. Nadechni se — za chvíli se otevřou dveře.", "They are betting on you."])) : md(L([`Do domu jde **${v.jm}**. Jak to dopadne?`, ""]))}</p>
       ${dumKurzy(v, lze)}
       ${lze ? `<div class="row dum-vklady">${vk.map((x) => `<button class="chip${DUM.sazka.vklad === x ? " on" : ""}" data-vk="${x}">${x}</button>`).join("")}
-        <button class="btn primary" data-vsadit>🪙 ${esc(L(["Vsadit", "Bet"]))}</button></div>` : v.moje ? `<p class="dum-moje">${esc(L(["Vsadil jsi ", "Your bet: "]) + t("coins", v.moje.vklad))}</p>` : ""}
+        <button class="btn primary" data-vsadit>🪙 ${esc(L(["Vsadit", "Bet"]))}</button></div>` : ""}
       <p class="muted small">${esc(L(["Kurz se mění podle toho, kolik se vsadí na kterou možnost. Hostinský a štamgasti přisazují taky.", ""]))}</p>${dumLog(v, 6)}`;
   } else {
     telo = `<div class="dum-hl"><span>${md(L([`**${v.jm}** je uvnitř — ${v.mistnost.toLowerCase()} (${v.mi + 1}/${v.mistnosti})`, ""]))}</span><span>⌛ <b id="dum-zbyva">${dumCas(v.zbyva)}</b></span></div>

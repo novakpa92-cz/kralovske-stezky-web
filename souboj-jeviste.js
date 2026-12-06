@@ -724,7 +724,12 @@
       const b = cv.getBoundingClientRect(), x = (ev.clientX - b.left) / b.width * W, y = (ev.clientY - b.top) / b.height * H;
       return U.find((u) => !u.mrtvy && Math.abs(u.x - x) < Math.max(60, u.vys * .3) && y > hlava(u) - 20 && y < ZEM + 20) || null;
     };
-    cv.addEventListener("pointermove", (ev) => { hover = podKurzorem(ev); const u = ST && najdi("d:" + ST.me); cv.style.cursor = hrac && vybrano && hover && u && platneCile(u, vybrano).includes(hover) ? "crosshair" : "default"; });
+    cv.addEventListener("pointermove", (ev) => { hover = podKurzorem(ev); const u = ST && najdi("d:" + ST.me); cv.style.cursor = hrac && vybrano && hover && u && platneCile(u, vybrano).includes(hover) ? kurzorAkce(vybrano, u, hover) : ""; });
+    // 1.0-3-121 (Pavel): vlastní kurzory — meč na nepřítele zblízka, luk na střelu, rukavice na spojence / sebe
+    function kurzorAkce(a, u, t) {
+      if (a.cil !== "nepr" || t === u) return "var(--k-klik)";
+      return a.tr === "p" || a.strela || (a.kroky === 0 && a.sk === "spec") ? "var(--k-luk)" : "var(--k-mec)";
+    }
     cv.addEventListener("click", (ev) => {
       zvukInit();
       if (!hrac || !vybrano) return; const t = podKurzorem(ev), u = najdi("d:" + ST.me);
