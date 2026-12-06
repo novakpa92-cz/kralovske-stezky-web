@@ -6332,7 +6332,7 @@ html:not(.mobil) #view .scene.oh-hraje{display:none}
 
 /* 1.0-3-122 (Pavel: „kohouty bez scrollu“): odpočet mezi kohouty, vpravo sázka a průběh; menší hlavička */
 .kh-vsaz{font-size:.78rem;color:#a8906a;text-align:center}
-.kh-vs .sz-hlava{min-width:190px;font-size:1rem}
+.kh-vs .sz-hlava{min-width:170px;max-width:220px;font-size:1rem}
 .kh-vs:has(.sz-hlava){padding-bottom:0;align-self:center}
 .kh-vs .sz-od b{font-size:2.6rem}
 @media (min-width:1101px){
@@ -6341,7 +6341,7 @@ html:not(.mobil) #view .scene.oh-hraje{display:none}
   html:not(.mobil) #view:has(#kjama) > .scene .scene-cap{padding:12px 26px!important;bottom:0;top:auto}
   html:not(.mobil) #view:has(#kjama) > .scene .scene-cap h2{font-size:2.1rem!important;margin:0}
   html:not(.mobil) .kh-tel{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(300px,1fr);gap:18px;align-items:start}
-  html:not(.mobil) .kjama .kh-img{height:clamp(130px,calc(100vh - 520px),260px)}
+  html:not(.mobil) .kjama .kh-img{height:clamp(90px,calc(100vh - 620px),240px)}
   html:not(.mobil) .kh-bok{max-height:calc(100vh - 340px);overflow-y:auto;scrollbar-width:thin}
   html:not(.mobil) .kh-bok .sz-lock{margin-top:0}
 }
@@ -6352,3 +6352,39 @@ html:not(.mobil) #view .scene.oh-hraje{display:none}
 /* 1.0-3-124: provokace kohoutů z hlediště */
 .kh-prov{width:100%;margin:8px 0;background:linear-gradient(#5a2a1a,#3a170e);border-color:#a8503a;color:#f3d9c4}
 .kh-prov-uz{margin:8px 0}
+/* 1.0-3-125 (Pavel): přehledný blok pod soupeřem u všech sázek – vlastnosti jako čísla, velký kurz, šance a vsazeno */
+.sz-info{display:flex;flex-direction:column;align-items:center;gap:6px;margin-top:6px;width:100%}
+.sz-staty{display:flex;justify-content:center;gap:4px;flex-wrap:nowrap;width:100%;max-width:240px}
+.sz-staty span{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;padding:3px 2px;border:1px solid #6b5631;border-radius:6px;background:#1a120b}
+.sz-staty b{font:700 1.15rem "EB Garamond",Georgia,serif;color:#f3e7cc;line-height:1}
+.sz-staty small{font-size:.56rem;letter-spacing:0;white-space:nowrap;overflow:hidden;max-width:100%;text-transform:uppercase;color:#a8906a}
+.sz-kurz{display:flex;align-items:baseline;gap:6px}
+.sz-kurz b{font:700 1.7rem "EB Garamond",Georgia,serif;color:#f3d27a;line-height:1}
+.sz-kurz small{font-size:.72rem;text-transform:uppercase;letter-spacing:.1em;color:#a8906a}
+.sz-meta{display:flex;flex-wrap:wrap;justify-content:center;gap:0 10px;font-size:.82rem;color:#c9b38a}.sz-meta span{white-space:nowrap}
+.sz-meta .sz-vsaz{color:#9be15d}
+.kh-vsadit{margin-top:8px;width:100%;max-width:240px}
+/* 1.0-3-125 (Pavel): vklady pod soupeřem u všech sázek */
+
+.sz-vsad small{font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;color:#c9a45c}
+.sz-vsad-ch{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;width:100%}
+.sz-vsad-ch .chip{padding:5px 0;text-align:center;font-weight:700;background:linear-gradient(#e2c06e,#b8913f);color:#1e140a;border-color:#8a6a3c}
+.sz-vsad-ch .chip:disabled{opacity:.35;filter:grayscale(.6)}
+.kjama .kh-img{overflow:hidden}.kjama .kh-img svg{height:100%;max-width:100%}
+.pest .kh-vs{align-self:center;padding-bottom:0}
+/* 1.0-3-125 (Pavel): okno s výší sázky */
+.sz-okno{position:fixed;inset:0;z-index:9000;background:#000a;display:grid;place-items:center;padding:16px}
+.sz-okno-in{position:relative;width:min(420px,100%);text-align:center;padding:20px 22px 18px;border:1px solid #c9a45c;background:linear-gradient(#2a1d10,#17100a);box-shadow:0 20px 60px #000c}
+.sz-okno-in>small{font-size:.72rem;letter-spacing:.14em;text-transform:uppercase;color:#a8906a}
+.sz-okno-in h3{margin:2px 0 4px;font-size:1.7rem;color:#f3d27a}
+.sz-okno-kurz{margin:0 0 12px;color:#c9b38a}.sz-okno-kurz b{color:#f3e7cc;font-size:1.15rem}
+.sz-okno-x{position:absolute;top:6px;right:10px;background:none;border:0;color:#c9b38a;font-size:1.6rem;cursor:var(--k-klik)}
+.sz-okno-ch{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:12px}
+.sz-okno-ch .chip{padding:8px 0;font-weight:700;text-align:center}
+.sz-okno-ch .chip.on{background:linear-gradient(#e2c06e,#b8913f);color:#1e140a;border-color:#f3d27a}
+.sz-okno-ch .chip:disabled{opacity:.35}
+.sz-okno-sum{display:flex;justify-content:space-around;gap:10px;padding:10px;border:1px solid #6b5631;border-radius:8px;background:#120c08;margin-bottom:6px}
+.sz-okno-sum span{display:flex;flex-direction:column;font-size:.72rem;text-transform:uppercase;letter-spacing:.1em;color:#a8906a}
+.sz-okno-sum b{font:700 1.5rem "EB Garamond",Georgia,serif;color:#f3e7cc;text-transform:none;letter-spacing:0}
+.sz-okno-vyhra b{color:#9be15d}
+.sz-okno-akce{display:flex;gap:8px;justify-content:center;margin-top:8px}.sz-okno-akce .btn{min-width:130px}

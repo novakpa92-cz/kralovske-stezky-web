@@ -225,6 +225,7 @@ let toastTimer, toastKonec = 0, toastZacatek = 0;
 const TOAST_FRONTA = [];
 function toastDoba(msg, err) { return Math.max(err ? 7000 : 2500, Math.min(err ? 18000 : 6000, 1200 + String(msg || "").length * (err ? 60 : 40))); }   // 1.0-3-63: běžné zprávy krátce, bez potvrzení
 function toast(msg, err = false) {
+  if (!err) return;   // 1.0-3-125 (Pavel): vyskakovací lístek jen u chyby – běžná oznámení („Zápas vyhlášen…“, „Uloženo…“) se neukazují
   const el = $("#toast");
   // právě ukázaná zpráva (méně než 3 s) se nepřepíše — nová počká; starší už přečtená ustoupí hned
   if (el.dataset.msg === msg && el.classList.contains("show")) return;   // 1.0-3-62: stejná zpráva znovu nevyskočí
@@ -2388,6 +2389,35 @@ const ODPOCET = {};
 // 1.0-3-121 (Pavel): sázky – velký odpočet uprostřed, přehled stran, sázka hostinského, zamčená vlastní sázka
 const mmss = (z) => z > 0 ? `${Math.floor(z / 60)}:${String(z % 60).padStart(2, "0")}` : L(["za okamžik…", "any moment…"]);
 // 1.0-3-122 (Pavel): karta tvé sázky — jen to důležité a výrazně: kolik, na koho, možná výhra / výsledek
+// 1.0-3-125 (Pavel: „zpřehledni to – u všech sázek“): pod soupeřem jednotný blok – vlastnosti jako čísla, velký kurz, pod ním šance a vsazeno
+// 1.0-3-125 (Pavel): pod soupeřem jen tlačítko „Vsadit na X“ – po kliknutí přehledné okno s výší sázky (u kohoutů, soudku i pěstí)
+function sazVsad(i, jm, castky, attr) {
+  return `<button class="btn primary kh-vsadit" ${attr}="${i}">${esc(L(["Vsadit na ", "Bet on "]) + jm)}</button>`;
+}
+function sazkaOkno({ jm, kurz, castky, onVsad }) {
+  document.querySelector(".sz-okno")?.remove();
+  const coins = (S.me && S.me.coins) || 0;
+  let vyb = castky.find((a) => a <= coins) || castky[0];
+  const o = document.createElement("div"); o.className = "sz-okno";
+  const kresli = () => {
+    o.innerHTML = `<div class="sz-okno-in panel"><button class="sz-okno-x" aria-label="${esc(L(["Zavřít", "Close"]))}">×</button>
+      <small>${esc(L(["Sázka na", "Bet on"]))}</small><h3>${esc(jm)}</h3><p class="sz-okno-kurz">${esc(L(["kurz ", "odds "]))}<b>${Number(kurz).toFixed(2)}×</b></p>
+      <div class="sz-okno-ch">${castky.map((a) => `<button class="chip${a === vyb ? " on" : ""}" data-a="${a}"${a > coins ? " disabled" : ""}>${a} gr.</button>`).join("")}</div>
+      <div class="sz-okno-sum"><span>${esc(L(["Vsadíš", "Stake"]))}<b>${vyb} gr.</b></span><span class="sz-okno-vyhra">${esc(L(["Možná výhra", "Possible win"]))}<b>${Math.round(vyb * kurz)} gr.</b></span></div>
+      <p class="muted small">${esc(L([`V měšci máš ${coins} gr. Po vsazení se sázka zamkne.`, `You have ${coins} gr. The bet locks once placed.`]))}</p>
+      <div class="sz-okno-akce"><button class="btn" data-zrus>${esc(L(["Zpět", "Back"]))}</button><button class="btn primary" data-ok${vyb > coins ? " disabled" : ""}>${esc(L([`Vsadit ${vyb} gr.`, `Bet ${vyb} gr.`]))}</button></div></div>`;
+    o.querySelectorAll("[data-a]").forEach((x) => x.onclick = () => { vyb = +x.dataset.a; Zvuk.sfx("klik"); kresli(); });
+    o.querySelector(".sz-okno-x").onclick = o.querySelector("[data-zrus]").onclick = () => o.remove();
+    o.querySelector("[data-ok]").onclick = (e) => { e.target.disabled = true; o.remove(); onVsad(vyb); };
+  };
+  o.onclick = (e) => { if (e.target === o) o.remove(); };
+  kresli(); document.body.appendChild(o);
+}
+function sazInfo(o) {   // o: {staty:[[jméno, hodnota]], sance, kurz, vsazeno}
+  return `<div class="sz-info">${(o.staty || []).length ? `<div class="sz-staty">${o.staty.map(([k, v]) => `<span><b>${esc(String(v ?? "?"))}</b><small>${esc(k)}</small></span>`).join("")}</div>` : ""}
+    <div class="sz-kurz"><b>${Number(o.kurz || 0).toFixed(2)}×</b><small>${esc(L(["kurz", "odds"]))}</small></div>
+    <div class="sz-meta"><span>${esc(L(["šance ", "chance "]) + Math.round((o.sance || 0) * 100) + " %")}</span>${o.vsazeno != null ? `<span class="sz-vsaz">${esc(L(["vsazeno ", "staked "]) + (o.vsazeno || 0) + " gr.")}</span>` : ""}</div></div>`;
+}
 function sazkaKarta(m) {   // m: {amount, na, barva?, kurz?, vyhra?, prohra?}
   const treti = m.vyhra ? `<div class="sz-lk sz-vyhra"><small>${esc(L(["vyhráváš", "you win"]))}</small><b>${esc(m.vyhra + " gr.")}</b></div>`
     : m.prohra ? `<div class="sz-lk sz-prohra"><small>${esc(L(["výsledek", "result"]))}</small><b>${esc(L(["prohra", "lost"]))}</b></div>`
@@ -6301,14 +6331,15 @@ function pestKresli() {
         <div class="kh-name"><span class="kh-dot d${i}"></span>${esc(b.name)}</div>
         <div class="kh-hp"><i style="width:${hp[i]}%"></i><span>${esc(L(["výdrž ", "stamina "]))}${hp[i]} %</span></div>
         <div class="kh-img pest-fig">${b.npc ? `<img alt="" src="${IMG_BASE}${artReady(N.img) ? N.img : "bytosti/skopek-nasoska-sudek"}.webp">` : `<div class="skop-postava">${Postava.html(b.fig, IMG_BASE)}</div>`}</div>
-        <div class="kh-stat">Síla ${b.stats.Síla} · Obr. ${b.stats.Obratnost} · Odol. ${b.stats.Odolnost}${b.opilost >= 25 ? " · 🍺 " + b.opilost + " %" : ""}</div>
-        <div class="kh-kurz"><span>${esc(L(["šance", "chance"]))} ${Math.round(s.chance[i] * 100)} %</span><b>${s.odds[i].toFixed(2)}×</b></div></div>`;
+        ${sazInfo({ staty: [[L(["Síla", "Strength"]), b.stats.Síla], [L(["Obratnost", "Agility"]), b.stats.Obratnost], [L(["Odolnost", "Toughness"]), b.stats.Odolnost], ...(b.opilost >= 25 ? [[L(["opilost", "drunk"]), b.opilost + " %"]] : [])],
+          sance: s.chance[i], kurz: s.odds[i], vsazeno: s.totals ? s.totals[i] || 0 : null })}
+        ${s.status === "betting" && s.ja == null && !s.my_bet ? sazVsad(i, b.name, null, "data-pe-bet") : ""}</div>`;
     const head = s.status === "betting"
       ? sazkyHlava({ key: "pesti:" + (s.id || ""), secs: s.starts_in, celkem: 90, popis: L(["sázky běží · bije se za", "betting open · starts in"]),
-          strany: s.bs.map((b, i) => ({ jm: b.name, kurz: s.odds[i], vsazeno: s.totals[i] })), sazek: s.bettors, hostinsky: s.hostinsky,
+          strany: [], sazek: s.bettors, hostinsky: s.hostinsky,   // 1.0-3-125: kurz a vsazeno jsou pod soupeři
           moje: s.my_bet ? { side: s.my_bet.side, amount: s.my_bet.amount, na: s.bs[s.my_bet.side].name, kurz: s.odds[s.my_bet.side] } : null })
       : fin ? `🏆 ${esc(L(["Vítěz", "Winner"]))}: <b>${esc(s.bs[s.winner].name)}</b>` : esc(L(["Sázky uzavřeny — bije se!", "Bets closed — fight!"]));
-    const sazet = s.status === "betting" && s.ja == null && !s.my_bet ? `<div class="skop-sazky">${s.bs.map((b, i) => `<div><span>${esc(L(["Vsadit na ", "Bet on "]) + b.name)}</span>${(s.amounts || [5, 10, 20, 50, 100, 200, 500, 1000]).map((a) => `<button class="chip" data-pe-bet="${i}:${a}">${a}</button>`).join("")}</div>`).join("")}</div>` : "";
+    const sazet = "";   // 1.0-3-125: vklady jsou pod soupeři (sazVsad)
     const moje = s.my_bet && s.status !== "betting" ? sazkaKarta({ amount: s.my_bet.amount, na: s.bs[s.my_bet.side].name, kurz: s.status === "done" ? 0 : s.odds && s.odds[s.my_bet.side],   // 1.0-3-122: jednotná karta sázky
       vyhra: s.status === "done" && s.winner === s.my_bet.side ? Math.round(s.my_bet.amount * ((s.odds || [])[s.my_bet.side] || 0)) : 0, prohra: s.status === "done" && s.winner != null && s.winner !== s.my_bet.side }) : "";
     const log = s.rounds.slice(0, idx + 1).map((x) => `<li>${esc(x.text)}</li>`).join("");
@@ -6332,7 +6363,8 @@ function pestKresli() {
   const vy = $("#pe-vyzvi"); if (vy) vy.onclick = () => { const v = $("#pe-hrac").value; if (!v) { toast(L(["Vyber soupeře.", "Pick an opponent."]), true); return; } pestAkce("pesti_vyzvat", { cil: v, vklad: PEST.vklad }); };
   box.querySelectorAll("[data-pe-odp]").forEach((b) => b.onclick = () => { const [id, a] = b.dataset.peOdp.split(":"); pestAkce("pesti_odpoved", { id, ano: a === "1" }); });
   box.querySelectorAll("[data-pe-zrus]").forEach((b) => b.onclick = () => pestAkce("pesti_zrusit", { id: b.dataset.peZrus }));   // 1.0-3-1
-  box.querySelectorAll("[data-pe-bet]").forEach((b) => b.onclick = () => { const [side, amount] = b.dataset.peBet.split(":").map(Number); pestAkce("pesti_vsadit", { side, amount }); });
+  box.querySelectorAll("[data-pe-bet]").forEach((b) => b.onclick = () => { const side = Number(b.dataset.peBet), st = PEST.st;   // 1.0-3-125: okno s výší sázky
+    sazkaOkno({ jm: st.bs[side].name, kurz: st.odds[side], castky: st.amounts || [5, 10, 20, 50, 100, 200, 500, 1000], onVsad: (amount) => pestAkce("pesti_vsadit", { side, amount }) }); });
 }
 async function pestAkce(op, data) {
   try { const r = await call(op, data); if (r.text) toast(r.text); if (r.pesti) { PEST.st = r.pesti; pestKresli(); } Zvuk.sfx("mince"); } catch {}
@@ -6391,14 +6423,15 @@ function skopKresli() {
         <div class="skop-fig">${b.npc ? `<img class="skop-portret velky" alt="" src="${IMG_BASE}${N.img}.webp">` : `<div class="skop-postava">${Postava.html(b.fig, IMG_BASE)}</div>`}</div>
         <div class="skop-opil"><i style="width:${Math.min(100, lv[i])}%"></i><span>${esc(L(["opilost ", "drunk "]))}${Math.min(100, lv[i])} %</span></div>
         <div class="skop-kostka" id="skk${i}">${r && r.hody[i] ? skopK20(...r.hody[i], 600 + i * 250) : ""}</div>
-        <div class="kh-kurz"><span>${esc(L(["šance", "chance"]))} ${Math.round(s.chance[i] * 100)} % · Odol. ${b.odolnost}</span><b>${s.odds[i].toFixed(2)}×</b></div></div>`;
+        ${sazInfo({ staty: [[L(["Odolnost", "Toughness"]), b.odolnost]], sance: s.chance[i], kurz: s.odds[i], vsazeno: s.totals ? s.totals[i] || 0 : null })}
+        ${s.status === "betting" && s.ja == null && !s.my_bet ? sazVsad(i, b.name, null, "data-sk-bet") : ""}</div>`;
     const stred = r ? `<div class="skop-stred">${skopIkon(r.napoj)}<b>${esc(L(["Kolo ", "Round "]) + r.n)}</b><small>${esc(r.napoj)}</small></div>` : `<div class="skop-stred"><b>VS</b><small>${s.vklad} gr.</small></div>`;
     const head = s.status === "betting"
       ? sazkyHlava({ key: "skopek:" + (s.id || ""), secs: s.starts_in, celkem: 90, popis: L(["sázky běží · pije se za", "betting open · starts in"]),
-          strany: s.bs.map((b, i) => ({ jm: b.name, kurz: s.odds[i], vsazeno: s.totals[i] })), sazek: s.bettors, hostinsky: s.hostinsky,
+          strany: [], sazek: s.bettors, hostinsky: s.hostinsky,   // 1.0-3-125: kurz a vsazeno jsou pod soupeři
           moje: s.my_bet ? { side: s.my_bet.side, amount: s.my_bet.amount, na: s.bs[s.my_bet.side].name, kurz: s.odds[s.my_bet.side] } : null })
       : konec ? `🏆 ${esc(L(["Vítěz", "Winner"]))}: <b>${esc(s.bs[s.winner].name)}</b>` : esc(L(["Hostinský nalévá — pije se!", "Drinking!"]));
-    const sazet = s.status === "betting" && s.ja == null && !s.my_bet ? `<div class="skop-sazky">${s.bs.map((b, i) => `<div><span>${esc(L(["Vsadit na ", "Bet on "]) + b.name)}</span>${(s.amounts || [5, 10, 20, 50, 100, 200, 500, 1000]).map((a) => `<button class="chip" data-sk-bet="${i}:${a}">${a}</button>`).join("")}</div>`).join("")}</div>` : "";
+    const sazet = "";   // 1.0-3-125: vklady jsou pod soupeři (sazVsad)
     const moje = s.my_bet && s.status !== "betting" ? sazkaKarta({ amount: s.my_bet.amount, na: s.bs[s.my_bet.side].name, kurz: s.status === "done" ? 0 : s.odds && s.odds[s.my_bet.side],   // 1.0-3-122: jednotná karta sázky
       vyhra: s.status === "done" && s.winner === s.my_bet.side ? Math.round(s.my_bet.amount * ((s.odds || [])[s.my_bet.side] || 0)) : 0, prohra: s.status === "done" && s.winner != null && s.winner !== s.my_bet.side }) : "";
     const log = s.rounds.slice(0, idx + 1).map((x) => `<li><b>${x.n}.</b> ${esc(x.napoj)} — ${x.lv[0]} % / ${x.lv[1]} %${x.text ? " · " + esc(x.text) : ""}</li>`).reverse().join("");
@@ -6419,7 +6452,8 @@ function skopKresli() {
   const vy = $("#sk-vyzvi"); if (vy) vy.onclick = () => { const v = $("#sk-hrac").value; if (!v) { toast(L(["Vyber soupeře.", "Pick an opponent."]), true); return; } skopAkce("skopek_vyzvat", { cil: v, vklad: SKOP.vklad }); };
   box.querySelectorAll("[data-sk-odp]").forEach((b) => b.onclick = () => { const [id, a] = b.dataset.skOdp.split(":"); skopAkce("skopek_odpoved", { id, ano: a === "1" }); });
   box.querySelectorAll("[data-sk-zrus]").forEach((b) => b.onclick = () => skopAkce("skopek_zrusit", { id: b.dataset.skZrus }));   // 1.0-3-1
-  box.querySelectorAll("[data-sk-bet]").forEach((b) => b.onclick = () => { const [side, amount] = b.dataset.skBet.split(":").map(Number); skopAkce("skopek_vsadit", { side, amount }); });
+  box.querySelectorAll("[data-sk-bet]").forEach((b) => b.onclick = () => { const side = Number(b.dataset.skBet), st = SKOP.st;   // 1.0-3-125: okno s výší sázky
+    sazkaOkno({ jm: st.bs[side].name, kurz: st.odds[side], castky: st.amounts || [5, 10, 20, 50, 100, 200, 500, 1000], onVsad: (amount) => skopAkce("skopek_vsadit", { side, amount }) }); });
 }
 async function skopAkce(op, data) {
   try { const r = await call(op, data); if (r.text) toast(r.text); if (r.skopek) { SKOP.st = r.skopek; skopKresli(); } Zvuk.sfx("mince"); } catch {}
@@ -6436,8 +6470,8 @@ function kohoutZaplatuj(box, c, idx, r, hp) {
   [0, 1].forEach((i) => { const k = box.querySelector("#kh" + i); if (!k) return;
     const bar = k.querySelector(".kh-hp i"), sp = k.querySelector(".kh-hp span");
     if (bar && bar.style.width !== hp[i] + "%") bar.style.width = hp[i] + "%"; if (sp) sp.textContent = hp[i] + " / 100";
-    const kz = k.querySelector(".kh-kurz b"); if (kz) kz.textContent = c.odds[i].toFixed(2) + "×";
-    const vs = k.querySelector(".kh-vsaz"); if (vs && c.totals) vs.textContent = L(["vsazeno ", "staked "]) + (c.totals[i] || 0) + " gr."; });
+    const kz = k.querySelector(".sz-kurz b"); if (kz) kz.textContent = c.odds[i].toFixed(2) + "×";
+    const vs = k.querySelector(".sz-vsaz"); if (vs && c.totals) vs.textContent = L(["vsazeno ", "staked "]) + (c.totals[i] || 0) + " gr."; });
   const bok = box.querySelector(".kh-bok"); if (!bok) return false;
   const n = Math.max(0, idx + 1);
   let ol = bok.querySelector(".kh-log");
@@ -6465,14 +6499,13 @@ function drawCock() {
   const klic = [c.id, c.status === "fighting" ? "boj" : c.status, !!c.my_bet, fin, c.free_in > 0, !!c.provokoval, c.status === "betting" ? c.bettors + "/" + ((c.hostinsky || {}).amount || 0) : ""].join(":");
   if (KOHOUT.klic === klic && box.querySelector(".kh-tel") && kohoutZaplatuj(box, c, idx, r, hp)) return;
   KOHOUT.klic = klic;
-  const statLine = (k) => `${esc(L(["Rychlost", "Speed"]))} ${k.stats.Rychlost ?? "?"} · ${esc(L(["Zuřivost", "Fury"]))} ${k.stats.Zuřivost ?? "?"} · ${esc(L(["Síla", "Strength"]))} ${k.stats.Síla ?? "?"}`;
   const side = (k, i) => `<div class="kh kh${i}${fin && c.winner !== i ? " pad" : ""}" id="kh${i}">
       <div class="kh-name"><span class="kh-dot d${i}"></span>${esc(k.name)}</div>
       <div class="kh-hp"><i style="width:${hp[i]}%"></i><span>${hp[i]} / 100</span></div>
       <div class="kh-img">${cockArt(k, i)}</div>
-      <div class="kh-stat">${statLine(k)}</div>
-      <div class="kh-kurz"><span>${esc(L(["šance", "chance"]))} ${Math.round(c.chance[i] * 100)} %</span><b>${c.odds[i].toFixed(2)}×</b></div>
-      ${c.totals ? `<div class="kh-vsaz">${esc(L(["vsazeno ", "staked "]) + (c.totals[i] || 0) + " gr.")}</div>` : ""}
+      ${sazInfo({ staty: [[L(["Rychlost", "Speed"]), k.stats.Rychlost], [L(["Zuřivost", "Fury"]), k.stats.Zuřivost], [L(["Síla", "Strength"]), k.stats.Síla]],
+        sance: c.chance[i], kurz: c.odds[i], vsazeno: c.totals ? c.totals[i] || 0 : null })}
+      ${c.status === "betting" && !c.my_bet ? sazVsad(i, k.name, null, "data-kbet") : ""}
     </div>`;
   const head = c.status === "betting"
     ? sazkyHlava({ key: "kohout:" + c.id, secs: c.starts_in, celkem: 180, popis: L(["sázky běží · zápas začne za", "betting open · fight starts in"]),
@@ -6482,7 +6515,7 @@ function drawCock() {
   const mine = c.my_bet ? sazkaKarta({ amount: c.my_bet.amount, na: c.cocks[c.my_bet.side].name, kurz: c.status === "done" ? 0 : c.odds[c.my_bet.side],
     vyhra: c.status === "done" && c.winner === c.my_bet.side ? Math.round(c.my_bet.amount * c.odds[c.my_bet.side]) : 0, prohra: c.status === "done" && c.winner !== c.my_bet.side }) : "";
   const log = c.rounds.slice(0, idx + 1).map((x) => `<li>${esc(noEmoji(x.text))}</li>`).join("");
-  const bets = c.status === "betting" && !c.my_bet ? `<div class="row">${c.cocks.map((k, i) => `<button class="btn primary" data-kbet="${i}">${esc(L(["Vsadit na", "Bet on"]))} ${esc(k.name)}</button>`).join("")}</div>` : "";
+  const bets = "";   // 1.0-3-125 (Pavel): tlačítka Vsadit jsou pod kohouty
   // 1.0-3-124 (Pavel, nápad TheStenly): provokace z hlediště – kohout se může ohnat po provokatérovi
   const prov = (c.status === "betting" || c.status === "fighting") && !fin ? (c.provokoval ? `<p class="dim small kh-prov-uz">${esc(L(["Kohouty už jsi provokoval.", "You already taunted the cocks."]))}</p>`
     : `<button class="btn kh-prov" id="kprov" title="${esc(L(["Kohout se po tobě může ohnat – ubere životy a rána se může zanítit.", "A cock may attack you."]))}">${esc(L(["Provokovat kohouty", "Taunt the cocks"]))}</button>`) : "";
@@ -6492,7 +6525,10 @@ function drawCock() {
   if (!chatRebuild(box, `<div class="kh-tel"><div class="kh-arena">${side(c.cocks[0], 0)}<div class="kh-vs">${c.status === "betting" ? head : "VS"}</div>${side(c.cocks[1], 1)}</div>
     <div class="kh-bok">${c.status === "betting" ? "" : `<p class="kh-head">${head}</p>`}${mine}${bets}${prov}${again}${log ? `<ol class="kh-log">${log}</ol>` : ""}${c.id ? chatHtml("kohout:" + c.id, c.chat) : ""}</div></div>`, c.id ? { ["kohout:" + c.id]: c.chat } : {})) return;
   wireChat(box, () => cockLoad(true));
-  box.querySelectorAll("[data-kbet]").forEach((b) => b.onclick = () => cockBet(Number(b.dataset.kbet)));
+  box.querySelectorAll("[data-kbet]").forEach((b) => b.onclick = () => { const side = +b.dataset.kbet;   // 1.0-3-125: okno s výší sázky
+    sazkaOkno({ jm: c.cocks[side].name, kurz: c.odds[side], castky: c.amounts || [5, 10, 20, 50, 100, 200, 500, 1000], onVsad: async (a) => {
+      try { await call("raid_click", { id: "ks:cockamt:" + side, values: [String(a)] }); Zvuk.sfx("mince"); const me = await call("me", {}, true); if (me && me.name) { S.me = me; setMe(me); } } catch { /* toast */ }
+      KOHOUT.klic = ""; cockLoad(true); } }); });
   const nb = $("#knew"); if (nb) nb.onclick = cockNew;
   const pv = $("#kprov"); if (pv) pv.onclick = async () => { pv.disabled = true;
     try { const r = await call("cock_provokovat", {}); if (r.me) { S.me = r.me; setMe(r.me); }
