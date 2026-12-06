@@ -2387,6 +2387,14 @@ function chatListHtml(room, msgs) {
 const ODPOCET = {};
 // 1.0-3-121 (Pavel): sázky – velký odpočet uprostřed, přehled stran, sázka hostinského, zamčená vlastní sázka
 const mmss = (z) => z > 0 ? `${Math.floor(z / 60)}:${String(z % 60).padStart(2, "0")}` : L(["za okamžik…", "any moment…"]);
+// 1.0-3-122 (Pavel): karta tvé sázky — jen to důležité a výrazně: kolik, na koho, možná výhra / výsledek
+function sazkaKarta(m) {   // m: {amount, na, barva?, kurz?, vyhra?, prohra?}
+  const treti = m.vyhra ? `<div class="sz-lk sz-vyhra"><small>${esc(L(["vyhráváš", "you win"]))}</small><b>${esc(m.vyhra + " gr.")}</b></div>`
+    : m.prohra ? `<div class="sz-lk sz-prohra"><small>${esc(L(["výsledek", "result"]))}</small><b>${esc(L(["prohra", "lost"]))}</b></div>`
+    : m.kurz ? `<div class="sz-lk sz-vyhra"><small>${esc(L(["možná výhra", "possible win"]))}</small><b>${esc(Math.round(m.amount * m.kurz) + " gr.")}</b><em>${esc(Number(m.kurz).toFixed(2) + "×")}</em></div>` : "";
+  return `<div class="sz-lock"><div class="sz-lk"><small>${esc(L(["Vsadil jsi", "Your bet"]))}</small><b>${esc(m.amount + " gr.")}</b></div>
+    <div class="sz-lk sz-na"><small>${esc(L(["na", "on"]))}</small><b${m.barva ? ` style="color:${m.barva}"` : ""}>${esc(m.na)}</b></div>${treti}</div>`;
+}
 function sazkyHlava(o) {   // o: {key, secs, celkem, popis, strany:[{jm, kurz, vsazeno}], sazek, hostinsky, moje:{side, amount, kurz}}
   const now = Date.now(), cil = now + o.secs * 1000, old = ODPOCET[o.key];
   if (!old || Math.abs(old - cil) > 2500) ODPOCET[o.key] = cil;
@@ -2395,8 +2403,7 @@ function sazkyHlava(o) {   // o: {key, secs, celkem, popis, strany:[{jm, kurz, v
   const tiles = o.strany.length === 2 ? `<div class="sz-tb">${tile(o.strany[0], 0)}<div class="sz-mid">vs<br>${o.sazek} ${esc(L([o.sazek === 1 ? "sázející" : "sázejících", "bettors"]))}</div>${tile(o.strany[1], 1)}</div>`
     : `<p class="sz-pocet">${esc(L(["Sázejících: ", "Bettors: "]) + o.sazek)}</p>`;
   const h = o.hostinsky ? `<p class="sz-host">${esc(L([`Hostinský vsadil ${o.hostinsky.amount} gr. na ${o.hostinsky.na}`, `The innkeeper bet ${o.hostinsky.amount} gr. on ${o.hostinsky.na}`]))}${o.hostinsky.hlaska ? ` — <i>„${esc(o.hostinsky.hlaska)}“</i>` : ""}</p>` : "";
-  const m = o.moje ? `<div class="sz-lock"><span class="sz-zamek">${esc(L(["uzavřeno", "locked"]))}</span><div><p>${esc(L(["Tvá sázka: ", "Your bet: "]) + o.moje.amount + " gr. " + L(["na ", "on "]) + o.moje.na)}</p>
-      <span>${o.moje.kurz ? esc(L([`kurz teď ${Number(o.moje.kurz).toFixed(2)}× · možná výhra asi ${Math.round(o.moje.amount * o.moje.kurz)} gr. · `, `odds ${Number(o.moje.kurz).toFixed(2)}× · `])) : ""}${esc(L(["sázka je uzavřená, změnit ani přisadit nejde", "your bet is locked"]))}</span></div></div>` : "";
+  const m = o.moje ? sazkaKarta(o.moje) : "";
   return `<div class="sz-hlava"><div class="sz-od${z <= 60 ? " hot" : ""}" data-odp-box="${esc(o.key)}" data-tot="${o.celkem || 120}"><small>${esc(o.popis || L(["sázky běží · začne za", "betting open · starts in"]))}</small>
     <b class="odpocet" data-odp="${esc(o.key)}" data-fmt="mmss">${mmss(z)}</b><div class="sz-bar"><i style="width:${proc}%"></i></div></div>${tiles}${h}${m}</div>`;
 }
@@ -6286,7 +6293,8 @@ function pestKresli() {
           moje: s.my_bet ? { side: s.my_bet.side, amount: s.my_bet.amount, na: s.bs[s.my_bet.side].name, kurz: s.odds[s.my_bet.side] } : null })
       : fin ? `🏆 ${esc(L(["Vítěz", "Winner"]))}: <b>${esc(s.bs[s.winner].name)}</b>` : esc(L(["Sázky uzavřeny — bije se!", "Bets closed — fight!"]));
     const sazet = s.status === "betting" && s.ja == null && !s.my_bet ? `<div class="skop-sazky">${s.bs.map((b, i) => `<div><span>${esc(L(["Vsadit na ", "Bet on "]) + b.name)}</span>${(s.amounts || [5, 10, 20, 50, 100, 200, 500, 1000]).map((a) => `<button class="chip" data-pe-bet="${i}:${a}">${a}</button>`).join("")}</div>`).join("")}</div>` : "";
-    const moje = s.my_bet && s.status !== "betting" ? `<p class="dim small">${esc(L(["Tvá sázka: ", "Your bet: "]) + s.my_bet.amount + " gr. → " + s.bs[s.my_bet.side].name)}</p>` : "";
+    const moje = s.my_bet && s.status !== "betting" ? sazkaKarta({ amount: s.my_bet.amount, na: s.bs[s.my_bet.side].name, kurz: s.status === "done" ? 0 : s.odds && s.odds[s.my_bet.side],   // 1.0-3-122: jednotná karta sázky
+      vyhra: s.status === "done" && s.winner === s.my_bet.side ? Math.round(s.my_bet.amount * ((s.odds || [])[s.my_bet.side] || 0)) : 0, prohra: s.status === "done" && s.winner != null && s.winner !== s.my_bet.side }) : "";
     const log = s.rounds.slice(0, idx + 1).map((x) => `<li>${esc(x.text)}</li>`).join("");
     html = `<div class="skop-hra"><div class="kh-arena">${side(s.bs[0], 0)}<div class="kh-vs">${r ? `<small>${esc(L(["výměna ", "exchange "]) + r.n)}</small>` : ""}VS</div>${side(s.bs[1], 1)}</div>
       <div class="skop-bok">${s.status === "betting" ? head : `<p class="kh-head">${head}</p>`}${moje}${sazet}${log ? `<ol class="kh-log skop-log">${log}</ol>` : ""}${chatHtml("pesti:" + s.id, s.chat)}</div></div>`;
@@ -6374,7 +6382,8 @@ function skopKresli() {
           moje: s.my_bet ? { side: s.my_bet.side, amount: s.my_bet.amount, na: s.bs[s.my_bet.side].name, kurz: s.odds[s.my_bet.side] } : null })
       : konec ? `🏆 ${esc(L(["Vítěz", "Winner"]))}: <b>${esc(s.bs[s.winner].name)}</b>` : esc(L(["Hostinský nalévá — pije se!", "Drinking!"]));
     const sazet = s.status === "betting" && s.ja == null && !s.my_bet ? `<div class="skop-sazky">${s.bs.map((b, i) => `<div><span>${esc(L(["Vsadit na ", "Bet on "]) + b.name)}</span>${(s.amounts || [5, 10, 20, 50, 100, 200, 500, 1000]).map((a) => `<button class="chip" data-sk-bet="${i}:${a}">${a}</button>`).join("")}</div>`).join("")}</div>` : "";
-    const moje = s.my_bet && s.status !== "betting" ? `<p class="dim small">${esc(L(["Tvá sázka: ", "Your bet: "]) + s.my_bet.amount + " gr. → " + s.bs[s.my_bet.side].name)}</p>` : "";
+    const moje = s.my_bet && s.status !== "betting" ? sazkaKarta({ amount: s.my_bet.amount, na: s.bs[s.my_bet.side].name, kurz: s.status === "done" ? 0 : s.odds && s.odds[s.my_bet.side],   // 1.0-3-122: jednotná karta sázky
+      vyhra: s.status === "done" && s.winner === s.my_bet.side ? Math.round(s.my_bet.amount * ((s.odds || [])[s.my_bet.side] || 0)) : 0, prohra: s.status === "done" && s.winner != null && s.winner !== s.my_bet.side }) : "";
     const log = s.rounds.slice(0, idx + 1).map((x) => `<li><b>${x.n}.</b> ${esc(x.napoj)} — ${x.lv[0]} % / ${x.lv[1]} %${x.text ? " · " + esc(x.text) : ""}</li>`).reverse().join("");
     html = `<div class="skop-hra"><div class="skop-stul">${strana(s.bs[0], 0)}${stred}${strana(s.bs[1], 1)}</div>
       <div class="skop-bok">${s.status === "betting" ? head : `<p class="kh-head">${head}</p>`}${moje}${sazet}${log ? `<ul class="skop-log">${log}</ul>` : ""}${chatHtml("skopek:" + s.id, s.chat)}</div></div>`;
@@ -6421,20 +6430,22 @@ function drawCock() {
       <div class="kh-img">${cockArt(k, i)}</div>
       <div class="kh-stat">${statLine(k)}</div>
       <div class="kh-kurz"><span>${esc(L(["šance", "chance"]))} ${Math.round(c.chance[i] * 100)} %</span><b>${c.odds[i].toFixed(2)}×</b></div>
+      ${c.totals ? `<div class="kh-vsaz">${esc(L(["vsazeno ", "staked "]) + (c.totals[i] || 0) + " gr.")}</div>` : ""}
     </div>`;
   const head = c.status === "betting"
     ? sazkyHlava({ key: "kohout:" + c.id, secs: c.starts_in, celkem: 180, popis: L(["sázky běží · zápas začne za", "betting open · fight starts in"]),
-        strany: c.cocks.map((k, i) => ({ jm: k.name, kurz: c.odds[i], vsazeno: c.totals[i] })), sazek: c.bettors, hostinsky: c.hostinsky,
-        moje: c.my_bet ? { side: c.my_bet.side, amount: c.my_bet.amount, na: c.cocks[c.my_bet.side].name, kurz: c.odds[c.my_bet.side] } : null })
+        strany: [], sazek: c.bettors, hostinsky: c.hostinsky, moje: null })   // 1.0-3-122: kurzy a vsazeno jsou u kohoutů, odpočet uprostřed mezi nimi
     : fin ? `${esc(L(["Vítěz", "Winner"]))}: <b>${esc(c.cocks[c.winner].name)}</b>${c.report ? " · " + dmdInline(noEmoji(c.report.replace(/^-#\s*/, ""))) : ""}`
     : esc(L(["Sázky uzavřeny — kohouti jsou v jámě!", "Bets closed — the cocks are in the pit!"]));
-  const mine = c.my_bet && c.status !== "betting" ? `<p class="dim small">${esc(L(["Tvá sázka", "Your bet"]))}: ${c.my_bet.amount} gr. ${esc(L(["na", "on"]))} ${esc(c.cocks[c.my_bet.side].name)}</p>` : "";
+  const mine = c.my_bet ? sazkaKarta({ amount: c.my_bet.amount, na: c.cocks[c.my_bet.side].name, kurz: c.status === "done" ? 0 : c.odds[c.my_bet.side],
+    vyhra: c.status === "done" && c.winner === c.my_bet.side ? Math.round(c.my_bet.amount * c.odds[c.my_bet.side]) : 0, prohra: c.status === "done" && c.winner !== c.my_bet.side }) : "";
   const log = c.rounds.slice(0, idx + 1).map((x) => `<li>${esc(noEmoji(x.text))}</li>`).join("");
   const bets = c.status === "betting" && !c.my_bet ? `<div class="row">${c.cocks.map((k, i) => `<button class="btn primary" data-kbet="${i}">${esc(L(["Vsadit na", "Bet on"]))} ${esc(k.name)}</button>`).join("")}</div>` : "";
   const again = c.status === "done" ? (c.free_in > 0 ? `<p class="dim small">${esc(L([`Další zápas půjde vyvolat asi za ${Math.ceil(c.free_in / 60)} min.`, `Next fight in about ${Math.ceil(c.free_in / 60)} min.`]))}</p>`
     : `<button class="btn primary" id="knew">${esc(L(["Vyvolat další zápas", "Call another fight"]))}</button>`) : "";
-  if (!chatRebuild(box, `<div class="kh-arena">${side(c.cocks[0], 0)}<div class="kh-vs">VS</div>${side(c.cocks[1], 1)}</div>
-    ${c.status === "betting" ? head : `<p class="kh-head">${head}</p>`}${mine}${bets}${again}${log ? `<ol class="kh-log">${log}</ol>` : ""}${c.id ? chatHtml("kohout:" + c.id, c.chat) : ""}`, c.id ? { ["kohout:" + c.id]: c.chat } : {})) return;
+  // 1.0-3-122 (Pavel: „kohouty bez scrollu“): odpočet mezi kohouty, vpravo sázka, průběh a hovor
+  if (!chatRebuild(box, `<div class="kh-tel"><div class="kh-arena">${side(c.cocks[0], 0)}<div class="kh-vs">${c.status === "betting" ? head : "VS"}</div>${side(c.cocks[1], 1)}</div>
+    <div class="kh-bok">${c.status === "betting" ? "" : `<p class="kh-head">${head}</p>`}${mine}${bets}${again}${log ? `<ol class="kh-log">${log}</ol>` : ""}${c.id ? chatHtml("kohout:" + c.id, c.chat) : ""}</div></div>`, c.id ? { ["kohout:" + c.id]: c.chat } : {})) return;
   wireChat(box, () => cockLoad(true));
   box.querySelectorAll("[data-kbet]").forEach((b) => b.onclick = () => cockBet(Number(b.dataset.kbet)));
   const nb = $("#knew"); if (nb) nb.onclick = cockNew;
@@ -8094,8 +8105,13 @@ function vejdiObchod(sel = ".obchod-sloupce .items") {
   if (!lists.length) return;
   lists.forEach((l) => { l.style.maxHeight = ""; l.style.height = ""; });
   const run = () => {
+    // 1.0-3-121 (Pavel: „proč scrollo, vždyť je tam místa dost“): každé měření znovu od plné výšky — dřív se seznam
+    //   zkrátil při prvním měření (obraz ještě nenačtený, jiná výška okna) a už nikdy nenarostl zpátky
+    if (!pevne) lists.forEach((l) => { l.style.maxHeight = ""; l.style.overflowY = ""; });
     const navic = view.scrollHeight - view.clientHeight;
-    if (navic > 0) lists.forEach((l) => { l.style.maxHeight = Math.max(140, l.clientHeight - navic - 4) + "px"; l.style.overflowY = "auto"; });
+    const scB = (view.querySelector(":scope > .scene") || { getBoundingClientRect: () => ({ bottom: 0 }) }).getBoundingClientRect().bottom;
+    if (navic > 0) lists.forEach((l) => { const doSceny = scB - l.getBoundingClientRect().top - 8;   // 1.0-3-121: seznam nikdy kratší než obraz vedle (přetéká-li obraz, seznam za to nemůže)
+      const v = Math.max(140, l.clientHeight - navic - 4, pevne ? 0 : doSceny); if (v < l.scrollHeight) { l.style.maxHeight = v + "px"; l.style.overflowY = "auto"; } });
     if (pevne) {                                          // 1.0-1-9 (Pavel): prostor zboží pevný — tlačítko Zpět dole v rovině s obrázkem vlevo
       const sc = view.querySelector(".scene"), bk = view.querySelector("#back");
       if (sc && bk) {
@@ -10983,8 +10999,8 @@ function snekKresli() {
   const snekImg = artReady("domov/snek") ? `<img alt="" src="${ART_SRC("domov/snek")}">` : `<span class="snek-em">🐌</span>`;
   const drahy = (z.jmena || ["", "", "", "", ""]).map((jm, i) => `<div class="snek-draha" style="--b:${z.barvy[i]}"><span class="snek-jm"><i></i>${esc(jm)}${z.moje && z.moje.snek === i ? " ⭐" : ""}</span>
       <div class="snek-pruh">${z.jmena ? `<span class="snek" data-i="${i}" style="left:0%">${snekImg}<em>${i + 1}</em></span>` : ""}<b class="snek-cil"></b></div></div>`).join("");
-  const moje = z.moje && z.faze !== "sazky" ? `<p class="snek-moje">${esc(L(["Tvoje sázka: ", "Your bet: "]))}<b>${esc(t("coins", z.moje.vklad))}</b> ${esc(L(["na", "on"]))} <b style="color:${z.barvy[z.moje.snek]}">${esc(z.jmena[z.moje.snek])}</b>
-      ${z.faze === "vysledek" ? (z.moje.vyhra ? ` — <b class="hod-ok">${esc(L(["vyhráváš ", "you win "]) + z.moje.vyhra + " gr.!")}</b>` : ` — <span class="hod-ne">${esc(L(["prohra.", "lost."]))}</span>`) : ""}</p>` : "";
+  const moje = z.moje && z.faze !== "sazky" ? sazkaKarta({ amount: z.moje.vklad, na: z.jmena[z.moje.snek], barva: z.barvy[z.moje.snek],   // 1.0-3-122 (Pavel): přehledná karta
+    kurz: z.faze === "vysledek" ? 0 : z.vyhra, vyhra: z.faze === "vysledek" && z.moje.vyhra, prohra: z.faze === "vysledek" && !z.moje.vyhra }) : "";
   let ovl = "";
   if (z.faze === "sazky" && !z.moje) {                 // 1.0-3-75 (Pavel): dvě části — Na koho sázíš · Kolik sázíš — a souhrn s tlačítkem
     const sn = SNEK.sazka.snek, vk = SNEK.sazka.vklad;
@@ -11140,7 +11156,7 @@ function dumKresli() {
     const pr = v.ja && v.pribeh && v.pribeh.length ? `<details class="dum-pribeh" open><summary>${esc(L(["Co jsi v domě zjistil", "What you found out"]))}</summary>${v.pribeh.map((p) => `<p>${md(p)}</p>`).join("")}${v.pribeh_cely ? `<p class="dum-cely">${md(v.pribeh_cely)}</p>` : ""}</details>` : "";
     const zedObr = v.vysledek === "podpis" ? `<div class="dum-scena dum-zed-konec"><img class="dum-pozadi" alt="" src="${DUM_OBR("domov/dum-zed", true)}">${dumZedNapisy(r, v.jm)}</div>` : "";
     telo = `${zedObr}<div class="dum-vysl velky"><b>${esc(v.jm)}</b> — ${esc(v.vysledek_t)}${v.ja && v.odmena ? `<br><small>${esc(L(["Tvoje odměna: ", "Reward: "]) + t("coins", v.odmena))}</small>` : ""}${v.ja && v.ucinek ? `<br><small class="${v.vysledek === "podpis" ? "dum-bonus" : "dum-postih"}">${esc(v.ucinek)}</small>` : ""}</div>
-      ${v.moje ? `<p class="dum-moje">${esc(v.moje.vyhra ? L(["Vyhrál jsi ", "You won "]) + t("coins", v.moje.vyhra) : L(["Tvoje sázka propadla.", "Your bet is lost."]))}</p>` : ""}
+      ${v.moje ? sazkaKarta({ amount: v.moje.vklad, na: ((r.moznosti || []).find(([k]) => k === v.moje.moznost) || ["", "?"])[1], vyhra: v.moje.vyhra, prohra: !v.moje.vyhra }) : ""}
       ${pr}${dumKurzy(v, false)}<p class="muted small">${esc(L([`Další se může vydat do domu za ${r.pauza || 0} s.`, ""]))}</p>${dumLog(v, 8)}`;
   } else if (v.faze === "sazky") {
     const lze = !v.ja && !v.moje, vk = r.vklady;
@@ -11156,7 +11172,7 @@ function dumKresli() {
     telo = `<div class="dum-hl"><span>${md(L([`**${v.jm}** je uvnitř — ${v.mistnost.toLowerCase()} (${v.mi + 1}/${v.mistnosti})`, ""]))}</span><span>⌛ <b id="dum-zbyva">${dumCas(v.zbyva)}</b></span></div>
       <div class="dum-strach"><i style="width:${v.strach}%"></i><span>${esc(L(["Strach", "Fear"]))} ${v.strach} %</span></div>
       <div class="dum-cesta">${Array.from({ length: v.mistnosti }, (_, i) => `<i class="${i < v.mi ? "ok" : i === v.mi ? "ted" : ""}"></i>`).join("")}</div>
-      ${v.moje ? `<p class="dum-moje">${esc(L(["Tvoje sázka: ", "Your bet: "]) + t("coins", v.moje.vklad))} — ${esc(r.moznosti.find((m) => m[0] === v.moje.moznost)[1])}</p>` : ""}
+      ${v.moje ? sazkaKarta({ amount: v.moje.vklad, na: ((r.moznosti || []).find(([k]) => k === v.moje.moznost) || ["", "?"])[1], kurz: (v.kurzy || {})[v.moje.moznost] }) : ""}
       ${dumKurzy(v, false)}${dumLog(v)}`;
   }
   box.innerHTML = `<div class="skop-hlava dum-hlava" style="--obr:url('${DUM_OBR("domov/dum-venku")}')"><h2>${esc(L(["Strašidelný dům", "The haunted house"]))}${noc ? " 🌙" : ""}</h2>

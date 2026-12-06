@@ -6193,7 +6193,7 @@ html.mobil .panenka>.panel.pn-nes{overflow:visible!important;overscroll-behavior
 html.mobil .panenka,html.mobil .panenka>.panel{overscroll-behavior:auto}
 
 /* 1.0-3-102 (Pavel): na telefonu zvuk, celá obrazovka a nastavení v levém horním rohu, zprávy v pravém; na PC ozubené kolo není */
-html:not(.mobil) #tb-nast{display:none}
+/* 1.0-3-122 (Pavel): tlačítko Nastavení i na PC (dřív jen telefon) */
 html.mobil .topbar{position:relative}
 html.mobil .topbar .tb-jr{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;width:100%;gap:6px}
 html.mobil .topbar .tb-jr .tb-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center}
@@ -6305,8 +6305,14 @@ html.mobil .pp-pas .pp-napoveda{grid-column:6;align-self:center;justify-self:cen
 .sz-mid{display:flex;flex-direction:column;justify-content:center;text-align:center;font-size:.8rem;color:#b89a6a}
 .sz-pocet{text-align:center;color:#b89a6a;font-size:.85rem;margin:0 0 8px}
 .sz-host{border-left:3px solid #d9a640;background:#2b2115;padding:6px 10px;font-size:.9rem;margin:0 0 10px}
-.sz-lock{border:1px solid #6b5228;border-radius:8px;padding:10px 12px;display:flex;gap:10px;align-items:center;background:#22180e;margin:0 0 10px}
-.sz-lock .sz-zamek{font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;border:1px solid #d9a640;color:#f3d27a;border-radius:4px;padding:2px 6px;white-space:nowrap}.sz-lock p{margin:0}.sz-lock span{font-size:.8rem;color:#b89a6a}
+.sz-lock{border:1px solid #c9a45c;border-radius:8px;padding:10px 14px;display:flex;gap:10px 22px;align-items:center;justify-content:center;flex-wrap:wrap;background:linear-gradient(#2a1d10,#1d140b);margin:0 0 10px;box-shadow:inset 0 0 0 1px #0006,0 0 14px #e2b54a22}
+.sz-lk{display:flex;flex-direction:column;align-items:center;line-height:1.1;min-width:0}
+.sz-lk small{font-size:.7rem;letter-spacing:.12em;text-transform:uppercase;color:#a8906a}
+.sz-lk b{font:700 1.45rem "EB Garamond",Georgia,serif;color:#f3e7cc}
+.sz-lk.sz-na b{color:#f3d27a}
+.sz-lk.sz-vyhra b{color:#9be15d;text-shadow:0 0 10px #9be15d44}
+.sz-lk em{font-style:normal;font-size:.78rem;color:#b89a6a}
+.sz-lk.sz-prohra b{color:#e0603a}
 .rs-item .acts{display:flex;align-items:center;gap:8px}.rs-item .rs-kolik{width:110px}.rs-item .rs-q{min-width:2ch;text-align:right;color:#f3d27a}
 
 /* 1.0-3-121 (Pavel): Ohniště u brány — při minihře se velký obraz scény skryje, minihra se vejde na obrazovku (jen PC; telefon má vlastní okno) */
@@ -6323,3 +6329,19 @@ html:not(.mobil) #view .scene.oh-hraje{display:none}
 .ob-hodn::before{content:attr(data-hodn);position:absolute;left:calc(100% + 10px);top:50%;transform:translateY(-50%);white-space:nowrap;padding:3px 9px;border-radius:6px;border:1px solid #c9a45c;background:#1d140cf2;color:#f3e7cc;font:600 13px "EB Garamond",Georgia,serif;opacity:0;pointer-events:none;transition:opacity .15s;z-index:5}
 .ob-hodn:hover::before{opacity:1}
 .ob-vztah .li-body.ob-hodn i{border-radius:3px}
+
+/* 1.0-3-122 (Pavel: „kohouty bez scrollu“): odpočet mezi kohouty, vpravo sázka a průběh; menší hlavička */
+.kh-vsaz{font-size:.78rem;color:#a8906a;text-align:center}
+.kh-vs .sz-hlava{min-width:190px;font-size:1rem}
+.kh-vs:has(.sz-hlava){padding-bottom:0;align-self:center}
+.kh-vs .sz-od b{font-size:2.6rem}
+@media (min-width:1101px){
+  html:not(.mobil) #view:has(#kjama) > .scene{height:120px!important;min-height:0!important;max-height:120px!important;aspect-ratio:auto!important}
+  html:not(.mobil) #view:has(#kjama) > .scene img{height:120px!important;min-height:0!important;object-fit:cover}
+  html:not(.mobil) #view:has(#kjama) > .scene .scene-cap{padding:12px 26px!important;bottom:0;top:auto}
+  html:not(.mobil) #view:has(#kjama) > .scene .scene-cap h2{font-size:2.1rem!important;margin:0}
+  html:not(.mobil) .kh-tel{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(300px,1fr);gap:18px;align-items:start}
+  html:not(.mobil) .kjama .kh-img{height:clamp(130px,calc(100vh - 520px),260px)}
+  html:not(.mobil) .kh-bok{max-height:calc(100vh - 340px);overflow-y:auto;scrollbar-width:thin}
+  html:not(.mobil) .kh-bok .sz-lock{margin-top:0}
+}
