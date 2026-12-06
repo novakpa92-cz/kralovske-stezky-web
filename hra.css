@@ -6345,3 +6345,7 @@ html:not(.mobil) #view .scene.oh-hraje{display:none}
   html:not(.mobil) .kh-bok{max-height:calc(100vh - 340px);overflow-y:auto;scrollbar-width:thin}
   html:not(.mobil) .kh-bok .sz-lock{margin-top:0}
 }
+/* 1.0-3-122: plynulejší kohoutí zápas – životy ubývají pomalu, nový řádek průběhu se rozsvítí */
+.kh-hp i{transition:width .9s cubic-bezier(.3,.7,.3,1)}
+.kh-log li.nove{animation:khNovy .8s ease-out}
+@keyframes khNovy{from{opacity:0;transform:translateY(-4px);color:#f3d27a}to{opacity:1;transform:none}}

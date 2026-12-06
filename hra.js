@@ -6202,6 +6202,7 @@ VIEWS.kohouti = async (view) => {
   view.querySelector("[data-go]").onclick = () => { clearInterval(KOHOUT.timer); go("sazky"); };
   await cockLoad();
   KOHOUT.timer = setInterval(() => { if (S.tab !== "kohouti") { clearInterval(KOHOUT.timer); return; } cockLoad(true); }, 3000);
+  clearInterval(KOHOUT.tik); KOHOUT.tik = setInterval(() => { if (S.tab !== "kohouti") { clearInterval(KOHOUT.tik); return; } if (KOHOUT.st && KOHOUT.st.status === "fighting") drawCock(); }, 200);
 };
 
 // r27-41: výzva hráče — vždy viditelný blok; vyzvat jde jen hráče, kteří jsou právě ve hře (web nebo Discord)
@@ -6409,9 +6410,28 @@ async function skopAkce(op, data) {
 
 async function cockLoad(quiet = false) {
   try { KOHOUT.st = (await call("cock", {}, quiet)).cock; } catch { return; }
+  KOHOUT.ff0 = KOHOUT.st.fight_for || 0; KOHOUT.tl = performance.now();   // 1.0-3-122: vlastní hodiny zápasu – výměny běží plynule mezi dotazy na server
   if (S.tab === "kohouti") drawCock();
 }
 
+// 1.0-3-122: drobná aktualizace bez přestavění – plynulé ubývání životů, nové řádky průběhu, hovor
+function kohoutZaplatuj(box, c, idx, r, hp) {
+  [0, 1].forEach((i) => { const k = box.querySelector("#kh" + i); if (!k) return;
+    const bar = k.querySelector(".kh-hp i"), sp = k.querySelector(".kh-hp span");
+    if (bar && bar.style.width !== hp[i] + "%") bar.style.width = hp[i] + "%"; if (sp) sp.textContent = hp[i] + " / 100";
+    const kz = k.querySelector(".kh-kurz b"); if (kz) kz.textContent = c.odds[i].toFixed(2) + "×";
+    const vs = k.querySelector(".kh-vsaz"); if (vs && c.totals) vs.textContent = L(["vsazeno ", "staked "]) + (c.totals[i] || 0) + " gr."; });
+  const bok = box.querySelector(".kh-bok"); if (!bok) return false;
+  const n = Math.max(0, idx + 1);
+  let ol = bok.querySelector(".kh-log");
+  if (n && !ol) { ol = document.createElement("ol"); ol.className = "kh-log"; const ch = bok.querySelector(".chat"); ch ? ch.before(ol) : bok.appendChild(ol); }
+  if (ol) { while (ol.children.length < n) { const li = document.createElement("li"); li.className = "nove"; li.textContent = noEmoji(c.rounds[ol.children.length].text); ol.appendChild(li); ol.scrollTop = ol.scrollHeight; } }
+  const chat = bok.querySelector(".chat[data-room]");
+  if (chat && c.id) { const list = chat.querySelector(".chat-list"), nove = chatListHtml(chat.dataset.room, c.chat || []);
+    if (list && list.innerHTML !== nove) { const dole = list.scrollHeight - list.scrollTop - list.clientHeight < 40; list.innerHTML = nove; if (dole) list.scrollTop = list.scrollHeight; } }
+  kohoutAnim(idx, r);
+  return true;
+}
 function drawCock() {
   const c = KOHOUT.st, box = $("#kjama"); if (!box || !c) return;
   if (c.status === "none" || (c.status === "done" && c.free_in === 0 && !c.rounds.length)) {
@@ -6419,10 +6439,15 @@ function drawCock() {
       <button class="btn primary" id="knew">${esc(L(["Vyvolat kohoutí zápas", "Call a cockfight"]))}</button>`;
     $("#knew").onclick = cockNew; return;
   }
-  const idx = c.status === "betting" ? -1 : Math.min(c.rounds.length - 1, Math.floor(c.fight_for * 1000 / ROUND_MS));
+  const ff = c.status === "fighting" && KOHOUT.tl ? (KOHOUT.ff0 || 0) + (performance.now() - KOHOUT.tl) / 1000 : c.fight_for;   // 1.0-3-122: plynulý čas
+  const idx = c.status === "betting" ? -1 : Math.min(c.rounds.length - 1, Math.floor(ff * 1000 / ROUND_MS));
   const r = idx >= 0 ? c.rounds[idx] : null;
   const hp = r ? r.hp : [100, 100];
-  const fin = c.status === "done" || (r && r.last && c.fight_for * 1000 > (idx + 1) * ROUND_MS - 1500);
+  const fin = c.status === "done" || (r && r.last && ff * 1000 > (idx + 1) * ROUND_MS - 1500);
+  // 1.0-3-122 (Pavel: „souboj kohoutů nepůsobí plynule“): dokud se nemění fáze, stránka se nepřestavuje – jen se posunou životy, průběh a hovor
+  const klic = [c.id, c.status === "fighting" ? "boj" : c.status, !!c.my_bet, fin, c.free_in > 0, c.status === "betting" ? c.bettors + "/" + ((c.hostinsky || {}).amount || 0) : ""].join(":");
+  if (KOHOUT.klic === klic && box.querySelector(".kh-tel") && kohoutZaplatuj(box, c, idx, r, hp)) return;
+  KOHOUT.klic = klic;
   const statLine = (k) => `${esc(L(["Rychlost", "Speed"]))} ${k.stats.Rychlost ?? "?"} · ${esc(L(["Zuřivost", "Fury"]))} ${k.stats.Zuřivost ?? "?"} · ${esc(L(["Síla", "Strength"]))} ${k.stats.Síla ?? "?"}`;
   const side = (k, i) => `<div class="kh kh${i}${fin && c.winner !== i ? " pad" : ""}" id="kh${i}">
       <div class="kh-name"><span class="kh-dot d${i}"></span>${esc(k.name)}</div>
@@ -6449,6 +6474,9 @@ function drawCock() {
   wireChat(box, () => cockLoad(true));
   box.querySelectorAll("[data-kbet]").forEach((b) => b.onclick = () => cockBet(Number(b.dataset.kbet)));
   const nb = $("#knew"); if (nb) nb.onclick = cockNew;
+  kohoutAnim(idx, r);
+}
+function kohoutAnim(idx, r) {
   if (idx !== KOHOUT.shown && r) {                // nová výměna → animace
     KOHOUT.shown = idx;
     const a = $("#kh" + r.att), d = $("#kh" + (1 - r.att));
