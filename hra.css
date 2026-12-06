@@ -6349,3 +6349,6 @@ html:not(.mobil) #view .scene.oh-hraje{display:none}
 .kh-hp i{transition:width .9s cubic-bezier(.3,.7,.3,1)}
 .kh-log li.nove{animation:khNovy .8s ease-out}
 @keyframes khNovy{from{opacity:0;transform:translateY(-4px);color:#f3d27a}to{opacity:1;transform:none}}
+/* 1.0-3-124: provokace kohoutů z hlediště */
+.kh-prov{width:100%;margin:8px 0;background:linear-gradient(#5a2a1a,#3a170e);border-color:#a8503a;color:#f3d9c4}
+.kh-prov-uz{margin:8px 0}
