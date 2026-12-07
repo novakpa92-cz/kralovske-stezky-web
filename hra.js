@@ -356,7 +356,15 @@ function odpocet(ts) {
 const vzacnost = (id, lvl) => { const V = (S.me && S.me.vzacnost) || {};
   if ((V.legendy || []).includes(id)) return " vz-legenda";
   const l = lvl != null ? lvl : (V.vylepseni || {})[id] || 0; return l ? " vz-" + Math.min(3, l) : ""; };
-const icon = (id, lvl) => `<img class="icon malovana${vzacnost(id, lvl)}" alt="" data-item="${esc(id)}" src="${IMG_BASE}predmety/ikony/${Postava.slug(id)}.webp">`;
+// 1.0-3-130 (chyba od Jirky z Moravy): když se postava.js nenačte (výpadek sítě, stará mezipaměť), obchod nesmí spadnout –
+// slug obrázků má hra vlastní a postava.js se zkusí načíst znovu.
+const slugPredmetu = (s) => String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+if (typeof Postava === "undefined") {
+  const sc = document.createElement("script"); sc.src = "postava.js?znovu=" + Date.now();
+  sc.onload = () => { if (typeof S !== "undefined" && S.tab) try { render(); } catch { /* nic */ } };
+  document.head.appendChild(sc);
+}
+const icon = (id, lvl) => `<img class="icon malovana${vzacnost(id, lvl)}" alt="" data-item="${esc(id)}" src="${IMG_BASE}predmety/ikony/${slugPredmetu(id)}.webp">`;
 function ikonaZaloha(img) {
   img.onerror = null; img.classList.remove("malovana"); img.dataset.zaloha = "1";
   const s = S.icons[img.dataset.item];
@@ -1137,13 +1145,13 @@ VIEWS.hero = (view) => {
   // r27-4: mazlíček vedle postavy (malované zvíře podle stupně růstu)
   // r27-19: s postavou až dva mazlíčci — zvíře na zemi (vedle nohou / velké vpravo) a pták na rameni
   const petsS = [P.pet, P.pet2].filter(Boolean);
-  const pet = petsS.map((pp) => { const sl = ZVIRE_SLUG[pp.kind] || Postava.slug(pp.kind), poz = PET_POZ[sl] || PET_POZ.pes;
+  const pet = petsS.map((pp) => { const sl = ZVIRE_SLUG[pp.kind] || slugPredmetu(pp.kind), poz = PET_POZ[sl] || PET_POZ.pes;
     if (poz.typ === "ptak") return "";
     const vel = [0.74, 0.87, 1, 1.04][pp.stage] || 1, h = poz.h * vel, y = 4 - poz.pod * h;
     return `<figure class="hero-pet pet-${poz.typ}${poz.za ? " za" : ""}${pp.hungry ? " hlad" : ""}" style="--h:${h.toFixed(1)};--y:${y.toFixed(1)};--x:${poz.x}">`
       + IMG("bytosti/zvire-" + sl + "-" + pp.stage) + `</figure>`; }).join("");
   // pták na rameni — sova a sokol na levém rameni (z pohledu postavy, hledí k hlavě), havran na pravém; bidýlko pod nohama skryté
-  const ptak = petsS.map((pp) => { const sl = ZVIRE_SLUG[pp.kind] || Postava.slug(pp.kind), poz = PET_POZ[sl];
+  const ptak = petsS.map((pp) => { const sl = ZVIRE_SLUG[pp.kind] || slugPredmetu(pp.kind), poz = PET_POZ[sl];
     if (!poz || poz.typ !== "ptak") return "";
     const vel = [0.74, 0.87, 1, 1.04][pp.stage] || 1, h = poz.h * vel, w = h * 2 / 3;
     const eqs = new Set((m.equipped || []).map((e) => e.slot + ":" + e.id));
@@ -2894,7 +2902,7 @@ VIEWS.zverinec = async (view) => {
   view.querySelector("[data-go]").onclick = () => go("misto/zverinec");
   let r; try { r = await call("zverinec"); } catch { return; }
   const box = $("#zver"); if (!box) return;
-  const slug = (k) => ZVIRE_SLUG[k] || Postava.slug(k);
+  const slug = (k) => ZVIRE_SLUG[k] || slugPredmetu(k);
   let vybr = null;
   // 1.0-1: záložky podle velikosti — bez posouvání stránky
   const ZDRUH = [["male", L(["Malé", "Small"]), ["Myš", "Kočka", "Fretka", "Ochočená liška"]], ["stredni", L(["Střední", "Medium"]), ["Pes", "Honicí pes", "Válečný pes"]],
@@ -3863,7 +3871,7 @@ function petPc(view, Z, A, obr) {
 }
 VIEWS.pet = (view) => {
   const Z = S.me.zvirata || [], A = Z.find((z) => z.active) || Z[0];
-  const obr = (z) => IMG("bytosti/zvire-" + (ZVIRE_SLUG[z.kind] || Postava.slug(z.kind)) + "-" + z.stage);
+  const obr = (z) => IMG("bytosti/zvire-" + (ZVIRE_SLUG[z.kind] || slugPredmetu(z.kind)) + "-" + z.stage);
   if (A && !jeMobil() && innerWidth >= 1100) return petPc(view, Z, A, obr);
   if (!A) {
     view.replaceChildren(h(`<div class="panel pet-zadny"><h2>${esc(L(["Zatím nemáš žádné zvíře", "No companion yet"]))}</h2>
@@ -4014,7 +4022,7 @@ const ODZ_DRUH = [
 ];
 // r27-40: malovaný odznak z ComfyUI (img/odznaky/<slug>.webp); dokud malba chybí, zůstane kreslený
 function odznakSvg(name, got) {
-  return `<img class="odz-mal${got ? "" : " neni"}" alt="" src="${IMG_BASE}odznaky/${Postava.slug(name)}.webp">` + odznakKresba(name, got);
+  return `<img class="odz-mal${got ? "" : " neni"}" alt="" src="${IMG_BASE}odznaky/${slugPredmetu(name)}.webp">` + odznakKresba(name, got);
 }
 function odznakyObr(box) {
   box.querySelectorAll("img.odz-mal").forEach((im) => {
@@ -4345,7 +4353,7 @@ VIEWS.denik = async (view) => {
     box.innerHTML = `<p class="kapitola">${esc(L(["Kapitola IV", "Chapter IV"]))}</p><h3 class="dk-nadpis">${esc(L(["Mapy", "Maps"]))}</h3>
       <p class="muted small">${esc(L(["Mapy oblastí koupíš u písaře. Každá oblast má svoje útržky mapy (4–6 kusů). Až jich máš dost, slož si je tady do mapy pokladu — složit jde až 10 útržků a každý navíc dělá poklad bohatší. Po vykopání pokladu mapa zmizí.", "Buy area maps from the scribe. Each area has its own map scraps; three scraps of an area make its treasure map."]))}</p>
       ${roztrhaneMapy(D)}
-      ${(D.utrzky_oblasti || []).length ? `<div class="dk-utrzky">${D.utrzky_oblasti.map((u) => `<div class="dk-utrzek${u.n >= (u.treba || 6) ? " plno" : ""}${u.poklad ? " poklad" : ""}"><img alt="" src="${IMG_BASE}predmety/ikony/${Postava.slug(u.item)}.webp" data-nahrada="${IMG_BASE}predmety/ikony/utrzek-mapy-k-pokladu.webp"><span><b>${esc(u.name)}</b><small>${esc(u.poklad ? L(["mapa pokladu hotová", "treasure map ready"]) : L(["útržky ", "scraps "]) + Math.min(u.n, (u.treba || 6)) + " / " + (u.treba || 6))}${u.n > (u.treba || 6) && !u.poklad ? esc(L([" (+" + (Math.min(10, u.n) - (u.treba || 6)) + " navíc → bohatší poklad)", ""])) : ""}</small>${!u.obr && !u.poklad && u.n >= (u.treba || 6) ? `<button class="btn primary small" data-sloz="${esc(u.key)}">${esc(L(["Složit mapu", "Assemble the map"]))}</button>` : ""}</span></div>`).join("")}</div>` : ""}
+      ${(D.utrzky_oblasti || []).length ? `<div class="dk-utrzky">${D.utrzky_oblasti.map((u) => `<div class="dk-utrzek${u.n >= (u.treba || 6) ? " plno" : ""}${u.poklad ? " poklad" : ""}"><img alt="" src="${IMG_BASE}predmety/ikony/${slugPredmetu(u.item)}.webp" data-nahrada="${IMG_BASE}predmety/ikony/utrzek-mapy-k-pokladu.webp"><span><b>${esc(u.name)}</b><small>${esc(u.poklad ? L(["mapa pokladu hotová", "treasure map ready"]) : L(["útržky ", "scraps "]) + Math.min(u.n, (u.treba || 6)) + " / " + (u.treba || 6))}${u.n > (u.treba || 6) && !u.poklad ? esc(L([" (+" + (Math.min(10, u.n) - (u.treba || 6)) + " navíc → bohatší poklad)", ""])) : ""}</small>${!u.obr && !u.poklad && u.n >= (u.treba || 6) ? `<button class="btn primary small" data-sloz="${esc(u.key)}">${esc(L(["Složit mapu", "Assemble the map"]))}</button>` : ""}</span></div>`).join("")}</div>` : ""}
       ${M.length ? [...new Set(M.map((m) => m.name))].map((loc) => `<section class="dk-kat dk-mapa-kat"><h4>${esc(loc)}</h4><div class="mapy">${M.filter((m) => m.name === loc).map((m) => `<button class="mapa-karta${m.kind === "poklad" ? " poklad" : ""}" data-mapa="${esc(m.key)}" data-poklad="${m.kind === "poklad" ? 1 : ""}">
           <b>${esc(m.kind === "poklad" ? L(["Mapa pokladu", "Treasure map"]) : L(["Mapa oblasti", "Area map"]))}</b>
           <small>${esc(m.kind === "poklad" ? L(["poklad leží u: ", "buried at: "]) + m.spot + L([" · vezmi lopatu", " · bring a shovel"]) : m.name)}</small></button>`).join("")}</div>
@@ -5748,7 +5756,7 @@ function listinyVzhled(box) {
   const tl = [...box.querySelectorAll("button.vbtn")].filter((b) => /odevzdat za/i.test(b.textContent));
   const karty = tl.map((b) => { const m = /^\s*(?:📜\s*)?(.+?)(?:\s*×(\d+))?\s*·\s*odevzdat za\s*(\d+)\s*gr/i.exec(noEmoji(b.textContent)) || [];
     const jm = (m[1] || b.textContent).trim();
-    return `<div class="li-karta"><img class="li-ik" alt="" src="${IMG_BASE}predmety/ikony/${Postava.slug(jm)}.webp" data-skryt-pri-chybe>
+    return `<div class="li-karta"><img class="li-ik" alt="" src="${IMG_BASE}predmety/ikony/${slugPredmetu(jm)}.webp" data-skryt-pri-chybe>
       <div><b>${esc(jm)}</b>${m[2] ? ` <span class="muted">× ${m[2]}</span>` : ""}<small>${esc(L(["rychtář dá ", "the reeve pays "]) + (m[3] || "?") + " gr. · +1 pověst")}</small></div><span class="li-tl"></span></div>`; });
   const pozn = [...dt.querySelectorAll("p, .radek")].find((x) => /^(✅|Odevzdáno|Rychtář si)/.test(x.textContent.trim()));
   const w = document.createElement("div"); w.className = "listiny";
@@ -5930,7 +5938,7 @@ function spojVolby(box) {
     if (!zbyle.length) return;
     const wrap = document.createElement("div");
     wrap.className = "volby-blok" + (dlouhy ? " dlouhy" : "");
-    const ik = (lab) => { const n = noEmoji(lab).replace(/\s*[×x]\s*\d+.*$/, "").replace(/\s*·.*$/, "").trim(); return `<img class="vv-ik" alt="" src="${IMG_BASE}predmety/ikony/${Postava.slug(n)}.webp">`; };
+    const ik = (lab) => { const n = noEmoji(lab).replace(/\s*[×x]\s*\d+.*$/, "").replace(/\s*·.*$/, "").trim(); return `<img class="vv-ik" alt="" src="${IMG_BASE}predmety/ikony/${slugPredmetu(n)}.webp">`; };
     wrap.innerHTML = `<div class="sect">${esc(ph)}</div>${dlouhy ? `<input class="search vv-hledat" placeholder="${esc(L(["Hledat…", "Search…"]))}">` : ""}<div class="vp-volby">${zbyle.map(([o, lab, desc]) =>
       `<button type="button" class="vp-volba" data-volba="${esc(o.value)}" data-q="${esc(noEmoji(lab + " " + desc).toLowerCase())}"${o.disabled ? " disabled" : ""}>${ik(lab)}<span><b>${esc(noEmoji(lab).trim())}</b>${desc && noEmoji(desc).trim() !== noEmoji(lab).trim() ? `<small>${esc(noEmoji(desc).trim())}</small>` : ""}</span><em class="vv-akce">${esc(sloveso)}</em></button>`).join("")}</div>`;   // r27-22: každá volba s ikonou (když ji věc má) a slovesem vpravo — jako řádky v obchodě
     wrap.querySelectorAll("[data-volba]").forEach((b) => b.onclick = () => { b.disabled = true; vyber(b.dataset.volba); });
@@ -6019,7 +6027,7 @@ function zverinecHtml(controls) {
     return `<div class="sect">${esc(buy ? L(["Mláďata na prodej", "Young animals for sale"]) : L(["Tvá zvířata", "Your animals"]))}</div>
       <div class="zvirata">${c.options.map((o) => {
         const stage = buy ? 0 : (ZVIRE_STUPEN.find(([w]) => (o.label || "").includes(w)) || [0, 2])[1];
-        const f = "bytosti/zvire-" + (ZVIRE_SLUG[o.value] || Postava.slug(o.value)) + "-" + stage;
+        const f = "bytosti/zvire-" + (ZVIRE_SLUG[o.value] || slugPredmetu(o.value)) + "-" + stage;
         const lock = /🔒/.test(o.label || "");
         return `<button type="button" class="zvire${lock ? " zamceno" : ""}${o.default ? " vybrano" : ""}" data-sel="${esc(c.id)}" data-zvire="${esc(o.value)}"${lock ? " disabled" : ""}>
           ${IMG(f)}<b>${esc(noEmoji(o.label || o.value).replace(/\s*—.*$/, "").trim())}</b>
@@ -6466,7 +6474,7 @@ async function skopNacti(quiet = false) {
   try { SKOP.st = (await call("skopek", {}, quiet)).skopek; } catch { return; }
   if (S.tab === "skopek") skopKresli();
 }
-const skopIkon = (n) => `<img class="skop-napoj" alt="" src="${IMG_BASE}predmety/ikony/${Postava.slug(n)}.webp">`;
+const skopIkon = (n) => `<img class="skop-napoj" alt="" src="${IMG_BASE}predmety/ikony/${slugPredmetu(n)}.webp">`;
 function skopK20(hod, bonus, dc, ok, delay) {
   return `<div class="k20${ok ? " ok" : " ne"}" style="--d:${delay}ms"><svg viewBox="0 0 60 60" aria-hidden="true"><polygon points="30,3 55,17 55,43 30,57 5,43 5,17"/><polygon class="vnitr" points="30,12 47,40 13,40"/></svg>
     <b>${hod}</b><small>+${bonus} = ${hod + bonus} / ${dc}</small></div>`;
@@ -7139,8 +7147,8 @@ const OTVORY_KAT = { "okno-chalupa": ["Okénko", "okno"], "okno-chalupa-okenice"
 const PODLAHY_KAT = { chalupa: [["prkna", "Široká prkna"], ["hlina", "Dusaná hlína"], ["kamen-hruby", "Hrubý kámen"], ["prkna-tmava", "Tmavá prkna"]],
   dum: [["prkna", "Prkna"], ["prkna-tmava", "Tmavá dubová prkna"], ["parkety", "Parkety"], ["dlazdice", "Terakota"], ["sachovnice", "Kamenná šachovnice"], ["cihly", "Cihly"]] };
 const msImg = (p) => IMG_BASE + p + (/(maska(-\w+)?|-s)$/.test(p) || /maska-/.test(p) ? ".webp" : "-m.webp");
-const vecSrcVyst = (n, dr) => dr === "stity" ? IMG_BASE + "predmety/zbrane/stit-" + Postava.slug(n).replace(/-?stit-?/, "") + ".webp"
-  : dr === "zbrane" || dr === "luky" ? IMG_BASE + "predmety/zbrane/zbran-" + Postava.slug(n) + ".webp" : IMG_BASE + "predmety/ikony/" + Postava.slug(n) + ".webp";
+const vecSrcVyst = (n, dr) => dr === "stity" ? IMG_BASE + "predmety/zbrane/stit-" + slugPredmetu(n).replace(/-?stit-?/, "") + ".webp"
+  : dr === "zbrane" || dr === "luky" ? IMG_BASE + "predmety/zbrane/zbran-" + slugPredmetu(n) + ".webp" : IMG_BASE + "predmety/ikony/" + slugPredmetu(n) + ".webp";
 // akce kusu v režimu Používat (Pavel: všechno se dělá klikem na vybavení)
 function domovAkceKusu(D, k, M) {
   const A = D.akce, O = D.ohen || {};
@@ -7285,7 +7293,7 @@ VIEWS.stavdomu = async (view) => {
         : st.teplota < 14 ? L(["V domě je chladno: po spánku odpočatost −8.", "Chilly: rest −8."]) : L(["V domě je teplo — vyspíš se dobře a zahřeješ se.", "Warm house — good sleep."]))}</p>
       <div class="sect">${esc(L(["Zásoby pro chod domu", "Household supplies"]))}</div>
       ${Object.entries(st.zasoby).map(([n, q]) => { const u = st.u_sebe[n] || 0, volno = st.zasoby_max - q;
-        return `<div class="sd-zasoba"><img class="sd-zas-obr" src="${ART_SRC("domov/nahled-chalupa-zasoby")}" alt="" data-nahrada="${IMG_BASE}predmety/ikony/${Postava.slug(n)}.webp"><div><b>${esc(n)}</b>
+        return `<div class="sd-zasoba"><img class="sd-zas-obr" src="${ART_SRC("domov/nahled-chalupa-zasoby")}" alt="" data-nahrada="${IMG_BASE}predmety/ikony/${slugPredmetu(n)}.webp"><div><b>${esc(n)}</b>
           <small>${esc(L(["V zásobě ", "Stored "]) + q + " / " + st.zasoby_max + L([" · u sebe ", " · carried "]) + u)}</small>
           <small class="muted">${esc(L(["Když venku není léto, pec a krb se ze zásob zatopí samy (otep na herní den).", "Outside summer the stove and hearth light themselves from the woodpile."]))}</small></div>
           <div class="sd-zas-tl">${[1, 5].filter((k) => k <= Math.min(u, volno)).map((k) => `<button class="btn small" data-zas="ulozit" data-q="${k}">${esc(L(["Uložit ", "Store "]) + k)}</button>`).join("")}
@@ -7772,7 +7780,7 @@ VIEWS.podnik = async (view) => {
   srovnej(); new ResizeObserver(srovnej).observe(sc);
 };
 const PZAL = { z: "vyroba", smes: [] };
-const ICON_SRC = (id) => `${IMG_BASE}predmety/ikony/${Postava.slug(id)}.webp`;
+const ICON_SRC = (id) => `${IMG_BASE}predmety/ikony/${slugPredmetu(id)}.webp`;
 VIEWS.podnikprace = async (view) => {
   if (!S.me.business) { go("mesto"); return; }
   let P; try { P = (await call("podnik", {}, true)).podnik; } catch { return; }
@@ -8424,7 +8432,7 @@ VIEWS.obchod = async (view) => {
     return i.popis || s2 ? `<span class="ob-ik" tabindex="0" role="button" data-tip-n="${esc(i.name)}" data-tip-t="${esc(i.popis || "")}" data-tip-s="${esc(s2)}">${inner}</span>` : inner; };
   const koupit = (i) => { const mx = i.level <= lvl ? Math.max(1, Math.min(20, Math.floor(S.me.coins / Math.max(1, cena(i))))) : 1;   // r27-6: posuvník u všeho zboží
     const hxv = i.colors ? i.colors[zvol[i.id] || "Přírodní"] : "";   // r27-6: zvolená barva je vidět i na ikoně zboží
-    const ik = hxv ? `<span class="ikona-barva${/zbroj|štít|stit/i.test(i.slot_name || "") ? " kov" : ""}" style="--b:${hxv};--m:url('${IMG_BASE}predmety/ikony/${Postava.slug(i.id)}.webp')">${icon(i.id)}<i></i></span>` : icon(i.id);
+    const ik = hxv ? `<span class="ikona-barva${/zbroj|štít|stit/i.test(i.slot_name || "") ? " kov" : ""}" style="--b:${hxv};--m:url('${IMG_BASE}predmety/ikony/${slugPredmetu(i.id)}.webp')">${icon(i.id)}<i></i></span>` : icon(i.id);
     return `<div class="item${i.level > lvl ? " nad-ur" : ""}">${obTip(i, ik)}
       <div><div class="nm">${esc(i.name)}${reqStitek(i)}${i.level > lvl ? `<span class="tag lock">${esc(t("from_level", i.level))}</span>` : ""}${i.objednavka ? `<span class="tag ok" title="${esc(L(["Vyprodané — obchodník ti ho objedná díky dobrému vztahu", "Sold out — ordered for you"]))}">${esc(L(["na objednávku", "to order"]))}</span>` : ""}${i.vyprodano ? `<span class="tag lock">${esc(L(["vyprodáno", "sold out"]))}</span>` : ""}</div>
       <div class="meta">${esc(i.slot_name)}${i.fx ? ` · <b class="fx">${esc(i.fx)}</b>` : ""}${i.count ? " · " + esc(t("have", i.count)) : ""}${i.sklad != null && !i.vyprodano ? " · " + esc(L(["skladem ", "in stock "]) + i.sklad) : ""}${i.tajne ? ` · <b class="kohout">${esc(L(["jen pro modrého kohouta", "for the blue rooster only"]))}</b>` : ""}</div>${statyHtml(i)}</div>
@@ -8756,7 +8764,7 @@ VIEWS.hra = async (view) => {
       ${kind === "dice" && (st.kostky || []).length ? `<div class="cink-volba"><b>${esc(L(["Cinknuté kostky", "Loaded dice"]))}</b>
         <span class="dim small">${esc(L(["Každá vybraná nahradí jednu obyčejnou kostku.", "Each replaces one normal die."]))}</span>
         ${st.kostky.map((k) => `<label class="cink-k" title="${esc(k.popis)}"><input type="checkbox" data-kostka="${esc(k.name)}"${k.on ? " checked" : ""}>
-          <img alt="" src="${IMG_BASE}predmety/ikony/${Postava.slug(k.name)}.webp" data-skryt-pri-chybe><span>${esc(k.name)}<small>${esc(k.popis)}</small></span></label>`).join("")}</div>` : ""}
+          <img alt="" src="${IMG_BASE}predmety/ikony/${slugPredmetu(k.name)}.webp" data-skryt-pri-chybe><span>${esc(k.name)}<small>${esc(k.popis)}</small></span></label>`).join("")}</div>` : ""}
       <div class="row"><button class="btn primary big" style="max-width:240px" data-start="${kind}">${esc(t("play"))}</button>
       <button class="btn" data-go="misto/hostinec">← ${esc(t("back"))}</button></div></div>`)));
     mountLive(view, { still: true });
@@ -9192,7 +9200,7 @@ function jevSync(vs, m) {
         zvukBase: (document.documentElement.dataset.zvuk || IMG_BASE.replace(/img\/$/, "zvuk/")).replace(/\/?$/, "/") + "boj/",
         obrazHrdiny: (uid) => { const x = ((RAID.st && RAID.st.mission && RAID.st.mission.members) || []).find((p) => p.id === uid); return x ? boj3Obraz(x) : null; },
         obrazNepritele: jevObrazNepritele,
-        obrazMazlicka: (kind, stage) => IMG_BASE + "bytosti/zvire-" + (ZVIRE_SLUG[kind] || Postava.slug(kind)) + "-" + (stage ?? 2) + (innerWidth < 760 ? "-m" : "") + ".webp",
+        obrazMazlicka: (kind, stage) => IMG_BASE + "bytosti/zvire-" + (ZVIRE_SLUG[kind] || slugPredmetu(kind)) + "-" + (stage ?? 2) + (innerWidth < 760 ? "-m" : "") + ".webp",
         panelHost: panel,
         popisHost: () => document.querySelector(".vyp.jev .jev-popis"),   // 1.0-3-85 (Pavel): pod tlačítky dva panely jako v návrhu – vyprávění a popis akce
         dalsi: () => jevDalsi((RAID.st && RAID.st.mission) || {}),
