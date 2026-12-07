@@ -6388,3 +6388,6 @@ html:not(.mobil) #view .scene.oh-hraje{display:none}
 .sz-okno-sum b{font:700 1.5rem "EB Garamond",Georgia,serif;color:#f3e7cc;text-transform:none;letter-spacing:0}
 .sz-okno-vyhra b{color:#9be15d}
 .sz-okno-akce{display:flex;gap:8px;justify-content:center;margin-top:8px}.sz-okno-akce .btn{min-width:130px}
+/* 1.0-3-127 (Pavel): výbava nad vlastnosti – štítek u zboží a potvrzovací okno */
+.tag.req-chybi{background:#5a2a1a;border-color:#c0603a;color:#ffd9c4}
+.potvrd-txt{margin:6px 0 14px;line-height:1.45;color:#f3e7cc}

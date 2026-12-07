@@ -836,7 +836,7 @@ async function enterGame() {
 
 const LEVA_RUKA = ["Dýka", "Rondel", "Tesák", "Lovecký tesák", "Krysařův tesák"];        // 1.0-1-6: boj dvěma zbraněmi (game.LEVA_RUKA)
 const PRAVA_S_LEVOU = [...LEVA_RUKA, "Šavle", "Krátký meč", "Sekyrka"];
-const TAB_OF = { dum: "mesto", snek: "mesto", privydelek: "mesto", ohniste: "mesto", odmeny: "mesto", kapsa: "mesto", loupez: "mesto", skopek: "mesto", sazky: "mesto", pesti: "mesto", mesto: "mesto", misto: "mesto", lichvar: "mesto", vykresy: "mesto", mincovna: "mesto", obchod: "mesto", hra: "mesto", vyprava: "vyprava", statek: "mesto", panel: "mesto", povoz: "mesto", domov: "mesto", kohouti: "mesto", hraci: "mesto", aukce: "mesto", souboje: "mesto", hrbitov: "mesto", vydaje: "mesto", obyvatele: "mesto", dar: "mesto", poradi: "mesto", kroniky: "mesto", truhla: "mesto", napoje: "mesto", zverinec: "mesto", dilna: "mesto", erb: "mesto", uloziste: "mesto", domy: "mesto", vareni: "mesto", dilnadoma: "mesto", podnik: "mesto", podnikprace: "mesto", podnikuloziste: "mesto", podnikstav: "mesto", zakazkyhracu: "mesto", stavdomu: "mesto", calounik: "mesto", prodejdomu: "mesto", nemoc: "mesto", dul: "mesto", lekce: "mesto", hero: "hero", bag: "hero", more: "more", pet: "hero", denik: "denik", admin: "admin", prirucka: "more", novy: "novy" };
+const TAB_OF = { dum: "mesto", snek: "mesto", privydelek: "mesto", lazne_sluzby: "mesto", ohniste: "mesto", odmeny: "mesto", kapsa: "mesto", loupez: "mesto", skopek: "mesto", sazky: "mesto", pesti: "mesto", mesto: "mesto", misto: "mesto", lichvar: "mesto", vykresy: "mesto", mincovna: "mesto", obchod: "mesto", hra: "mesto", vyprava: "vyprava", statek: "mesto", panel: "mesto", povoz: "mesto", domov: "mesto", kohouti: "mesto", hraci: "mesto", aukce: "mesto", souboje: "mesto", hrbitov: "mesto", vydaje: "mesto", obyvatele: "mesto", dar: "mesto", poradi: "mesto", kroniky: "mesto", truhla: "mesto", napoje: "mesto", zverinec: "mesto", dilna: "mesto", erb: "mesto", uloziste: "mesto", domy: "mesto", vareni: "mesto", dilnadoma: "mesto", podnik: "mesto", podnikprace: "mesto", podnikuloziste: "mesto", podnikstav: "mesto", zakazkyhracu: "mesto", stavdomu: "mesto", calounik: "mesto", prodejdomu: "mesto", nemoc: "mesto", dul: "mesto", lekce: "mesto", hero: "hero", bag: "hero", more: "more", pet: "hero", denik: "denik", admin: "admin", prirucka: "more", novy: "novy" };
 TAB_OF.darvec = "mesto";   // vlákno D
 TAB_OF.posta = "mesto";    // vlákno D: pošta
 
@@ -3676,6 +3676,33 @@ function postavNaZem(wrap) {
   if (img.complete && img.naturalWidth) mer(); else img.addEventListener("load", mer, { once: true });
 }
 /** r27-20: staty výbavy (zbraně, zbroje, přilby, štíty, oblečení) jako štítky pod názvem. */
+// 1.0-3-127 (Pavel): výbava nad vlastnosti – hráč to musí vědět (štítek u zboží a potvrzení před nákupem)
+const reqAk = (a) => ({ "Síla": "Sílu" }[a] || a);   // 4. pád: chce Sílu 5
+function reqStitek(i) {
+  const r = i && i.req;
+  if (!r || !r.chybi) return "";
+  return `<span class="tag req-chybi" title="${esc(L([`Chce ${reqAk(r.attr)} ${r.need}, máš ${r.mam}. Bude málo účinná a s postihem −${r.postih}.`, `Needs ${r.attr} ${r.need}.`]))}">${esc(L([`chce ${reqAk(r.attr)} ${r.need} · máš ${r.mam}`, `needs ${r.attr} ${r.need}`]))}</span>`;
+}
+function potvrdOkno({ nadpis, text, ano, ne }) {
+  return new Promise((hotovo) => {
+    document.querySelector(".sz-okno")?.remove();
+    const o = document.createElement("div"); o.className = "sz-okno";
+    o.innerHTML = `<div class="sz-okno-in panel"><h3>${esc(nadpis)}</h3><p class="potvrd-txt">${text}</p>
+      <div class="sz-okno-akce"><button class="btn" data-ne>${esc(ne || L(["Zpět", "Back"]))}</button><button class="btn primary" data-ano>${esc(ano || L(["Ano", "Yes"]))}</button></div></div>`;
+    const konec = (v) => { o.remove(); hotovo(v); };
+    o.querySelector("[data-ne]").onclick = () => konec(false); o.querySelector("[data-ano]").onclick = () => konec(true);
+    o.onclick = (e) => { if (e.target === o) konec(false); };
+    document.body.appendChild(o);
+  });
+}
+async function reqPotvrd(i) {
+  const r = i && i.req;
+  if (!r || !r.chybi) return true;
+  const co = /zbraň/.test(i.slot || "") ? L(["k útoku i zranění", "to attack and damage"]) : L(["k obraně", "to defence"]);
+  return potvrdOkno({ nadpis: L(["Na tohle nemáš", "Too heavy for you"]),
+    text: esc(L([`${i.name} chce ${reqAk(r.attr)} ${r.need} – ty máš ${r.mam}. Dokud vlastnost nezvedneš, bude ti málo platná a dostaneš postih −${r.postih} ${co}.`, `${i.name} needs ${r.attr} ${r.need}; you have ${r.mam}. Penalty −${r.postih}.`])),
+    ano: L(["Koupit přesto", "Buy anyway"]) });
+}
 function statyHtml(i) {
   const s = (i && i.staty) || [];
   if (!s.length) return "";
@@ -4656,6 +4683,8 @@ const PLACES = {
       { cid: "ks:barber:vousy", ic: "🪒", obr: "domov/nahled-lazne-vousy", n: ["Vousy", "Beard"], d: ["Oholit nebo zastřihnout", "Shave or trim"] },
       { cid: "ks:barber:barva vousů", ic: "🎨", obr: "domov/nahled-lazne-barva-vousu", n: ["Barva vousů", "Beard colour"], d: ["Obarvit vousy", "Dye the beard"] },
       { go: "nemoc/lazne", ic: "🩸", obr: "domov/nahled-lazne-ranhojic", n: ["Ranhojičství", "Barber-surgeon"], d: ["Vypálit ránu, pustit žilou, horká lázeň", "Cauterise, bloodletting, hot bath"] },   // 1.0-3-18
+      { go: "lazne_sluzby", ic: "🛁", obr: "domov/nahled-lazne-posluha", n: ["Posluha v lázni", "Bath maid"], d: ["Přivýdělek lazebnice – lépe placený, ale pověst trpí", "Better pay, worse reputation"],
+        when: (me) => ((me && me.looks) || {})["pohlaví"] === "Žena" },   // 1.0-3-128 (Pavel): jen ženská postava
     ] },
   banka: { img: "mesto-banka",   // 1.0-3-98: směnárna je teď obraz pro všechny (dřív rovnou panel)
     n: ["Směnárna", "Money changer"], say: ["Směnárník: „Co uložíte u mě, to na výpravě neztratíte.“", "Changer: \"What you leave with me, you won't lose on the road.\""],
@@ -6808,7 +6837,7 @@ function kolbObraz(f) {
   return null;
 }
 const KOLB_AKCE = { attack: ["utok", "utok", "u"], heavy: ["silny", "utok", "u"], quick: ["vypad", "utok", "u"], guard: ["kryti", "ostatni", "s"], dodge: ["uhyb", "ostatni", "s"],
-  counter: ["proti", "ostatni", "s"], heal: ["obvaz", "podpora", "o"], provok: ["provokace", "ostatni", "s"] };
+  counter: ["proti", "ostatni", "s"], heal: ["obvaz", "podpora", "o"], provok: ["provokace", "ostatni", "s"], zastras: ["zastraseni", "ostatni", "s"] };
 function kolbStav(x) {
   const { T_, ctl } = x, me = T_.mefig, foe = T_.foefig, naTahu = !T_.done && T_.turn === "me";
   return { phase: "combat", me: "me", turn: naTahu ? "me" : null, tahSoupere: T_.done ? (T_.result ? noEmoji(T_.result).replace(/\*\*/g, "") : "") : L(["Na tahu: ", "Turn: "]) + foe.name,
@@ -7947,6 +7976,39 @@ const PV_FAZE = [
   [MPF("terce", ["Kydat hnůj", "Muck out"], ["Nabírej vidlemi tam, kde je ho nejvíc.", "Fork where it's thickest."], { vzhled: "drevo", zvuk: "klik" }),
     MPF("drz", ["Odvézt trakař", "Wheel it out"], ["Drž trakař rovně, ať se nepřevrátí.", "Keep the barrow steady."], { b: ["Tlačit", "Push"] })],
 ];
+// 1.0-3-128 (Pavel): ženská postava – přivýdělek v lázních („služby“), jako přivýdělek u hostinského
+const LS_FAZE = [
+  [MPF("terce", ["Drhnout záda", "Scrub"], ["Drhni, kde je špína.", "Scrub the dirty spots."], { vzhled: "odvar", zvuk: "klik" })],
+  [MPF("naklon", ["Nést horkou vodu", "Carry hot water"], ["Nes džbán rovně, ať se neopaříš.", "Carry it level."], { vzhled: "odvar" })],
+  [MPF("okamzik", ["Rozčesat vlasy", "Comb"], ["Zatáhni hřebenem, když povolí uzel.", "Pull when the knot loosens."], { b: ["Česat", "Comb"] })],
+  [MPF("naklon", ["Roznést víno", "Serve wine"], ["Nes podnos rovně mezi škopky.", "Keep the tray level."], { vzhled: "vedro" })],
+  [MPF("rytmus", ["Zpívat", "Sing"], ["Drž rytmus písničky – zazpívej, když se kruh stáhne.", "Keep the rhythm."], { b: ["Zazpívat", "Sing"], zvuk: "klik" })],
+  [MPF("okamzik", ["Za plentou", "Behind the curtain"], ["Pověz cenu ve správnou chvíli.", "Name your price at the right moment."], { b: ["Teď", "Now"] })],
+];
+VIEWS.lazne_sluzby = async (view) => {
+  let D = null;
+  const kresli = (d) => { const box = view.querySelector(".pv-box"); if (!box) return; D = d;
+    const v = d.vysledek;
+    box.innerHTML = `${v ? `<div class="pv-vysl${v.krit ? " pv-krit" : ""}"><h3>${esc(v.prace)} · ${esc(v.skore + " / 5")}</h3><p>${dmdInline(v.text)}</p>
+        ${v.krit ? "" : `<p class="pv-odmena"><b>${esc(v.mzda + " gr.")}</b></p>`}</div>` : ""}
+      <p class="muted small">${esc(L([`Lazebník má pro tebe ještě ${d.zbyva} z ${d.den} služeb na dnešek (obnoví se o půlnoci). Platí líp než hostinský (až 15 gr.), zkušenosti za to nejsou. Lazebnice ale nemají dobrou pověst – každé čtyři služby ti uberou bod pověsti (nejvýš 10)${d.povest ? `, teď máš ${d.povest}` : ""}, a za plentou to nerad vidí farář.`, "Bath maid work."]))}</p>
+      <div class="row">${d.zakaz_h ? `<span class="muted">${esc(L([`Lazebník tě do lázně nepustí ještě asi ${Math.max(1, Math.round(d.zakaz_h))} h.`, "Banned for now."]))}</span>`
+        : d.zbyva > 0 ? `<button class="btn primary" id="pv-prace">${esc(L(["Posloužit: ", "Serve: "]) + d.prace_n)}</button>`
+        : `<span class="muted">${esc(L(["Na dnešek je hotovo. Zítra (od půlnoci) zase.", "That's all for today."]))}</span>`}</div>`;
+    const b = box.querySelector("#pv-prace");
+    if (b) b.onclick = async () => { b.disabled = true;
+      const hra = view.querySelector(".pv-hra"); hra.hidden = false; box.hidden = true; hra.scrollIntoView({ behavior: "smooth", block: "center" });
+      const skore = await miniPostup(hra, { nazev: D.prace_n, faze: LS_FAZE[D.prace] || LS_FAZE[0], t: 0.55 });
+      hra.hidden = true; hra.innerHTML = ""; box.hidden = false;
+      try { const x = await call("lazne_sluzby_prace", { skore }); if (x.me) S.me = x.me; Zvuk.sfx(skore >= 3 ? "mince" : "klik"); kresli(x); } catch { b.disabled = false; } };
+  };
+  view.replaceChildren(h(`${sceneHead("mesto-lazebnik", L(["Posluha v lázni", "Bath maid"]), L(["Lazebník: „Hosté chtějí čistá záda, horkou vodu a hezkou tvář. A když se ti líbí, tak i trochu víc.“", "Barber: \"Guests want clean backs, hot water and a pretty face.\""]))}
+    <div class="dpanel"><div class="pv-box"><p class="muted">…</p></div><div class="pv-hra" hidden></div></div>
+    <p><button class="btn" id="pback">← ${esc(t("back"))}</button></p>`));
+  mountLive(view);
+  $("#pback").onclick = () => go("misto/lazne");
+  try { kresli(await call("lazne_sluzby", {})); } catch { go("misto/lazne"); }
+};
 VIEWS.privydelek = async (view) => {
   let D = null;
   const kresli = (d) => { const box = view.querySelector(".pv-box"); if (!box) return; D = d;
@@ -8316,7 +8378,7 @@ VIEWS.obchod = async (view) => {
     const hxv = i.colors ? i.colors[zvol[i.id] || "Přírodní"] : "";   // r27-6: zvolená barva je vidět i na ikoně zboží
     const ik = hxv ? `<span class="ikona-barva${/zbroj|štít|stit/i.test(i.slot_name || "") ? " kov" : ""}" style="--b:${hxv};--m:url('${IMG_BASE}predmety/ikony/${Postava.slug(i.id)}.webp')">${icon(i.id)}<i></i></span>` : icon(i.id);
     return `<div class="item${i.level > lvl ? " nad-ur" : ""}">${obTip(i, ik)}
-      <div><div class="nm">${esc(i.name)}${i.level > lvl ? `<span class="tag lock">${esc(t("from_level", i.level))}</span>` : ""}${i.objednavka ? `<span class="tag ok" title="${esc(L(["Vyprodané — obchodník ti ho objedná díky dobrému vztahu", "Sold out — ordered for you"]))}">${esc(L(["na objednávku", "to order"]))}</span>` : ""}${i.vyprodano ? `<span class="tag lock">${esc(L(["vyprodáno", "sold out"]))}</span>` : ""}</div>
+      <div><div class="nm">${esc(i.name)}${reqStitek(i)}${i.level > lvl ? `<span class="tag lock">${esc(t("from_level", i.level))}</span>` : ""}${i.objednavka ? `<span class="tag ok" title="${esc(L(["Vyprodané — obchodník ti ho objedná díky dobrému vztahu", "Sold out — ordered for you"]))}">${esc(L(["na objednávku", "to order"]))}</span>` : ""}${i.vyprodano ? `<span class="tag lock">${esc(L(["vyprodáno", "sold out"]))}</span>` : ""}</div>
       <div class="meta">${esc(i.slot_name)}${i.fx ? ` · <b class="fx">${esc(i.fx)}</b>` : ""}${i.count ? " · " + esc(t("have", i.count)) : ""}${i.sklad != null && !i.vyprodano ? " · " + esc(L(["skladem ", "in stock "]) + i.sklad) : ""}${i.tajne ? ` · <b class="kohout">${esc(L(["jen pro modrého kohouta", "for the blue rooster only"]))}</b>` : ""}</div>${statyHtml(i)}</div>
       <div class="acts">${i.vyprodano ? "" : mnoz(Math.min(mx, i.sklad != null && !i.objednavka ? i.sklad : mx), cena(i))}<span class="price" data-cena-txt>${esc(t("coins", cena(i)))}</span>${i.sipka ? `<span class="cena-sipka ${i.sipka === "▲" ? "nahoru" : "dolu"}" title="${esc(i.sipka_proc || "")}">${i.sipka}</span>` : ""}
         <button class="btn small primary" data-buy="${esc(i.id)}"${i.colors ? ` data-barva="${esc(zvol[i.id] || "Přírodní")}"` : ""}${i.vyprodano || i.level > lvl || cena(i) > S.me.coins ? " disabled" : ""}>${esc(t("buy"))}</button></div>
@@ -8357,7 +8419,7 @@ VIEWS.obchod = async (view) => {
       call("mistr_objednat", { item: b.dataset.zak, shop: shopId }).then((r) => { Zvuk.sfx("mince"); toast(r.text); render(); }).catch(() => { b.disabled = false; }); });
     box.querySelectorAll("[data-zak-vyzv]").forEach((b) => b.onclick = () => { b.disabled = true;
       call("mistr_vyzvednout", {}).then((r) => { Zvuk.sfx("zvon"); toast(r.text); render(); }).catch(() => { b.disabled = false; }); });
-    box.querySelectorAll("[data-mistr]").forEach((b) => b.onclick = () => { b.disabled = true;   // 1.0-1-5: mistrovský kus +1
+    box.querySelectorAll("[data-mistr]").forEach((b) => b.onclick = async () => { if (!(await reqPotvrd((data.mistrovske || []).find((x) => x.id === b.dataset.mistr)))) return; b.disabled = true;   // 1.0-1-5: mistrovský kus +1 · 1.0-3-127: potvrzení nad vlastnosti
       call("buy_mistrovske", { item: b.dataset.mistr, shop: shopId }).then((r) => { Zvuk.sfx("mince"); toast(L([`Mistrovský kus je tvůj za ${r.price} gr.`, `Masterwork bought for ${r.price} gr.`])); render(); }).catch(() => { b.disabled = false; }); });
     const mine = (data.mine || []).filter(sedi).sort((x, y) => (y.sell ? 1 : 0) - (x.sell ? 1 : 0) || (y.best ? 1 : 0) - (x.best ? 1 : 0));
     $("#shop-mine").innerHTML = mine.length ? mine.map(prodat).join("") : `<div class="empty">${esc(L(["Nic u sebe nemáš.", "Nothing carried."]))}</div>`;
@@ -8369,7 +8431,10 @@ VIEWS.obchod = async (view) => {
     const kolik = (b) => Number((b.closest(".acts") || b.closest(".item"))?.querySelector("[data-mn]")?.value || 1);   // r27-14: ve spodním okně telefonu
     box.querySelectorAll("[data-barvit]").forEach((b) => b.onclick = () => { barvi = barvi === b.dataset.barvit ? "" : b.dataset.barvit; drawShop(); });
     box.querySelectorAll("[data-zvol]").forEach((b) => b.onclick = () => { zvol[b.dataset.zvol] = b.dataset.barva; barvi = ""; drawShop(); });
-    box.querySelectorAll("[data-buy]").forEach((b) => b.onclick = () => { b.disabled = true; call("buy", { item: b.dataset.buy, count: kolik(b), shop: shopId, color: b.dataset.barva || "" })
+    box.querySelectorAll("[data-buy]").forEach((b) => b.onclick = async () => {   // 1.0-3-127: výbava nad vlastnosti – nejdřív potvrdit
+      const zb = [...(data.items || []), ...(data.mistrovske || [])].find((x) => x.id === b.dataset.buy);
+      if (!(await reqPotvrd(zb))) return;
+      b.disabled = true; call("buy", { item: b.dataset.buy, count: kolik(b), shop: shopId, color: b.dataset.barva || "" })
       .then((r) => { Zvuk.sfx("mince"); toast(t("bought", r.price) + (r.count > 1 ? ` (${r.count}×)` : "")); renderNaMiste(); }).catch(() => { b.disabled = false; }); });
     box.querySelectorAll("[data-sell]").forEach((b) => b.onclick = () => {
       const n = kolik(b);

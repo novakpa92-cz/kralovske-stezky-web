@@ -16,6 +16,7 @@
     uhyb: '<path d="M4 19c5 0 6-12 15-12"/><path d="M15 3.5 19 7l-4 3.5"/>',
     proti: '<path d="M10 4 4 6v5c0 3 2 6 6 8"/><path d="M13 12h8M18 9l3 3-3 3"/>',
     provokace: '<path d="M4 5h16v10H10l-5 4v-4H4z"/><path d="M12 7.5V11M12 13v.3"/>',
+    zastraseni: '<path d="M6 9c0-3 2.7-5 6-5s6 2 6 5v3c0 1.5-1 2.5-2 3l-1 3H9l-1-3c-1-.5-2-1.5-2-3z"/><path d="M9.5 11.5h1.5M13 11.5h1.5M10 15.5h4"/>',
     odpocinek: '<path d="M3 9h11a3 3 0 1 0-3-3M3 13h15a3 3 0 1 1-3 3M3 17h6"/>',
     obvaz: '<rect x="3" y="8" width="18" height="8" rx="4" transform="rotate(-35 12 12)"/><path d="M10 12h4M12 10v4"/>',
     hrubost: '<path d="M12 21c-4 0-6-3-6-6 0-4 4-6 4-10 2 2 3 4 3 6 1-1 2-2 2-3 2 2 3 4 3 7 0 3-2 6-6 6z"/>',
@@ -354,6 +355,17 @@
           else { bublina(t, zv ? (NEVSIMA[t.druh] || "(nevšímá si tě)") : "Pchá.", "#b59f7a", 1100); if (!zv) zvuk("posmech"); } }
         u.sy = 1; await sleep(600);
       },
+      async zastraseni(u, t, ok, krit) {   // 1.0-3-127: řev, cíl se přikrčí (nebo uteče)
+        await tween(180, (p) => { u.sy = 1 + .08 * Math.sin(p * Math.PI); u.lean = .12 * smer(u) * Math.sin(p * Math.PI); });
+        bublina(u, ["Táhni, nebo tě rozsekám!", "Uteč, dokud můžeš!", "Ještě krok a je po tobě!", "Vrrrraaa!"][r(4) - 1], "#ffcf6a", 1700); zvuk("rev");
+        for (let i = 0; i < 4; i++) setTimeout(() => vlna(u.x + smer(u) * 40, hlava(u) + 30, "#ffcf6a88", 90 + i * 50, 4, 650), i * 120);
+        await sleep(800);
+        if (t) { const zv = jeZvire(t);
+          if (ok) { bublina(t, krit ? (zv ? "(prchá)" : "Pryč odsud!") : (zv ? "(couvá)" : "No… no tak…"), krit ? "#ff7a5a" : "#cfe6ff", 1200);
+            await tween(260, (p) => { t.sy = 1 - .08 * Math.sin(p * Math.PI); }); }
+          else bublina(t, zv ? (NEVSIMA[t.druh] || "(nevšímá si tě)") : "Mě nevyděsíš.", "#b59f7a", 1100); }
+        u.sy = 1; u.lean = 0; if (t) t.sy = 1; await sleep(500);
+      },
       async odpocinek(u) {
         u.st.odpociva = 1; zvuk("dech"); await tween(350, (p) => { u.sy = 1 - .1 * ease(p); });
         for (let i = 0; i < 5; i++) setTimeout(() => cast({ x: u.x + smer(u) * 20, y: hlava(u) + 40, vx: smer(u) * 1.2, vy: -.6, barva: "#cfe6ff", typ: "mrak", vel: 10, max: 900, a: .6 }), i * 160);
@@ -499,6 +511,7 @@
         if (akce === "dodge") return ANIM.uhyb(u);
         if (akce === "counter") return ANIM.proti(u);
         if (akce === "provok") return ANIM.provokace(u, t, d && d.ok);
+        if (akce === "zastras") return ANIM.zastraseni(u, t, d && d.ok, d && d.crit);
         if (akce === "oddech") return ANIM.odpocinek(u);
         if (akce === "help") return ANIM.ruka(u, kdo);
         if (akce === "obvaz") return ANIM.obvaz(u, kdo || u, leceno);
@@ -583,6 +596,8 @@
       z.push({ k: "kryti", akce: "defend", jm: "Krytí", sk: "ostatni", tr: "s", cena: 0, cil: "ja", pop: "Kryje se: rány do tvého dalšího tahu −3 zranění (se štítem −4); drtivý úder a průraz projdou. Vrací výdrž (sedlák víc)." });
       z.push({ k: "uhyb", akce: "dodge", jm: "Úhyb", sk: "ostatni", tr: "s", cena: ceny.dodge ?? 2, cil: "ja", pop: "Příští rána na tebe má OČ +5. Kdo tě mine, odkryje se a tvůj další útok má výhodu." });
       z.push({ k: "proti", akce: "counter", jm: "Protiútok", sk: "ostatni", tr: "s", cena: ceny.counter ?? 2, cil: strel ? "ja" : "nepr", kroky: 0, pop: strel ? "Odskočí (OČ +5 na příští ránu) a vystřelí (−2 k zásahu)." : "Číhá: každá rána zblízka, která tě do tvého dalšího tahu mine, se útočníkovi hned vrátí." });
+      z.push({ k: "zastraseni", akce: "zastras", jm: "Zastrašit", sk: "ostatni", tr: "s", cena: ceny.zastras ?? 1, cil: "nepr", kroky: 99, vsichni: true,   // 1.0-3-127 (Pavel)
+        pop: "k20 + Výřečnost×2 proti 12 (pán místa 16): nepřítel couvne o 2 pole – nemá-li kam, uskočíš o 2 pole ty. Při kritickém úspěchu (20) uteče z boje (pán místa jen couvne)." });
       z.push({ k: "provokace", akce: "provok", jm: "Provokace", sk: "ostatni", tr: "s", cena: ceny.provok ?? 1, cil: "nepr", kroky: 99, vsichni: true, pop: "k20 + Výřečnost×2 proti 12: nepřátelé půjdou jen po tobě a cíl se rozzuřený odkryje (−2 OČ)." });
       { const s2 = ja.sada2 || {}, s2t = [s2["zbraň"], s2["štít"]].filter(Boolean).join(" + ");   // 1.0-3-99: dvě sady zbraní
         z.push({ k: "kryti", ik: "kryti", akce: "sada", jm: "Vyměnit zbraň", sk: "ostatni", tr: "s", cena: 0, cil: "ja",
