@@ -6453,3 +6453,18 @@ html.mobil .pt-zal-b{flex:1;padding:8px 6px;font-size:.92rem}
 .pt-vl-ak{display:flex;gap:6px}
 html.mobil .pt-vl-hl{flex-wrap:wrap}html.mobil .pt-vl-ak{flex-basis:100%;justify-content:flex-end}
 html.mobil [data-po=seznam]{font-size:1.4rem;padding:2px 12px}
+
+/* 1.0-3-131 (Pavel): posluha nabízí služby hráčům */
+.ls-nab{display:grid;gap:10px;margin-top:16px;padding-top:12px;border-top:1px solid #8a6a3c66}
+.ls-nab h3{margin:0;color:#e8c46a;font:700 1.1rem var(--serif)}
+.ls-nab-stav{display:grid;gap:2px;padding:8px 12px;border:1px solid #e8c46a;border-radius:8px;background:#3a2a14e6}.ls-nab-stav span{color:#c9b07a;font-size:.88rem}
+.ls-sl{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:6px}
+.ls-ch{display:flex;align-items:center;gap:8px;padding:6px 8px;border:1px solid #8a6a3c66;border-radius:6px;background:#1a120bcc;cursor:var(--k-klik)}
+.ls-ch input{width:18px;height:18px;flex:none}
+.ls-radek{display:flex;flex-wrap:wrap;gap:12px}.ls-radek label{display:grid;gap:4px;color:#d9c49a}
+.ls-radek input,.ls-radek select{font:inherit;font-size:16px;padding:6px 8px;border-radius:5px;border:1px solid #8a6a3c;background:#140e09;color:#efe2c2;width:130px}
+.ls-seznam{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px}
+.ls-p{display:grid;gap:8px;padding:10px 12px;border:1px solid #8a6a3c88;border-radius:8px;background:#1a120bcc}.ls-p.plno{opacity:.6}
+.ls-p-hl{display:flex;align-items:center;gap:10px}.ls-p-hl>div{flex:1;display:grid}.ls-p-hl b{font:700 1.05rem var(--serif);color:#f1e2bd}
+.ls-p-hl small{color:#a8936a}.ls-p-hl em{font-style:normal;font-weight:700;color:#e8c46a;font-size:1.1rem}
+.ls-p-sl{display:flex;flex-wrap:wrap;gap:6px}

@@ -844,7 +844,7 @@ async function enterGame() {
 
 const LEVA_RUKA = ["Dýka", "Rondel", "Tesák", "Lovecký tesák", "Krysařův tesák"];        // 1.0-1-6: boj dvěma zbraněmi (game.LEVA_RUKA)
 const PRAVA_S_LEVOU = [...LEVA_RUKA, "Šavle", "Krátký meč", "Sekyrka"];
-const TAB_OF = { dum: "mesto", snek: "mesto", privydelek: "mesto", lazne_sluzby: "mesto", ohniste: "mesto", odmeny: "mesto", kapsa: "mesto", loupez: "mesto", skopek: "mesto", sazky: "mesto", pesti: "mesto", mesto: "mesto", misto: "mesto", lichvar: "mesto", vykresy: "mesto", mincovna: "mesto", obchod: "mesto", hra: "mesto", vyprava: "vyprava", statek: "mesto", panel: "mesto", povoz: "mesto", domov: "mesto", kohouti: "mesto", hraci: "mesto", aukce: "mesto", souboje: "mesto", hrbitov: "mesto", vydaje: "mesto", obyvatele: "mesto", dar: "mesto", poradi: "mesto", kroniky: "mesto", truhla: "mesto", napoje: "mesto", zverinec: "mesto", dilna: "mesto", erb: "mesto", uloziste: "mesto", domy: "mesto", vareni: "mesto", dilnadoma: "mesto", podnik: "mesto", podnikprace: "mesto", podnikuloziste: "mesto", podnikstav: "mesto", zakazkyhracu: "mesto", stavdomu: "mesto", calounik: "mesto", prodejdomu: "mesto", nemoc: "mesto", dul: "mesto", lekce: "mesto", hero: "hero", bag: "hero", more: "more", pet: "hero", denik: "denik", admin: "admin", prirucka: "more", novy: "novy" };
+const TAB_OF = { dum: "mesto", snek: "mesto", privydelek: "mesto", lazne_sluzby: "mesto", lazne_posluhy: "mesto", ohniste: "mesto", odmeny: "mesto", kapsa: "mesto", loupez: "mesto", skopek: "mesto", sazky: "mesto", pesti: "mesto", mesto: "mesto", misto: "mesto", lichvar: "mesto", vykresy: "mesto", mincovna: "mesto", obchod: "mesto", hra: "mesto", vyprava: "vyprava", statek: "mesto", panel: "mesto", povoz: "mesto", domov: "mesto", kohouti: "mesto", hraci: "mesto", aukce: "mesto", souboje: "mesto", hrbitov: "mesto", vydaje: "mesto", obyvatele: "mesto", dar: "mesto", poradi: "mesto", kroniky: "mesto", truhla: "mesto", napoje: "mesto", zverinec: "mesto", dilna: "mesto", erb: "mesto", uloziste: "mesto", domy: "mesto", vareni: "mesto", dilnadoma: "mesto", podnik: "mesto", podnikprace: "mesto", podnikuloziste: "mesto", podnikstav: "mesto", zakazkyhracu: "mesto", stavdomu: "mesto", calounik: "mesto", prodejdomu: "mesto", nemoc: "mesto", dul: "mesto", lekce: "mesto", hero: "hero", bag: "hero", more: "more", pet: "hero", denik: "denik", admin: "admin", prirucka: "more", novy: "novy" };
 TAB_OF.darvec = "mesto";   // vlákno D
 TAB_OF.posta = "mesto";    // vlákno D: pošta
 
@@ -4741,6 +4741,7 @@ const PLACES = {
       { go: "nemoc/lazne", ic: "🩸", obr: "domov/nahled-lazne-ranhojic", n: ["Ranhojičství", "Barber-surgeon"], d: ["Vypálit ránu, pustit žilou, horká lázeň", "Cauterise, bloodletting, hot bath"] },   // 1.0-3-18
       { go: "lazne_sluzby", ic: "🛁", obr: "domov/nahled-lazne-posluha", n: ["Posluha v lázni", "Bath maid"], d: ["Přivýdělek lazebnice – lépe placený, ale pověst trpí", "Better pay, worse reputation"],
         when: (me) => ((me && me.looks) || {})["pohlaví"] === "Žena" },   // 1.0-3-128 (Pavel): jen ženská postava
+      { go: "lazne_posluhy", ic: "🧖", obr: "domov/nahled-lazne-objednat", n: ["Objednat si posluhu", "Book a bath maid"], d: ["Služby od hráček – odpočineš si", "Services from players – rest up"] },   // 1.0-3-131
     ] },
   banka: { img: "mesto-banka",   // 1.0-3-98: směnárna je teď obraz pro všechny (dřív rovnou panel)
     n: ["Směnárna", "Money changer"], say: ["Směnárník: „Co uložíte u mě, to na výpravě neztratíte.“", "Changer: \"What you leave with me, you won't lose on the road.\""],
@@ -8051,6 +8052,8 @@ VIEWS.lazne_sluzby = async (view) => {
       <div class="row">${d.zakaz_h ? `<span class="muted">${esc(L([`Lazebník tě do lázně nepustí ještě asi ${Math.max(1, Math.round(d.zakaz_h))} h.`, "Banned for now."]))}</span>`
         : d.zbyva > 0 ? `<button class="btn primary" id="pv-prace">${esc(L(["Posloužit: ", "Serve: "]) + d.prace_n)}</button>`
         : `<span class="muted">${esc(L(["Na dnešek je hotovo. Zítra (od půlnoci) zase.", "That's all for today."]))}</span>`}</div>`;
+    box.insertAdjacentHTML("beforeend", lsNabidkaHtml(d));   // 1.0-3-131 (Pavel): služby i hráčům
+    lsNabidkaNapoj(box, d, kresli);
     const b = box.querySelector("#pv-prace");
     if (b) b.onclick = async () => { b.disabled = true;
       const hra = view.querySelector(".pv-hra"); hra.hidden = false; box.hidden = true; hra.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -8064,6 +8067,48 @@ VIEWS.lazne_sluzby = async (view) => {
   mountLive(view);
   $("#pback").onclick = () => go("misto/lazne");
   try { kresli(await call("lazne_sluzby", {})); } catch { go("misto/lazne"); }
+};
+// 1.0-3-131 (Pavel): „ženský charakter může služby u lazebníka POSKYTOVAT HRÁČŮM“ – nabídka posluhy a objednávka hosta
+const LS_HODIN = { 2: ["2 h", "2 h"], 4: ["4 h", "4 h"], 8: ["8 h", "8 h"] };
+function lsNabidkaHtml(d) {
+  const n = d.nabidka, vyb = n ? n.sluzby : [0, 1, 2, 3, 4];
+  return `<div class="ls-nab">
+    <h3>${esc(L(["Služby pro hráče", "Services for players"]))}</h3>
+    ${n ? `<div class="ls-nab-stav"><b>${esc(L([`Nabízíš služby za ${n.cena} gr. ještě ${n.zbyva_min >= 60 ? Math.round(n.zbyva_min / 60) + " h" : n.zbyva_min + " min"}.`, `Offering for ${n.cena} gr.`]))}</b>
+      <span>${esc(L([`Dnes obslouženo ${n.obslouzeno} z ${n.max} · vyděláno ${n.vydelek} gr.`, `Served ${n.obslouzeno}/${n.max} · earned ${n.vydelek} gr.`]))}</span></div>`
+      : `<p class="muted small">${esc(L([`Ostatní hráči si tě u lazebníka můžou objednat, i když zrovna nehraješ – peníze ti přijdou a dostaneš vzkaz. Lazebník si vezme ${d.podil} % z ceny, nejvýš ${d.posluha_den} hostů za den. Pověst trpí stejně jako při práci pro lazebníka.`, "Players can book you."]))}</p>`}
+    <div class="ls-sl">${d.sluzby.map((x, i) => `<label class="ls-ch"><input type="checkbox" data-lssl="${i}"${vyb.includes(i) ? " checked" : ""}> ${esc(x)}</label>`).join("")}</div>
+    <div class="ls-radek"><label>${esc(L(["Cena (gr.)", "Price"]))} <input type="number" id="ls-cena" min="${d.cena_min}" max="${d.cena_max}" value="${n ? n.cena : 10}"></label>
+      <label>${esc(L(["Na jak dlouho", "For how long"]))} <select id="ls-hod">${d.hodin.map((h_) => `<option value="${h_}"${h_ === 4 ? " selected" : ""}>${h_} h</option>`).join("")}</select></label></div>
+    <div class="row"><button class="btn primary" id="ls-nab">${esc(n ? L(["Upravit nabídku", "Update offer"]) : L(["Nabízet služby", "Start offering"]))}</button>
+      ${n ? `<button class="btn" id="ls-zrus">${esc(L(["Přestat nabízet", "Stop offering"]))}</button>` : ""}</div></div>`;
+}
+function lsNabidkaNapoj(box, d, kresli) {
+  const nb = box.querySelector("#ls-nab"), zr = box.querySelector("#ls-zrus");
+  if (nb) nb.onclick = async () => { nb.disabled = true;
+    const sluzby = [...box.querySelectorAll("[data-lssl]")].filter((x) => x.checked).map((x) => +x.dataset.lssl);
+    try { kresli(await call("lazne_nabidnout", { cena: +box.querySelector("#ls-cena").value, sluzby, hodin: +box.querySelector("#ls-hod").value })); } catch { nb.disabled = false; } };
+  if (zr) zr.onclick = async () => { try { kresli(await call("lazne_zrusit", {})); } catch { /* toast */ } };
+}
+VIEWS.lazne_posluhy = async (view) => {
+  const kresli = (d) => { const box = view.querySelector(".pv-box"); if (!box) return;
+    const v = d.vysledek;
+    box.innerHTML = `${v ? `<div class="pv-vysl"><h3>${esc(v.sluzba)}</h3><p>${dmdInline(v.text)}</p><p class="pv-odmena"><b>−${v.cena} gr. · ${esc(L(["odpočatost", "rest"]))} +${v.odpocinek}</b></p></div>` : ""}
+      <p class="muted small">${esc(L([`Posluhy si můžeš objednat ještě ${d.zbyva}× z ${d.den} na dnešek. Služba tě odpočine (za plentou víc, ale farář to nerad vidí).`, "Book a bath service."]))}</p>
+      ${d.posluhy.length ? `<div class="ls-seznam">${d.posluhy.map((p) => `<div class="ls-p${p.volno ? "" : " plno"}">
+          <div class="ls-p-hl"><span class="pt-inic">${postaInicial(p.jm)}</span><div><b>${esc(p.jm)}</b><small>${esc(L(["úr.", "lvl"]))} ${p.lvl} · ${esc(L([`ještě ${p.zbyva_min >= 60 ? Math.round(p.zbyva_min / 60) + " h" : p.zbyva_min + " min"}`, "left"]))}</small></div><em>${p.cena} gr.</em></div>
+          ${p.volno ? `<div class="ls-p-sl">${p.sluzby.map((x) => `<button class="btn small" data-obj="${esc(p.id)}" data-i="${x.i}"${d.zbyva > 0 ? "" : " disabled"}>${esc(x.n)}</button>`).join("")}</div>`
+            : `<p class="muted small">${esc(L(["Na dnešek má plno.", "Fully booked today."]))}</p>`}</div>`).join("")}</div>`
+        : `<div class="panel pt-prazdno"><p>${esc(L(["Teď tu žádná posluha nečeká. Zkus to později.", "No bath maid right now."]))}</p></div>`}`;
+    box.querySelectorAll("[data-obj]").forEach((b) => b.onclick = async () => { box.querySelectorAll("[data-obj]").forEach((x) => x.disabled = true);
+      try { const x = await call("lazne_objednat", { kdo: b.dataset.obj, i: +b.dataset.i }); if (x.me) S.me = x.me, setMe(x.me); Zvuk.sfx("mince"); kresli(x); } catch { kresli(d); } });
+  };
+  view.replaceChildren(h(`${sceneHead("mesto-lazebnik", L(["Posluhy v lázni", "Bath maids"]), L(["Lazebník: „Škopek je teplý. Kterou z děvčat chceš?“", "Barber: \"The tub is warm. Which of the girls do you want?\""]))}
+    <div class="dpanel"><div class="pv-box"><p class="muted">…</p></div></div>
+    <p><button class="btn" id="pback">← ${esc(t("back"))}</button></p>`));
+  mountLive(view);
+  $("#pback").onclick = () => go("misto/lazne");
+  try { kresli(await call("lazne_posluhy", {})); } catch { go("misto/lazne"); }
 };
 VIEWS.privydelek = async (view) => {
   let D = null;
