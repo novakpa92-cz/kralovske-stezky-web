@@ -6789,3 +6789,11 @@ html.mobil .psv-rytir { width: 80px; }
 .vpad-banner .vb-ukol{color:#fff1d6;font-weight:600;margin:.15rem 0 .2rem}
 .vpad-banner .vb-bar{display:block;height:5px;border-radius:3px;background:rgba(0,0,0,.45);overflow:hidden;margin:0 0 .3rem;max-width:30rem}
 .vpad-banner .vb-bar b{display:block;height:100%;background:linear-gradient(90deg,#c4471d,#ffb347)}
+/* 1.1-0 (Pavel, mobil): obchod na výpravě – přepínač se nesmí smrsknout a posuvník kusů jde pod název */
+.rs>*:not(.rs-list){flex-shrink:0}
+@media (max-width:720px){
+  html.mobil .rs .rs-item:has(.rs-kolik),.rs .rs-item:has(.rs-kolik){grid-template-columns:44px minmax(0,1fr)!important}
+  .rs .rs-item:has(.rs-kolik)>.acts{grid-column:1/-1!important;display:flex;gap:10px}
+  .rs .rs-item:has(.rs-kolik) .rs-kolik{flex:1;width:auto;min-width:0}
+}
+.rs .rs-item .nm{hyphens:auto;-webkit-hyphens:auto;overflow-wrap:break-word}
