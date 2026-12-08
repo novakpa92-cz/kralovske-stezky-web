@@ -5104,7 +5104,7 @@ function zpravyHtml(m) {
 }
 /** 1.0-3-99 (návrh hráčů): pravý panel města — Co teď dělat s hlavní cestou, aktivní úkoly, týden, události. */
 function mpCoTed() {
-  const c = (S.me && S.me.co_ted) || [], d = c[0], dal = c[1];
+  const c = [vpadCoTed(), ...((S.me && S.me.co_ted) || [])].filter(Boolean), d = c[0], dal = c[1];
   return `<section class="mp-karta mp-coted"><div class="mp-nadpis">${esc(L(["Co teď dělat", "What now"]))}</div>
     ${d ? `<button class="mp-doporuc" data-go="${esc(d.go)}">${esc(d.text)}</button>` : `<p class="mp-doporuc klid">${esc(L(["Nic nehoří — vyraz za kořistí.", "All good — go for loot."]))}</p>`}
     ${dal ? `<button class="mp-dalsi" data-go="${esc(dal.go)}">${esc(dal.text)} ›</button>` : ""}
@@ -5131,7 +5131,7 @@ function prvniDenHtml() {
 /** 1.0-3-57: Co teď dělat — nejvýš 3 věci s odkazem. 1.0-3-59 (Pavel: „ať je UI přehledné a nezahlcené“): ve stejné kartě
  *  i týdenní úkoly — jedna karta „na dnešek a na týden“ místo dalších panelů. */
 function coTedHtml(bezTydne) {
-  const c = ((S.me && S.me.co_ted) || []).slice(0, 2);   // 1.0-3-59: nejvýš 2 rady — víc je šum
+  const c = [vpadCoTed(), ...((S.me && S.me.co_ted) || [])].filter(Boolean).slice(0, 2);   // 1.0-3-59: nejvýš 2 rady — víc je šum
   const ty = bezTydne ? "" : tydenniHtml();
   const sv = bezTydne ? svatekHtml() : "";   // 1.0-3-99 (návrh hráčů): svátek patří do „Ve městě“, tady jen rady a úkoly
   if (!c.length && !ty && !sv) return "";
@@ -5272,10 +5272,27 @@ function mapaObrysy(view, sc, SP, zamceno) {
 const vpadCas = (s) => { s = Math.max(0, s | 0); const d = Math.floor(s / 86400), h2 = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
   return (d ? d + " d " : "") + h2 + " h " + m + " min"; };
 const VPAD_RIM = ["I", "II", "III", "IV", "V", "VI"];
+const VPAD_RADA = [["Odevzdej zbraně a zbroj do zbrojnice", "Hand in weapons and armour"], ["Pobíjej nepřátele na výpravách", "Slay enemies on expeditions"],
+  ["Odevzdej jídlo do sýpky", "Hand in food to the granary"], ["Vracej se živý z výprav", "Return alive from expeditions"],
+  ["Odevzdej léky do špitálu", "Hand in medicine to the hospital"], ["Poraz pány míst", "Defeat lords of places"]];
+const VPAD_STUPEN = [["bronz", "bronze"], ["stříbro", "silver"], ["zlato", "gold"]];
+function vpadUkol(V) {   // Pavel 8. 12.: „nikdo nevidí, co má dělat“ – úkol kapitoly přímo na mapě
+  if (!V || !V.ukol) return null;
+  const j = V.jednotka ? " " + V.jednotka : "", st = V.stupen || 0;
+  const cil = V.dalsi != null ? `${V.ma}/${V.dalsi}${j} ${L(["na ", "for "])}${L(VPAD_STUPEN[st])}` : `${V.ma}${j} · ${L(["zlato splněno", "gold done"])}`;
+  return { text: `${L(VPAD_RADA[V.kap] || [V.ukol, V.ukol])} · ${cil}`, pct: V.dalsi ? Math.min(100, Math.round(100 * V.ma / V.dalsi)) : 100 };
+}
 function vpadBanner() {
   const V = S.me && S.me.vpad; if (!V || !V.bezi) return "";
+  const u = vpadUkol(V);
   return `<button class="vpad-banner" data-go="vpad"><span class="vb-ohen"></span><span class="vb-txt"><b>${esc(L(["Vpád žoldnéřů · ", "The raid · "]) + VPAD_RIM[V.kap] + ". " + V.kap_n)}</b>
+    ${u ? `<span class="vb-ukol">${esc(L(["Úkol: ", "Task: "]) + u.text)}</span><i class="vb-bar"><b style="width:${u.pct}%"></b></i>` : ""}
     <small>${esc(L([`Do pádu Hory ${vpadCas(V.zbyva_s)} · tvé body ${V.zasluhy || 0}/${V.max}`, `Town falls in ${vpadCas(V.zbyva_s)} · your points ${V.zasluhy || 0}/${V.max}`]))}</small></span><span class="vb-sip">→</span></button>`;
+}
+function vpadCoTed() {   // první rada v „Co teď dělat“ po dobu vpádu
+  const V = S.me && S.me.vpad; if (!V || !V.bezi) return null;
+  const u = vpadUkol(V); if (!u) return null;
+  return { go: "vpad", ic: "🔥", text: L(["Vpád: ", "Raid: "]) + u.text };
 }
 // vyhláška přes celou obrazovku (pergamen); po zavření se zapíše jako přečtená
 function vpadVyhlaska(titul, text, i, zavreno) {
