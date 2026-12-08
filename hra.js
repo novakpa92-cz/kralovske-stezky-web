@@ -7563,6 +7563,48 @@ const MP_TYPY = {
     setStop(() => cancelAnimationFrame(raf));
   },
 };
+// 1.0-3-133 (Pavel: „posluha by viděla tělo, na kterém by probíhaly minihry – mytí zad…“): host ve škopku, minihra přímo na něm
+MP_TYPY.telo = (sc, ovl, t, f, dalsi, setStop) => {
+  const host = (MP_TYPY.telo._host = MP_TYPY.telo._host || lsHost());   // stejný host po celou službu (nastaví VIEWS.lazne_sluzby)
+  const akce = f.akce || "drhnout", dur = akce === "vlasy" ? 7000 : 9000;
+  // místa na těle (v % plochy postavy): ramena, hruď, paže, břicho; hlava pro vlasy
+  const MISTA = { mydlit: [[38, 22], [62, 22], [50, 27], [30, 29], [70, 29]], drhnout: [[37, 21], [63, 21], [50, 25], [44, 31], [56, 31], [30, 28]],
+    polevat: [[35, 20], [65, 20], [50, 24], [30, 28], [70, 28]], vlasy: [[50, 10]] }[akce];
+  sc.innerHTML = `<div class="ls-vana"><div class="ls-host">${lsTelo(host)}</div>
+    <div class="ls-skopek"><i class="ls-voda"></i></div><div class="ls-mista">${MISTA.map(([x, y], k) => `<i class="ls-misto ${akce}" data-k="${k}" style="left:${x}%;top:${y}%"></i>`).join("")}</div>
+    <i class="ls-nastroj ${akce}"></i><div class="lp-para"></div></div><div class="mp-cas"><i></i></div>`;
+  ovl.innerHTML = `<small class="muted">${esc(L(f.p || ["", ""]))}</small><div class="mp-pocit"></div>`;
+  const pl = sc.querySelector(".ls-vana"), nas = sc.querySelector(".ls-nastroj"), cas = sc.querySelector(".mp-cas i"), poc = ovl.querySelector(".mp-pocit");
+  const mista = [...sc.querySelectorAll(".ls-misto")], stav = mista.map(() => (akce === "vlasy" ? 0 : 1));   // špína 1 → 0, pěna 0 → 1
+  let dolu = false, px = -1, py = -1, raf, t0 = performance.now(), last = t0, opar = 0, polito = mista.map(() => 0), aktivni = 0;
+  const mb = sc.querySelector(".ls-mista");
+  const pos = (e) => { const r = pl.getBoundingClientRect(), m = mb.getBoundingClientRect();   // místa jsou v % postavy, nástroj v % škopku
+    px = (e.clientX - m.left) / m.width * 100; py = (e.clientY - m.top) / m.height * 100;
+    nas.style.left = ((e.clientX - r.left) / r.width * 100) + "%"; nas.style.top = ((e.clientY - r.top) / r.height * 100) + "%"; };
+  pl.addEventListener("pointerdown", (e) => { e.preventDefault(); dolu = true; pos(e); pl.setPointerCapture && pl.setPointerCapture(e.pointerId); nas.classList.add("on"); });
+  pl.addEventListener("pointermove", pos);
+  const pust = () => { dolu = false; nas.classList.remove("on"); }; pl.addEventListener("pointerup", pust); pl.addEventListener("pointercancel", pust);
+  let pohyb = 0, lx = 0, ly = 0;
+  const krok = (now) => { const dt = Math.min(50, now - last) / 1000; last = now;
+    const d = Math.hypot(px - lx, py - ly); lx = px; ly = py; pohyb = pohyb * 0.85 + d * 0.15;
+    mista.forEach((m, k) => { const [x, y] = MISTA[k]; const blizko = dolu && Math.hypot(px - x, (py - y) * 1.5) < (akce === "vlasy" ? 13 : 8);
+      if (akce === "mydlit" || akce === "drhnout") { if (blizko && pohyb > 0.15) stav[k] = Math.max(0, stav[k] - dt * (akce === "mydlit" ? 1.4 : 0.9) * (1 + pohyb / 3) * (1.1 - t * 0.3)); }
+      else if (akce === "vlasy") { if (blizko && pohyb > 0.15) stav[k] = Math.min(1, stav[k] + dt * 0.28 * (1 + pohyb / 4)); }
+      else if (akce === "polevat") { if (blizko) { polito[k] += dt; if (polito[k] > 1.5) opar += dt; } }
+      m.style.opacity = akce === "polevat" ? "" : (akce === "vlasy" ? stav[k] : stav[k]).toFixed(2);
+      m.classList.toggle("ted", akce === "polevat" && k === aktivni); m.classList.toggle("hotovo", akce === "polevat" && polito[k] >= 0.8); });
+    if (akce === "polevat") { const dalsiM = polito.findIndex((x) => x < 0.8); aktivni = dalsiM < 0 ? -1 : dalsiM; }
+    nas.classList.toggle("lije", akce === "polevat" && dolu);
+    pl.classList.toggle("opar", opar > 0.3);
+    const hot = akce === "vlasy" ? stav[0] : akce === "polevat" ? polito.filter((x) => x >= 0.8).length / MISTA.length : stav.filter((x) => x < 0.15).length / MISTA.length;
+    poc.textContent = akce === "vlasy" ? L(["Pěna ", "Foam "]) + Math.round(stav[0] * 100) + " %" : L(["Hotovo ", "Done "]) + Math.round(hot * MISTA.length) + " / " + MISTA.length;
+    const pr = (now - t0) / dur; cas.style.width = Math.min(100, pr * 100) + "%";
+    const vse = akce === "vlasy" ? stav[0] >= 1 : hot >= 1;
+    if (pr >= 1 || vse) { dalsi(Math.max(0, Math.min(1, (akce === "vlasy" ? stav[0] : hot) * (vse ? 1 : 0.9) - opar * 0.25))); return; }
+    raf = requestAnimationFrame(krok); };
+  raf = requestAnimationFrame(krok);
+  setStop(() => cancelAnimationFrame(raf));
+};
 // kroky řemesel: výroba, vylepšení a oprava podle podniku
 const MPF = (typ, n, p, extra = {}) => ({ typ, n, p, ...extra });
 const POSTUP_LOUPEZ = [MPF("drz", ["Proplížit se dvorem", "Sneak across the yard"], ["Drž dech a krok v pásmu — ani rychle, ani pomalu, ať tě hlídka neslyší.", "Keep your pace in the band."], { b: ["Krok za krokem", "Step by step"] }),
@@ -8040,10 +8082,13 @@ const PV_FAZE = [
     MPF("drz", ["Odvézt trakař", "Wheel it out"], ["Drž trakař rovně, ať se nepřevrátí.", "Keep the barrow steady."], { b: ["Tlačit", "Push"] })],
 ];
 // 1.0-3-128 (Pavel): ženská postava – přivýdělek v lázních („služby“), jako přivýdělek u hostinského
-const LS_FAZE = [
-  [MPF("terce", ["Drhnout záda", "Scrub"], ["Drhni, kde je špína.", "Scrub the dirty spots."], { vzhled: "odvar", zvuk: "klik" })],
-  [MPF("naklon", ["Nést horkou vodu", "Carry hot water"], ["Nes džbán rovně, ať se neopaříš.", "Carry it level."], { vzhled: "odvar" })],
-  [MPF("okamzik", ["Rozčesat vlasy", "Comb"], ["Zatáhni hřebenem, když povolí uzel.", "Pull when the knot loosens."], { b: ["Česat", "Comb"] })],
+const LS_FAZE = [   // 1.0-3-133 (Pavel): posluha vidí tělo hosta ve škopku a minihry probíhají na něm
+  [MPF("telo", ["Namydlit", "Lather"], ["Přejížděj mýdlem po ramenou a hrudi, kde je špína.", "Rub soap over the dirty spots."], { akce: "mydlit" }),
+   MPF("telo", ["Drhnout kartáčem", "Scrub"], ["Drž tlačítko myši a drhni špinavá místa, dokud nezmizí.", "Hold and scrub the dirty spots away."], { akce: "drhnout" })],
+  [MPF("naklon", ["Nést horkou vodu", "Carry hot water"], ["Nes džbán rovně, ať se neopaříš.", "Carry it level."], { vzhled: "odvar" }),
+   MPF("telo", ["Polévat", "Pour"], ["Drž tlačítko nad ramenem, kde se kouří – polej ho, ale ne moc dlouho, ať ho neopaříš.", "Pour where it steams, not too long."], { akce: "polevat" })],
+  [MPF("telo", ["Umýt vlasy", "Wash hair"], ["Drž tlačítko a mni hlavu, dokud není plná pěny.", "Rub the head until it foams."], { akce: "vlasy" }),
+   MPF("okamzik", ["Rozčesat vlasy", "Comb"], ["Zatáhni hřebenem, když povolí uzel.", "Pull when the knot loosens."], { b: ["Česat", "Comb"] })],
   [MPF("naklon", ["Roznést víno", "Serve wine"], ["Nes podnos rovně mezi škopky.", "Keep the tray level."], { vzhled: "vedro" })],
   [MPF("rytmus", ["Zpívat", "Sing"], ["Drž rytmus písničky – zazpívej, když se kruh stáhne.", "Keep the rhythm."], { b: ["Zazpívat", "Sing"], zvuk: "klik" })],
   [MPF("okamzik", ["Za plentou", "Behind the curtain"], ["Pověz cenu ve správnou chvíli.", "Name your price at the right moment."], { b: ["Teď", "Now"] })],
@@ -8052,7 +8097,7 @@ VIEWS.lazne_sluzby = async (view) => {
   let D = null;
   const kresli = (d) => { const box = view.querySelector(".pv-box"); if (!box) return; D = d;
     const v = d.vysledek;
-    box.innerHTML = `${v ? `<div class="pv-vysl${v.krit ? " pv-krit" : ""}"><h3>${esc(v.prace)} · ${esc(v.skore + " / 5")}</h3><p>${dmdInline(v.text)}</p>
+    box.innerHTML = `${v ? `<div class="pv-vysl${v.krit ? " pv-krit" : ""}"><h3>${esc(v.prace)} · ${esc(v.skore + " / 5")}</h3>${plentaHtml(v.plenta)}<p>${dmdInline(v.text)}</p>
         ${v.krit ? "" : `<p class="pv-odmena"><b>${esc(v.mzda + " gr.")}</b></p>`}</div>` : ""}
       <p class="muted small">${esc(L([`Lazebník má pro tebe ještě ${d.zbyva} z ${d.den} služeb na dnešek (obnoví se o půlnoci). Platí líp než hostinský (až 15 gr.), zkušenosti za to nejsou. Lazebnice ale nemají dobrou pověst – každé čtyři služby ti uberou bod pověsti (nejvýš 10)${d.povest ? `, teď máš ${d.povest}` : ""}, a za plentou to nerad vidí farář.`, "Bath maid work."]))}</p>
       <div class="row">${d.zakaz_h ? `<span class="muted">${esc(L([`Lazebník tě do lázně nepustí ještě asi ${Math.max(1, Math.round(d.zakaz_h))} h.`, "Banned for now."]))}</span>`
@@ -8063,6 +8108,7 @@ VIEWS.lazne_sluzby = async (view) => {
     const b = box.querySelector("#pv-prace");
     if (b) b.onclick = async () => { b.disabled = true;
       const hra = view.querySelector(".pv-hra"); hra.hidden = false; box.hidden = true; hra.scrollIntoView({ behavior: "smooth", block: "center" });
+      MP_TYPY.telo._host = lsHost();   // 1.0-3-133: nový host ve škopku
       const skore = await miniPostup(hra, { nazev: D.prace_n, faze: LS_FAZE[D.prace] || LS_FAZE[0], t: 0.55 });
       hra.hidden = true; hra.innerHTML = ""; box.hidden = false;
       try { const x = await call("lazne_sluzby_prace", { skore }); if (x.me) S.me = x.me; Zvuk.sfx(skore >= 3 ? "mince" : "klik"); kresli(x); } catch { b.disabled = false; } };
@@ -8074,6 +8120,20 @@ VIEWS.lazne_sluzby = async (view) => {
   $("#pback").onclick = () => go("misto/lazne");
   try { kresli(await call("lazne_sluzby", {})); } catch { go("misto/lazne"); }
 };
+// 1.0-3-133 (Pavel: „hráč, který si službu objedná, uvidí u části za plentou jen plentu a na ní stíny / siluetu toho, co se děje za ní“):
+// prosvícená plenta, za ní svíčka a dvě siluety (postavy ve spodním prádle, ve stínu); nakonec svíčka zhasne. Jen náznak (pravidlo 47).
+const LS_VZHLED = { pohlaví: ["Muž"], postava: ["Hubená", "Normální", "Široká", "Svalnatá"], výška: ["Nízká", "Normální", "Vysoká"], obličej: ["Úzký", "Normální", "Široký"],
+  oči: ["Modré", "Zelené", "Šedé", "Hnědé"], vlasy: ["Bez vlasů", "Krátké", "Střední", "Dlouhé", "Kudrnaté"], "barva vlasů": ["Černá", "Hnědá", "Světlá", "Zrzavá", "Šedá"],
+  vousy: ["Bez vousů", "Strniště", "Knírek", "Bradka", "Plnovous", "Dlouhý vous"], "barva vousů": ["Černá", "Hnědá", "Světlá", "Zrzavá", "Šedá"] };
+const lsHost = () => Object.fromEntries(Object.entries(LS_VZHLED).map(([k, v]) => [k, v[Math.floor(Math.random() * v.length)]]));   // náhodný host (měšťan)
+const lsTelo = (lk) => typeof Postava === "undefined" ? "" : Postava.html({ looks: lk || {}, equipped: [], gear: {} }, IMG_BASE);   // bez oděvu = spodní prádlo
+function plentaHtml(vzhledy) {
+  if (!vzhledy || !vzhledy.length || typeof Postava === "undefined") return "";
+  const v = vzhledy.length > 1 ? vzhledy : [vzhledy[0], lsHost()];
+  return `<div class="lp-plenta" aria-label="${esc(L(["Za plentou", "Behind the curtain"]))}"><div class="lp-svetlo"></div>
+    <div class="lp-stin a">${lsTelo(v[0])}</div><div class="lp-stin b">${lsTelo(v[1])}</div>
+    <div class="lp-zaves" aria-hidden="true"></div><div class="lp-para" aria-hidden="true"></div></div>`;
+}
 // 1.0-3-131 (Pavel): „ženský charakter může služby u lazebníka POSKYTOVAT HRÁČŮM“ – nabídka posluhy a objednávka hosta
 const LS_HODIN = { 2: ["2 h", "2 h"], 4: ["4 h", "4 h"], 8: ["8 h", "8 h"] };
 function lsNabidkaHtml(d) {
@@ -8099,7 +8159,7 @@ function lsNabidkaNapoj(box, d, kresli) {
 VIEWS.lazne_posluhy = async (view) => {
   const kresli = (d) => { const box = view.querySelector(".pv-box"); if (!box) return;
     const v = d.vysledek;
-    box.innerHTML = `${v ? `<div class="pv-vysl"><h3>${esc(v.sluzba)}</h3><p>${dmdInline(v.text)}</p><p class="pv-odmena"><b>−${v.cena} gr. · ${esc(L(["odpočatost", "rest"]))} +${v.odpocinek}</b></p></div>` : ""}
+    box.innerHTML = `${v ? `<div class="pv-vysl"><h3>${esc(v.sluzba)}</h3>${plentaHtml(v.plenta)}<p>${dmdInline(v.text)}</p><p class="pv-odmena"><b>−${v.cena} gr. · ${esc(L(["odpočatost", "rest"]))} +${v.odpocinek}</b></p></div>` : ""}
       <p class="muted small">${esc(L([`Posluhy si můžeš objednat ještě ${d.zbyva}× z ${d.den} na dnešek. Služba tě odpočine (za plentou víc, ale farář to nerad vidí).`, "Book a bath service."]))}</p>
       ${d.posluhy.length ? `<div class="ls-seznam">${d.posluhy.map((p) => `<div class="ls-p${p.volno ? "" : " plno"}">
           <div class="ls-p-hl"><span class="pt-inic">${postaInicial(p.jm)}</span><div><b>${esc(p.jm)}</b><small>${esc(L(["úr.", "lvl"]))} ${p.lvl} · ${esc(L([`ještě ${p.zbyva_min >= 60 ? Math.round(p.zbyva_min / 60) + " h" : p.zbyva_min + " min"}`, "left"]))}</small></div><em>${p.cena} gr.</em></div>

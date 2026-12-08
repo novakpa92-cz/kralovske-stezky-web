@@ -6472,3 +6472,53 @@ html.mobil [data-po=seznam]{font-size:1.4rem;padding:2px 12px}
 /* 1.0-3-132: dílna vedle obrazu – Opravit a Zušlechtit pod sebou, když na dva sloupce není místo (dřív se název lámal po písmenech) */
 #dilna .truhla-sloupce{grid-template-columns:repeat(auto-fit,minmax(min(380px,100%),1fr))}
 #dilna .item>div:not(.acts){min-width:0}
+
+/* 1.0-3-133 (Pavel): za plentou – host vidí jen prosvícenou plentu se stíny dvou postav, svíčka nakonec zhasne */
+.lp-plenta{position:relative;height:300px;margin:10px auto;max-width:440px;overflow:hidden;border-radius:10px;border:1px solid #8a6a3c88;background:#1b120a}
+.lp-svetlo{position:absolute;inset:0;background:radial-gradient(ellipse at 62% 62%,#ffd58a 0%,#e9b264 28%,#a8743a 58%,#3a2412 100%);animation:lpSvice 7s ease-in forwards}
+.lp-stin{position:absolute;bottom:-4%;height:96%;aspect-ratio:2/3;filter:brightness(0) blur(2.5px);opacity:.62;mix-blend-mode:multiply;z-index:1}
+.lp-stin .figura{position:relative;height:100%;display:flex;justify-content:center;align-items:flex-end}
+.lp-stin .figura-zbrane,.lp-stin .hero-pet{display:none}
+.lp-stin.a{left:16%;animation:lpA 7s ease-in-out forwards}
+.lp-stin.b{left:40%;animation:lpB 7s ease-in-out forwards}
+.lp-zaves{position:absolute;inset:0;z-index:2;pointer-events:none;
+  background:repeating-linear-gradient(90deg,#fff2 0 18px,#0000 18px 26px,#fff1 26px 40px,#0002 40px 46px),linear-gradient(#0000 85%,#0005);
+  box-shadow:inset 0 0 40px #000a}
+.lp-zaves::before{content:"";position:absolute;top:0;left:0;right:0;height:8px;background:linear-gradient(#5a3a1c,#3a2412);box-shadow:0 2px 4px #0008}
+.lp-para{position:absolute;inset:0;z-index:3;pointer-events:none;background:radial-gradient(ellipse at 30% 95%,#fff3 0,#fff0 55%),linear-gradient(#fff0 60%,#fff1)}
+@keyframes lpA{0%{transform:translateX(0)}40%{transform:translateX(9%)}70%{transform:translateX(20%) rotate(-2deg)}100%{transform:translateX(24%) rotate(-3deg)}}
+@keyframes lpB{0%{transform:translateX(0) scaleX(-1)}40%{transform:translateX(-6%) scaleX(-1)}70%{transform:translateX(-13%) scaleX(-1) rotate(2deg)}100%{transform:translateX(-16%) scaleX(-1) rotate(3deg)}}
+@keyframes lpSvice{0%,8%{filter:brightness(1)}10%{filter:brightness(.85)}12%,60%{filter:brightness(1)}62%{filter:brightness(.8)}64%,80%{filter:brightness(.95)}100%{filter:brightness(.12)}}
+html.mobil .lp-plenta{height:240px}
+/* posluha: host ve škopku, minihry na těle */
+.mp-scena.telo{display:block}
+.ls-vana{position:relative;height:340px;max-width:420px;margin:0 auto;overflow:hidden;border-radius:10px;touch-action:none;cursor:var(--k-klik);
+  background:radial-gradient(ellipse at 50% 30%,#6a4a2a 0%,#2a1a0e 75%)}
+.ls-host{position:absolute;left:50%;top:-4%;height:175%;aspect-ratio:2/3;transform:translateX(-50%);pointer-events:none}
+.ls-host .figura{position:relative;height:100%;display:flex;justify-content:center;align-items:flex-start}
+.ls-host .figura-zbrane,.ls-host .hero-pet{display:none}
+.ls-skopek{position:absolute;left:8%;right:8%;bottom:-6%;height:46%;border-radius:12px 12px 40% 40%/12px 12px 30% 30%;pointer-events:none;z-index:2;
+  background:repeating-linear-gradient(90deg,#6b4423 0 26px,#5a3818 26px 29px),linear-gradient(#0000,#0006);box-shadow:inset 0 10px 18px #0009,0 -2px 0 #3a2410}
+.ls-skopek::before,.ls-skopek::after{content:"";position:absolute;left:-1%;right:-1%;height:7px;background:linear-gradient(#6f6a62,#3f3a33);border-radius:3px}
+.ls-skopek::before{top:22%}.ls-skopek::after{top:68%}
+.ls-voda{position:absolute;left:3%;right:3%;top:-4px;height:14px;border-radius:50%;background:linear-gradient(#bfe3ef99,#6aa6b866)}
+.ls-mista{position:absolute;left:50%;top:-4%;height:175%;aspect-ratio:2/3;transform:translateX(-50%);pointer-events:none;z-index:3}
+.ls-misto{position:absolute;width:15%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;transition:opacity .15s}
+.ls-misto.drhnout,.ls-misto.mydlit{width:12%;background:radial-gradient(circle,#2a1c0cf2 0,#3a2a14d0 35%,#4a3a2080 55%,#0000 72%);filter:blur(.8px);box-shadow:0 0 0 1px #0000}
+.ls-misto.mydlit{background:radial-gradient(circle,#4a3a1ef0 0,#5a4524c0 40%,#6a553088 58%,#0000 74%)}
+.ls-misto.vlasy{width:30%;background:radial-gradient(circle,#fff 0,#f4f1e8ee 35%,#e8e2d0aa 55%,#0000 72%);filter:blur(.6px);opacity:0}
+.ls-misto.polevat{width:16%;opacity:0;background:radial-gradient(circle,#fff6 0,#fff0 70%)}
+.ls-misto.polevat.ted{opacity:1;animation:lsPara 1.2s ease-in-out infinite}
+.ls-misto.polevat.hotovo{opacity:.7;background:radial-gradient(circle,#9fd3e388 0,#9fd3e300 70%);animation:none}
+@keyframes lsPara{0%,100%{transform:translate(-50%,-50%) scale(.9)}50%{transform:translate(-50%,-62%) scale(1.15)}}
+.ls-nastroj{position:absolute;z-index:4;width:54px;height:54px;transform:translate(-30%,-70%);pointer-events:none;opacity:0;transition:opacity .15s;font-size:40px;line-height:54px;text-align:center}
+.ls-vana:hover .ls-nastroj,.ls-nastroj.on{opacity:1}
+.ls-nastroj.drhnout::before{content:"";position:absolute;left:6px;top:14px;width:44px;height:16px;border-radius:6px 6px 3px 3px;background:linear-gradient(#a8743f,#6b4423);transform:rotate(-28deg);
+  box-shadow:0 9px 0 -3px #d9c79e,0 11px 0 -3px #bfa978}
+.ls-nastroj.mydlit::before{content:"";position:absolute;left:10px;top:16px;width:34px;height:22px;border-radius:7px;background:radial-gradient(circle at 35% 30%,#f3ead2,#cdbb8c 70%);box-shadow:0 2px 3px #0006}
+.ls-nastroj.vlasy::before{content:"🫧"}
+.ls-nastroj.polevat::before{content:"🏺";filter:sepia(1) saturate(.6) brightness(.75)}
+.ls-nastroj.lije::after{content:"";position:absolute;left:4px;top:40px;width:6px;height:70px;background:linear-gradient(#bfe3efdd,#bfe3ef00);border-radius:3px}
+.ls-vana.opar .ls-host{filter:sepia(.4) saturate(2.4) hue-rotate(-20deg)}
+html.mobil .ls-vana{height:300px}
+
