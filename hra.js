@@ -845,7 +845,7 @@ async function enterGame() {
 const LEVA_RUKA = ["Dýka", "Rondel", "Tesák", "Lovecký tesák", "Krysařův tesák"];        // 1.0-1-6: boj dvěma zbraněmi (game.LEVA_RUKA)
 const PRAVA_S_LEVOU = [...LEVA_RUKA, "Šavle", "Krátký meč", "Sekyrka"];
 LEVA_RUKA.push("Rezavý tesák"); PRAVA_S_LEVOU.push("Rezavý tesák", "Rezavá šavle", "Rezavý krátký meč", "Rezavá sekyrka");   // 1.0-3-132: rezavé jako dobré
-const TAB_OF = { dum: "mesto", snek: "mesto", privydelek: "mesto", lazne_sluzby: "mesto", lazne_posluhy: "mesto", ohniste: "mesto", odmeny: "mesto", kapsa: "mesto", loupez: "mesto", skopek: "mesto", sazky: "mesto", pesti: "mesto", mesto: "mesto", misto: "mesto", lichvar: "mesto", vykresy: "mesto", mincovna: "mesto", obchod: "mesto", hra: "mesto", vyprava: "vyprava", statek: "mesto", panel: "mesto", povoz: "mesto", domov: "mesto", kohouti: "mesto", hraci: "mesto", aukce: "mesto", souboje: "mesto", hrbitov: "mesto", vydaje: "mesto", obyvatele: "mesto", dar: "mesto", poradi: "mesto", kroniky: "mesto", truhla: "mesto", napoje: "mesto", zverinec: "mesto", dilna: "mesto", erb: "mesto", uloziste: "mesto", domy: "mesto", vareni: "mesto", dilnadoma: "mesto", podnik: "mesto", podnikprace: "mesto", podnikuloziste: "mesto", podnikstav: "mesto", zakazkyhracu: "mesto", stavdomu: "mesto", calounik: "mesto", prodejdomu: "mesto", nemoc: "mesto", dul: "mesto", lekce: "mesto", hero: "hero", bag: "hero", more: "more", pet: "hero", denik: "denik", admin: "admin", prirucka: "more", novy: "novy" };
+const TAB_OF = { vpad: "mesto", kraj: "mesto", dum: "mesto", snek: "mesto", privydelek: "mesto", lazne_sluzby: "mesto", lazne_posluhy: "mesto", ohniste: "mesto", odmeny: "mesto", kapsa: "mesto", loupez: "mesto", skopek: "mesto", sazky: "mesto", pesti: "mesto", mesto: "mesto", misto: "mesto", lichvar: "mesto", vykresy: "mesto", mincovna: "mesto", obchod: "mesto", hra: "mesto", vyprava: "vyprava", statek: "mesto", panel: "mesto", povoz: "mesto", domov: "mesto", kohouti: "mesto", hraci: "mesto", aukce: "mesto", souboje: "mesto", hrbitov: "mesto", vydaje: "mesto", obyvatele: "mesto", dar: "mesto", poradi: "mesto", kroniky: "mesto", truhla: "mesto", napoje: "mesto", zverinec: "mesto", dilna: "mesto", erb: "mesto", uloziste: "mesto", domy: "mesto", vareni: "mesto", dilnadoma: "mesto", podnik: "mesto", podnikprace: "mesto", podnikuloziste: "mesto", podnikstav: "mesto", zakazkyhracu: "mesto", stavdomu: "mesto", calounik: "mesto", prodejdomu: "mesto", nemoc: "mesto", dul: "mesto", lekce: "mesto", hero: "hero", bag: "hero", more: "more", pet: "hero", denik: "denik", admin: "admin", prirucka: "more", novy: "novy" };
 TAB_OF.darvec = "mesto";   // vlákno D
 TAB_OF.posta = "mesto";    // vlákno D: pošta
 
@@ -891,53 +891,119 @@ document.querySelectorAll(".tabs button").forEach((b) => b.addEventListener("cli
   if (b.classList.contains("zamceno")) { toast(b.title || L(["Teď to nejde.", "Not now."])); return; }   // 1.0-3-75: Město na výpravě
   if (b.dataset.tab === "hero") HERO.karta = "stav"; go(b.dataset.tab); }));   // 1.0-3-64: Postava začíná Přehledem
 document.addEventListener("click", (e) => { const b = e.target.closest("[data-cist]"); if (b) { e.preventDefault(); ctiKnihu(b.dataset.cist); } });   // 1.0-3-59
+document.addEventListener("click", (e) => { const b = e.target.closest(".vpad-banner"); if (b) { e.preventDefault(); go("vpad"); } });   // Pavel 8. 12.: vpád
 
-// r27-6: tvorba postavy na webu — stejná pravidla jako v #úvod; postava se zapíše pod Discord účet a ukáže se i na Discordu
-const ZAL = { info: null, d: null, krok: 0 };
+// Pavel 8. 12.: „předělání tvorby postavy do pěkného, přehledného a funkčního editoru… ať je to pecka“.
+// Editor: vlevo kroky se souhrnem volby, uprostřed jeviště s postavou (pozadí podle původu, přiblížení na tvář), vpravo volby kroku.
+const ZAL = { info: null, d: null, krok: 0, skup: "telo" };
+const ZAL_OBR = { sedlak: "sedlak", kovar: "kovar", lovci: "lovci", apatykar: "ranhojic", lapka: "lapka" };
+const ZAL_BARVY = { "Černá": "#1d1713", "Hnědá": "#5b3a22", "Světlá": "#d2b077", "Zrzavá": "#a4492a", "Šedá": "#a19c92",
+  "Modré": "#4d82b8", "Zelené": "#4f8a4a", "Šedé": "#8d969b", "Hnědé": "#6b4423" };
+const ZAL_JMENA = {
+  "Muž": ["Hanuš", "Ješek", "Mikuláš", "Václav", "Bořek", "Ondřej", "Matěj", "Prokop", "Vavřinec", "Zikmund", "Jakub", "Mareš", "Kunrát", "Radslav", "Jindřich", "Bohuslav", "Štěpán", "Vojtěch", "Racek", "Kuneš", "Pešek", "Hynek", "Smil", "Diviš"],
+  "Žena": ["Anežka", "Kateřina", "Markéta", "Dorota", "Ludmila", "Bohunka", "Eliška", "Jitka", "Zdislava", "Machna", "Kunhuta", "Mandalena", "Běta", "Johanka", "Ofka", "Dobroslava", "Barbora", "Voršila", "Apolena", "Hedvika"] };
+const ZAL_ODKUD = ["z Miškovic", "z Vysoké", "z Bylan", "ze Suchdola", "z Malešova", "z Grundu", "ze Sedlce", "z Ratají", "z Kaňku", "z Poděbrad"];
+const ZAL_SKUP = [   // vzhled po skupinách; tvář, vlasy a vousy postavu přiblíží
+  { k: "telo", n: ["Tělo", "Body"], vol: ["pohlaví", "postava", "výška"] },
+  { k: "tvar", n: ["Tvář", "Face"], vol: ["obličej", "oči"], zoom: true },
+  { k: "vlasy", n: ["Vlasy", "Hair"], vol: ["vlasy", "barva vlasů"], zoom: true },
+  { k: "vousy", n: ["Vousy", "Beard"], vol: ["vousy", "barva vousů"], zoom: true, muz: true }];
+const zalNahoda = (a) => a[Math.floor(Math.random() * a.length)];
 async function zalozitPostavu(view) {
+  view.classList.add("wide");
   if (!ZAL.info) {
     view.innerHTML = `<div class="panel empty">…</div>`;
     try { ZAL.info = await call("zalozit_info", {}, true); } catch (e) { view.innerHTML = `<div class="panel notice">${esc(e.message || "")}</div>`; return; }
     const V = ZAL.info.vzhled;
     ZAL.d = { "jméno": "", "původ": "", body: {}, ...Object.fromEntries(Object.entries(V).map(([k, o]) => [k, o.includes("Normální") ? "Normální" : k === "vousy" ? "Bez vousů" : k === "vlasy" ? "Krátké" : k.startsWith("barva") ? "Hnědá" : o[0]])) };
   }
-  const I = ZAL.info, d = ZAL.d, V = I.vzhled;
+  const I = ZAL.info, d = ZAL.d, V = I.vzhled, zena = d["pohlaví"] === "Žena";
   const P = I.puvody.find((p) => p.key === d["původ"]);
   const volne = I.volne - Object.values(d.body).reduce((a, b) => a + b, 0);
-  const kroky = [L(["Původ", "Origin"]), L(["Vzhled", "Looks"]), L(["Vlastnosti a jméno", "Attributes and name"])];
-  const volba = (k) => `<div class="zl-volba"><span>${esc(k.charAt(0).toUpperCase() + k.slice(1))}</span><div>${V[k].filter((o) => !(k === "vousy" && d["pohlaví"] === "Žena") && !(k === "barva vousů" && (d["pohlaví"] === "Žena" || d.vousy === "Bez vousů")) && !(k === "barva vlasů" && d.vlasy === "Bez vlasů"))
-      .map((o) => `<button class="chip${d[k] === o ? " on" : ""}" data-v="${esc(k)}" data-o="${esc(o)}">${esc(o)}</button>`).join("")}</div>
-      ${(I.ucinky[k] || {})[d[k]] ? `<small>${esc(I.ucinky[k][d[k]])}</small>` : ""}</div>`;
+  const obrPuv = (k, m) => `${IMG_BASE}puvody/puvod-${ZAL_OBR[k] || k}-${zena ? "zena" : "muz"}${m ? "-m" : ""}.webp`;
+  const ukaz = (k) => !(k === "vousy" && zena) && !(k === "barva vousů" && (zena || d.vousy === "Bez vousů")) && !(k === "barva vlasů" && d.vlasy === "Bez vlasů");
+  const skupiny = ZAL_SKUP.filter((s) => !(s.muz && zena));
+  if (!skupiny.find((s) => s.k === ZAL.skup)) ZAL.skup = "telo";
+  const SK = skupiny.find((s) => s.k === ZAL.skup);
+  const zoom = ZAL.krok === 1 && SK.zoom;
+  const jmenoOk = d["jméno"].trim().length >= 2;
+  const hotovo = [!!P, true, volne === 0, jmenoOk];
+  const KROKY = [
+    { n: L(["Původ", "Origin"]), v: P ? P.name : L(["vyber", "choose"]) },
+    { n: L(["Vzhled", "Looks"]), v: `${d["pohlaví"]} · ${d.postava.toLowerCase()} · ${d.vlasy.toLowerCase()}` },
+    { n: L(["Vlastnosti", "Attributes"]), v: volne ? L([`zbývá ${volne} bod`, `${volne} point left`]) : L(["rozděleno", "done"]) },
+    { n: L(["Jméno a souhrn", "Name and summary"]), v: d["jméno"].trim() || L(["bez jména", "unnamed"]) }];
+  const statRadek = (n, v, b, edit) => `<div class="ze-stat${b ? " plus" : ""}"><div class="ze-stat-hl"><b>${esc(n)}</b><span class="ze-pips">${Array.from({ length: I.max }, (_, i) =>
+      `<i class="${i < v ? "z" : ""}${i >= v - b && i < v ? " b" : ""}"></i>`).join("")}</span><em>${v}</em>
+      ${edit ? `<button class="ze-pm" data-minus="${esc(n)}"${b ? "" : " disabled"} aria-label="−">−</button><button class="ze-pm" data-plus="${esc(n)}"${volne <= 0 || v >= I.max ? " disabled" : ""} aria-label="+">+</button>` : ""}</div>
+      ${VL_POPIS[n] ? `<small>${esc(L(VL_POPIS[n]))}</small>` : ""}</div>`;
+  const ucinky = () => Object.entries(I.ucinky).map(([k, m]) => m[d[k]] && m[d[k]] !== "bez úprav" ? `<span class="ze-uc">${esc(d[k])}: ${esc(m[d[k]])}</span>` : "").join("");
   let obsah = "";
-  if (ZAL.krok === 0) obsah = `<div class="zl-puvody">${I.puvody.map((p) => `<button class="zl-puvod${d["původ"] === p.key ? " on" : ""}" data-puvod="${p.key}">
-      <b>${esc(p.name)}</b><span class="zl-role">${esc(noEmoji(p.role))}</span><small>${esc(noEmoji(p.pasiv))}</small>
-      <span class="zl-st">${Object.entries(p.stats).map(([n, v]) => `<i title="${esc(n)}">${esc(n.slice(0, 3))} <b>${v}</b></i>`).join("")}</span></button>`).join("")}</div>
-    ${P ? `<div class="panel zl-detail"><h3>${esc(P.name)} — ${esc(L(["schopnosti", "abilities"]))}</h3><ul>${P.schop.map((s) => `<li><b>${esc(s.name)}</b> <small>(${esc(L(["úr. ", "lvl "]) + s.lvl)})</small> — ${esc(s.desc)}</li>`).join("")}</ul></div>` : ""}`;
-  else if (ZAL.krok === 1) obsah = Object.keys(V).filter((k) => !(k === "vousy" && d["pohlaví"] === "Žena") && !(k === "barva vousů" && (d["pohlaví"] === "Žena" || d.vousy === "Bez vousů")) && !(k === "barva vlasů" && d.vlasy === "Bez vlasů")).map(volba).join("");
-  else obsah = `<label class="lbl">${esc(L(["Jméno postavy", "Character name"]))}</label><input id="zl-jmeno" maxlength="32" value="${esc(d["jméno"])}" placeholder="${esc(L(["např. Hanuš z Ratají", "e.g. Hanuš of Rataje"]))}">
-      <p class="muted small">${esc(L([`Rozděl ${I.volne} volný bod (nejvýš ${I.max} na začátku). Zbývá: ${volne}.`, `Assign ${I.volne} free point. Left: ${volne}.`]))}</p>
-      <div class="zl-staty">${Object.entries(P ? P.stats : {}).map(([n, v]) => { const b = d.body[n] || 0;
-        return `<div class="zl-stat"><span>${esc(n)}</span><b>${v + b}</b><button class="btn small" data-plus="${esc(n)}"${volne <= 0 || v + b >= I.max ? " disabled" : ""}>+</button><button class="btn small" data-minus="${esc(n)}"${b ? "" : " disabled"}>−</button></div>`; }).join("")}</div>`;
-  const lze = ZAL.krok === 0 ? !!P : ZAL.krok === 1 ? true : d["jméno"].trim().length >= 2 && volne === 0;
-  view.replaceChildren(h(`<div class="zalozit">
-    <div class="panel zl-hlava"><h2>${esc(L(["Nový dobrodruh", "A new adventurer"]))}</h2><p class="muted">${esc(L(["Tvůj Discord účet zatím nemá postavu. Vytvoř si ji tady — bude stejná na webu i na Discordu.", "Create your character here — it will be the same on Discord."]))}</p>
-      <ol class="zl-kroky">${kroky.map((k, i) => `<li class="${i === ZAL.krok ? "on" : i < ZAL.krok ? "hotovo" : ""}">${i + 1}. ${esc(k)}</li>`).join("")}</ol></div>
-    <div class="zl-telo"><div class="zl-fig hero-fig">${Postava.html({ looks: d, equipped: [{ slot: "oděv", id: d["pohlaví"] === "Žena" ? "Lněná košilka" : "Lněná košile" }], gear: {} }, IMG_BASE)}</div>
-      <div class="panel zl-obsah">${obsah}
-        <div class="row zl-nav">${ZAL.krok ? `<button class="btn" id="zl-zpet">← ${esc(L(["Zpět", "Back"]))}</button>` : "<span></span>"}
-          <button class="btn primary" id="zl-dal"${lze ? "" : " disabled"}>${esc(ZAL.krok < 2 ? L(["Dál", "Next"]) + " →" : L(["Vytvořit postavu", "Create character"]))}</button></div>
-        <p id="zl-chyba" class="msg"></p></div></div></div>`));
+  if (ZAL.krok === 0) obsah = `<h3 class="ze-nad">${esc(L(["Odkud pocházíš?", "Where do you come from?"]))}</h3>
+    <div class="ze-puvody">${I.puvody.map((p) => `<button class="ze-puv${d["původ"] === p.key ? " on" : ""}" data-puvod="${p.key}">
+      <img src="${obrPuv(p.key, true)}" alt="" loading="lazy"><span><b>${esc(p.name)}</b><small>${esc(noEmoji(p.role))}</small></span></button>`).join("")}</div>
+    ${P ? `<div class="ze-detail"><p class="ze-pasiv">${esc(noEmoji(P.pasiv))}</p>
+      <div class="ze-staty mini">${Object.entries(P.stats).map(([n, v]) => statRadek(n, v, 0, false)).join("")}</div>
+      <h4>${esc(L(["Schopnosti", "Abilities"]))}</h4><ul class="ze-schop">${P.schop.map((s) => `<li><span class="ze-ur">${esc(L(["úr. ", "lvl "]) + s.lvl)}</span><b>${esc(s.name)}</b> — ${esc(s.desc)}</li>`).join("")}</ul></div>`
+      : `<p class="muted">${esc(L(["Původ určuje tvé řemeslo, výchozí vlastnosti a schopnosti, které se s úrovněmi odemykají.", "Origin sets your trade, starting attributes and abilities."]))}</p>`}`;
+  else if (ZAL.krok === 1) obsah = `<div class="ze-skup" role="tablist">${skupiny.map((s) => `<button class="${s.k === ZAL.skup ? "on" : ""}" data-skup="${s.k}">${esc(L(s.n))}</button>`).join("")}</div>
+    ${SK.vol.filter(ukaz).map((k) => `<div class="ze-volba"><span>${esc(k.charAt(0).toUpperCase() + k.slice(1))}</span><div>${V[k].map((o) => ZAL_BARVY[o] && /barva|oči/.test(k)
+        ? `<button class="ze-barva${d[k] === o ? " on" : ""}" data-v="${esc(k)}" data-o="${esc(o)}" title="${esc(o)}"><i style="--b:${ZAL_BARVY[o]}"></i><small>${esc(o)}</small></button>`
+        : `<button class="chip${d[k] === o ? " on" : ""}" data-v="${esc(k)}" data-o="${esc(o)}">${esc(o)}</button>`).join("")}</div>
+      ${(I.ucinky[k] || {})[d[k]] ? `<small class="ze-ucinek${I.ucinky[k][d[k]] === "bez úprav" ? "" : " ma"}">${esc(I.ucinky[k][d[k]])}</small>` : ""}</div>`).join("")}
+    <button class="btn small ze-kostka" id="ze-nahoda-vzhled"><svg class="ze-kost" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8" cy="8" r="1.6"/><circle cx="16" cy="16" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="16" cy="8" r="1.6"/><circle cx="8" cy="16" r="1.6"/></svg>${esc(L(["Náhodný vzhled", "Random looks"]))}</button>`;
+  else if (ZAL.krok === 2) obsah = `<div class="ze-body"><b>${volne}</b><span>${esc(volne ? L(["volný bod — přidej ho, kam chceš", "free point to assign"]) : L(["všechny body rozděleny", "all points assigned"]))}</span><small>${esc(L([`nejvýš ${I.max} na začátku`, `max ${I.max} at start`]))}</small></div>
+    <div class="ze-staty">${Object.entries(P ? P.stats : {}).map(([n, v]) => statRadek(n, v + (d.body[n] || 0), d.body[n] || 0, true)).join("")}</div>`;
+  else obsah = `<label class="lbl" for="zl-jmeno">${esc(L(["Jméno postavy", "Character name"]))}</label>
+    <div class="ze-jmeno"><input id="zl-jmeno" maxlength="32" value="${esc(d["jméno"])}" placeholder="${esc(zena ? "např. Anežka z Bylan" : "např. Hanuš z Ratají")}" autocomplete="off">
+      <button class="btn ze-kostka" id="ze-jm-nahoda"><svg class="ze-kost" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8" cy="8" r="1.6"/><circle cx="16" cy="16" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="16" cy="8" r="1.6"/><circle cx="8" cy="16" r="1.6"/></svg>${esc(L(["Navrhnout", "Suggest"]))}</button></div>
+    <div class="ze-souhrn">${P ? `<img src="${obrPuv(P.key)}" alt="">` : ""}<div>
+      <h3>${esc(d["jméno"].trim() || L(["Bezejmenný", "Nameless"]))}</h3><p class="ze-role">${esc(P ? P.name + " · " + noEmoji(P.role) : "")}</p>
+      <div class="ze-staty mini">${Object.entries(P ? P.stats : {}).map(([n, v]) => statRadek(n, v + (d.body[n] || 0), d.body[n] || 0, false)).join("")}</div>
+      <div class="ze-ucinky">${ucinky()}</div></div></div>
+    ${!P || volne ? `<p class="msg">${esc(!P ? L(["Ještě nemáš původ.", "Pick an origin."]) : L(["Ještě rozděl volný bod.", "Assign the free point."]))}</p>` : ""}`;
+  const vse = hotovo.every(Boolean);
+  const lze = ZAL.krok === 3 ? vse : hotovo[ZAL.krok];
+  view.replaceChildren(h(`<div class="ze">
+    <aside class="ze-kroky"><h2>${esc(L(["Nový dobrodruh", "A new adventurer"]))}</h2>
+      <ol>${KROKY.map((k, i) => `<li><button class="${i === ZAL.krok ? "on" : ""}${hotovo[i] && i !== ZAL.krok ? " hotovo" : ""}" data-krok="${i}"><i>${hotovo[i] && i !== ZAL.krok ? "✓" : i + 1}</i><span><b>${esc(k.n)}</b><small>${esc(k.v)}</small></span></button></li>`).join("")}</ol>
+      <button class="btn ze-kostka" id="ze-nahoda"><svg class="ze-kost" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8" cy="8" r="1.6"/><circle cx="16" cy="16" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="16" cy="8" r="1.6"/><circle cx="8" cy="16" r="1.6"/></svg>${esc(L(["Náhodná postava", "Random character"]))}</button>
+      <p class="muted small">${esc(L(["Postava bude stejná na webu i na Discordu.", "Same character on the web and on Discord."]))}</p></aside>
+    <section class="ze-jev${zoom ? " zoom" : ""}" style="--pozadi:url('${P ? obrPuv(P.key) : IMG_BASE + "mesto-brana.webp"}')">
+      <div class="ze-fig">${Postava.html({ looks: d, equipped: [{ slot: "oděv", id: zena ? "Lněná košilka" : "Lněná košile" }], gear: {} }, IMG_BASE)}</div>
+      <div class="ze-stitek"><b>${esc(d["jméno"].trim() || L(["Nový dobrodruh", "New adventurer"]))}</b><span>${esc(P ? P.name : L(["původ nevybrán", "no origin yet"]))}</span></div></section>
+    <section class="panel ze-obsah"><div class="ze-obsah-in">${obsah}</div>
+      <div class="ze-nav">${ZAL.krok ? `<button class="btn" id="zl-zpet">← ${esc(L(["Zpět", "Back"]))}</button>` : "<span></span>"}
+        <button class="btn primary" id="zl-dal"${lze ? "" : " disabled"}>${esc(ZAL.krok < 3 ? L(["Dál", "Next"]) + " →" : L(["Vstoupit do kraje", "Enter the region"]))}</button></div>
+      <p id="zl-chyba" class="msg"></p></section></div>`));
   const znovu = () => zalozitPostavu(view);
-  view.querySelectorAll("[data-puvod]").forEach((b) => b.onclick = () => { d["původ"] = b.dataset.puvod; d.body = {}; znovu(); });
+  const nahodnyVzhled = () => { Object.entries(V).forEach(([k, o]) => { if (k !== "pohlaví") d[k] = zalNahoda(o); });
+    if (d["pohlaví"] === "Žena") d.vousy = "Bez vousů"; else if (Math.random() < .3) d.vousy = "Bez vousů";
+    if (d["pohlaví"] === "Žena") d.vlasy = zalNahoda(["Střední", "Dlouhé", "Copánek", "Kudrnaté", "Ofina", "Krátké"]);
+    else if (["Tonzura", "Bez vlasů"].includes(d.vlasy) && Math.random() < .7) d.vlasy = "Krátké";
+    if (Math.random() < .5) { d.postava = "Normální"; } if (Math.random() < .5) { d["výška"] = "Normální"; } };
+  const nahodneJmeno = () => `${zalNahoda(ZAL_JMENA[d["pohlaví"]] || ZAL_JMENA["Muž"])} ${zalNahoda(ZAL_ODKUD)}`;
+  view.querySelectorAll("[data-krok]").forEach((b) => b.onclick = () => { const k = +b.dataset.krok; if (k > 0 && !P) return; ZAL.krok = k; znovu(); });
+  view.querySelectorAll("[data-puvod]").forEach((b) => b.onclick = () => { d["původ"] = b.dataset.puvod; d.body = {}; Zvuk.sfx("klik"); znovu(); });
+  view.querySelectorAll("[data-skup]").forEach((b) => b.onclick = () => { ZAL.skup = b.dataset.skup; znovu(); });
   view.querySelectorAll("[data-v]").forEach((b) => b.onclick = () => { d[b.dataset.v] = b.dataset.o; if (d["pohlaví"] === "Žena") d.vousy = "Bez vousů"; znovu(); });
   view.querySelectorAll("[data-plus]").forEach((b) => b.onclick = () => { d.body[b.dataset.plus] = (d.body[b.dataset.plus] || 0) + 1; znovu(); });
   view.querySelectorAll("[data-minus]").forEach((b) => b.onclick = () => { d.body[b.dataset.minus] -= 1; if (!d.body[b.dataset.minus]) delete d.body[b.dataset.minus]; znovu(); });
-  const jm = $("#zl-jmeno"); if (jm) jm.oninput = () => { d["jméno"] = jm.value; $("#zl-dal").disabled = !(jm.value.trim().length >= 2 && volne === 0); };
+  const nv = $("#ze-nahoda-vzhled"); if (nv) nv.onclick = () => { nahodnyVzhled(); znovu(); };
+  $("#ze-nahoda").onclick = () => { d["pohlaví"] = zalNahoda(V["pohlaví"]); nahodnyVzhled();
+    d["původ"] = zalNahoda(I.puvody).key; const st = Object.keys(I.puvody.find((p) => p.key === d["původ"]).stats);
+    d.body = {}; const ps = I.puvody.find((p) => p.key === d["původ"]).stats, kam = st.filter((n) => ps[n] < I.max);
+    for (let i = 0; i < I.volne; i++) { const n = zalNahoda(kam); d.body[n] = (d.body[n] || 0) + 1; }
+    d["jméno"] = nahodneJmeno(); ZAL.krok = 3; Zvuk.sfx("kostky"); znovu(); };
+  const jn = $("#ze-jm-nahoda"); if (jn) jn.onclick = () => { d["jméno"] = nahodneJmeno(); znovu(); };
+  const jm = $("#zl-jmeno"); if (jm) jm.oninput = () => { d["jméno"] = jm.value;
+    const ok = jm.value.trim().length >= 2 && !!P && volne === 0; $("#zl-dal").disabled = !ok;
+    const st = view.querySelector(".ze-stitek b"), s2 = view.querySelector(".ze-souhrn h3"); if (st) st.textContent = jm.value.trim() || L(["Nový dobrodruh", "New adventurer"]); if (s2) s2.textContent = jm.value.trim() || L(["Bezejmenný", "Nameless"]); };
   const zp = $("#zl-zpet"); if (zp) zp.onclick = () => { ZAL.krok--; znovu(); };
   $("#zl-dal").onclick = async (e) => {
-    if (ZAL.krok < 2) { ZAL.krok++; znovu(); return; }
+    if (ZAL.krok < 3) { ZAL.krok++; znovu(); return; }
     e.target.disabled = true;
-    try { const r = await call("zalozit", { draft: d }); ZAL.info = null; Zvuk.sfx("zvon"); setMe(r.me); go("hero"); }
+    try { const r = await call("zalozit", { draft: d }); ZAL.info = null; ZAL.krok = 0; Zvuk.sfx("zvon"); setMe(r.me); go("hero"); }
     catch (ex) { $("#zl-chyba").textContent = ex.message || ""; e.target.disabled = false; }
   };
 }
@@ -952,6 +1018,7 @@ function vypravaTab(st) {
   const ma = !!(S.me.has_character && (S.me.on_raid || S.me.v_lobby || TAB_OF[S.tab] === "vyprava"));   // 1.0-3-65 (Pavel): už při volbě výpravy na bráně
   // 1.0-3-75 (Pavel: „během výpravy město zešedne a jakoby se uzamkne“): na probíhající výpravě je Město zamčené, po návratu nebo smrti se zase otevře
   const mb = document.querySelector('.tabs [data-tab="mesto"]');
+  if (mb) { const lb = mb.querySelector("b"); if (lb) lb.textContent = S.me.zalar ? L(["Žalář", "Dungeon"]) : S.me.cesta ? L(["Na cestě", "Travelling"]) : S.me.cihani ? L(["U cesty", "By the road"]) : S.me.sidlo && S.me.sidlo !== "kutna_hora" && S.me.sidlo_n ? S.me.sidlo_n : t("nav_town"); }   // vlákno A (Pavel 8. 12.): záložka nese jméno sídla, kde postava je
   if (mb) { const zam = !!(S.me.has_character && S.me.on_raid); mb.classList.toggle("zamceno", zam); mb.setAttribute("aria-disabled", zam ? "true" : "false");
     mb.title = zam ? L(["Během výpravy se do města nedostaneš — nejdřív se vrať.", "You can't go to town during an expedition."]) : ""; }
   if (vb.hidden === !ma) return;
@@ -998,6 +1065,21 @@ function render() {
     view.querySelector("#pvpnote [data-go]").onclick = () => go("hraci");
   };
   if (r && r.then) r.then(pvpNote); else pvpNote();
+  const vpadNote = () => {                         // Pavel 8. 12.: odkaz vpádu – s čím nová postava začíná
+    if (!S.me.vpad_zprava || document.getElementById("vpadnote")) return;
+    if (!S.me.vpad_pad) S.me.vpad_pad = { titul: L(["Léta Páně 1403: Hora padla", "1403: the town has fallen"]), text: "" };
+    if (!vpadNote.pad) { vpadNote.pad = true; vpadVyhlaska(S.me.vpad_pad.titul, S.me.vpad_pad.text, null); }
+    view.prepend(h(`<div class="panel notice vpad-odkaz" id="vpadnote"><b>${esc(L(["Odkaz vpádu", "Legacy of the raid"]))}</b><span>${esc(S.me.vpad_zprava)}</span>
+      <button class="btn small primary">${esc(L(["Rozumím", "Got it"]))}</button></div>`));
+    view.querySelector("#vpadnote button").onclick = () => call("vpad_zprava_prectena", {}).then((x) => { setMe(x.me); $("#vpadnote")?.remove(); }).catch(() => {});
+  };
+  if (r && r.then) r.then(vpadNote); else vpadNote();
+  if (S.tab !== "vpad") setTimeout(vpadNovaVyhlaska, 900);
+  const tizeNote = () => {                         // Pavel 8. 12.: na Postavě upozornění, že nasazená výbava původu nesedí
+    if (!S.me.tize || !["hero", "bag"].includes(S.tab) || document.getElementById("tizenote")) return;
+    view.prepend(h(`<div class="panel notice tize-note" id="tizenote"><b>${esc(L(["Výbava ti nesedí", "Gear doesn't suit you"]))}</b> <span>${esc(S.me.tize)}</span></div>`));
+  };
+  if (r && r.then) r.then(tizeNote); else tizeNote();
   zpetHore(view); if (r && r.then) r.then(() => zpetHore(view));   // 1.0-3-59
 }
 
@@ -2165,8 +2247,8 @@ async function groseTruhla(view, kde, kam) {
 }
 // 1.0-3-41 (Pavel): loupež ve směnárně / u lichváře — vniknout (minihra), nabrat váčky, zmizet; chycen → útěk, nebo boj s biřicem
 VIEWS.loupez = async (view) => {
-  const kde = S.arg === "lichvar" ? "lichvar" : "smenarna";
-  const zpet = kde === "lichvar" ? "misto/lichvar" : "misto/banka";
+  const kde = S.arg === "lichvar" ? "lichvar" : /^(tvrz|brtvrz|cesta):/.test(S.arg || "") ? S.arg : "smenarna";   // vlákno A: i truhly tvrzí a dohnaný lapka u cesty
+  const zpet = kde === "lichvar" ? "misto/lichvar" : /^(tvrz|brtvrz|cesta):/.test(kde) ? "mesto" : "misto/banka";
   let r; try { r = await call("loupez", { kde }, true); } catch { return; }
   const krok = async (co, data = {}) => {
     try { const x = await call("loupez", { kde, co, ...data });
@@ -2178,10 +2260,11 @@ VIEWS.loupez = async (view) => {
     const lista = (lbl, v, cls) => `<div class="lp-lista ${cls}"><span>${esc(lbl)}</span><div class="palivo"><i style="width:${Math.min(100, v)}%"></i><span>${v} %</span></div></div>`;
     let telo = "";
     if (V) telo = `<div class="panel notice${V.ok ? "" : " spatne"}">${md(V.text)}</div>`;
-    if (!A) telo += `<div class="panel"><p>${esc(L([`Truhlice ${kde === "lichvar" ? "lichváře" : "směnárníka"} je plná váčků s groši lidí z města. Kdo je zkušený a má kuráž, může si v noci vzít z každého účtu kus — až 30 %.`, "The strongbox is full of townsfolk's coins."]))}</p>
+    if (!A) telo += `<div class="panel"><p>${esc(P.tvrz ? L([`${P.nazev}: truhly v tvrzi hlídá posádka. Kdo se proplíží, vezme z truhly groše i věci – až 30 %. Šance, že tě chytí, je tu mnohem vyšší.`, "The fortress chests are guarded."])
+      : L([`Truhlice ${kde === "lichvar" ? "lichváře" : "směnárníka"} je plná váčků s groši lidí z města i pokladen bratrstev. Kdo je zkušený a má kuráž, může si v noci vzít z každého účtu kus — až 30 %.`, "The strongbox is full of townsfolk's coins."]))}</p>
       <ul class="lp-pravidla"><li>${esc(L(["Jen lapka od 6. úrovně, v noci, jednou za 7 skutečných dní, se 3 šperháky.", "Thief from level 6, at night, once per 7 days, 3 lockpicks."]))}</li>
         <li>${esc(L(["Každá chyba v minihře a každý váček navíc dělají hluk — čím víc hluku, tím spíš tě chytí.", "Mistakes and extra bags make noise."]))}</li>
-        <li>${esc(L(["Chytí tě? Utečeš (hod na Obratnost), nebo se biješ s biřicem. Prohra = přijdeš o lup, měšec, kapsy i batoh a o pověst ve městě.", "Caught: run or fight the bailiff. Losing costs everything you carry."]))}</li>
+        <li>${esc(L(["Chytí tě – nebo tě biřic dožene i po útěku? Vykoupíš se, půjdeš do šatlavy, nebo se biješ. Biřic je vycvičený voják. Prohraný boj = přijdeš o lup, měšec, kapsy i batoh a o pověst ve městě.", "Caught: pay off, jail, or fight a trained bailiff."]))}</li>
         <li>${esc(L([`Teď je tu ${P.obet} účtů, ze kterých se dá brát (nováčci a malé účty ne, chráněné účty jen málo).`, `${P.obet} accounts worth robbing.`]))}</li>
         ${P.poplach ? `<li><b>${esc(L(["Ve městě je poplach — stráže jsou ostražitější.", "Alarm in town."]))}</b></li>` : ""}</ul>
       <p class="row"><button class="btn primary" data-lp="zacit"${P.muze ? "" : ` disabled data-proc="${esc(P.proc)}"`}>${esc(L(["Jít na to", "Go for it"]))}</button>${P.proc ? `<small class="muted">${esc(P.proc)}</small>` : ""}</p></div>`;
@@ -2192,7 +2275,10 @@ VIEWS.loupez = async (view) => {
         <div class="row lp-akce">${A.faze === "lup" ? `<button class="btn" data-lp="vak"${A.vaky < P.vaky_max ? "" : ` disabled data-proc="${esc(L(["Víc už neuneseš.", "You can't carry more."]))}"`}>${esc(L(["Vzít další váček (+2 % · víc hluku)", "Take another bag"]))}</button>
           <button class="btn primary" data-lp="odejit">${esc(L(["Zmizet", "Slip away"]))}</button>` : ""}
           ${A.faze === "odejit" ? `<button class="btn primary" data-lp="odejit">${esc(L(["Zmizet", "Slip away"]))}</button>` : ""}
-          ${A.faze === "chycen" ? `<button class="btn primary" data-lp="utek">${esc(L(["Utéct (hod na Obratnost)", "Run (Dexterity)"]))}</button><button class="btn" data-lp="boj">${esc(L(["Bít se s biřicem", "Fight the bailiff"]))}</button>` : ""}
+          ${A.faze === "chycen" ? `<div class="lp-biric"><img src="${IMG_BASE}bytosti/npc-birici-m.webp" alt=""><p>${esc(L(["Biřic: „Tak co bude? Vykoupíš se, půjdeš po dobrém do šatlavy, nebo to zkusíš se mnou?“", "Bailiff: \"Pay, jail, or fight?\""]))}</p></div>
+            <button class="btn primary" data-lp="vykoupit"${S.me.coins >= (A.vykup || 0) ? "" : ` disabled data-proc="${esc(L(["Tolik u sebe nemáš.", "Not enough."]))}"`}>${esc(L(["Vykoupit se", "Pay him off"]))} – ${A.vykup || "?"} gr</button>
+            <button class="btn" data-lp="satlava">${esc(L(["Vzdát se – hodina v šatlavě, lup se vrátí", "Surrender – an hour in jail"]))}</button>
+            <button class="btn" data-lp="boj">${esc(L(["Bít se s biřicem (vycvičený voják)", "Fight the bailiff (trained soldier)"]))}</button>` : ""}
           ${A.faze === "boj" ? `<button class="btn primary" data-lp="boj">${esc(L(["Do boje", "Fight"]))}</button>` : ""}</div></div>`;
     }
     box.innerHTML = telo;
@@ -2388,7 +2474,7 @@ const CHAT_NPC = ["Hostinský", "Šenkýřka", "Kovář", "Střelmistr", "Zbroj�
   "Herold", "Starý havíř", "Chovatel", "Lovčí Hynek", "Dřevorubec Matěj", "Rolník Ondřej"];
 function chatListHtml(room, msgs) {
   const cas = (ts) => new Date(ts * 1000).toLocaleTimeString(({ en: "en-GB", pl: "pl-PL", sk: "sk-SK" }[S.lang] || "cs-CZ"), { hour: "2-digit", minute: "2-digit" });
-  return (msgs || []).length ? msgs.map((m) => `<li${m.npc ? ' class="z-npc"' : m.dc ? ' class="z-dc" title="z Discordu"' : ""}><span class="kdy">${cas(m.t)}</span><b>${esc(m.name)}</b> ${esc(m.text)}</li>`).join("")
+  return (msgs || []).length ? msgs.map((m) => `<li${m.npc ? ' class="z-npc"' : m.dc ? ' class="z-dc" title="z Discordu"' : ""}><span class="kdy">${cas(m.t)}</span><b>${esc(m.name)}</b>${m.z ? ` <i class="chat-z">${esc(m.z)}</i>` : ""} ${esc(m.text)}</li>`).join("")
     : `<li class="muted">${esc(room === "hostinec" ? L(["U stolů je zatím ticho. Prolomíš ho?", "Quiet at the tables."]) : L(["Zatím ticho. Zakřič první…", "Quiet so far."]))}</li>`;
 }
 /** r27-5: dokud hráč píše do řečí, obnova stránky nepřestaví pole (na mobilu by zavřela klávesnici) — jen doplní nové zprávy.
@@ -2517,7 +2603,7 @@ function chatHtml(room, msgs, online) {
 const HOSPODA = { timer: null };
 async function hospodaKresli() {
   const box = document.getElementById("hospoda-reci");
-  if (!box || S.tab !== "misto" || S.arg !== "hostinec") { clearInterval(HOSPODA.timer); document.documentElement.classList.remove("chat-cele"); return; }
+  if (!box || !["misto", "mesto"].includes(S.tab) || !(S.arg === "hostinec" || (PLACES[S.arg] || {}).sidlo)) { clearInterval(HOSPODA.timer); document.documentElement.classList.remove("chat-cele"); return; }
   let r; try { r = await call("chat", { room: "hostinec" }, true); } catch { return; }
   hospodaBublina(box, r.chat);
   if (!chatRebuild(box, chatHtml("hostinec", r.chat, r.online), { hostinec: r.chat })) {
@@ -2582,7 +2668,7 @@ function hospodaVyska() {
     view.scrollTop = 0;
   }
 }
-window.addEventListener("resize", () => { if (S.tab === "misto" && S.arg === "hostinec") hospodaVyska(); });
+window.addEventListener("resize", () => { if (document.getElementById("hospoda-reci")) hospodaVyska(); });
 function wireChat(box, after) {
   box.querySelectorAll(".chat").forEach((c) => {
     const room = c.dataset.room, inp = c.querySelector("input"), list = c.querySelector(".chat-list");
@@ -2977,11 +3063,23 @@ VIEWS.povoz = async (view) => {
         <ul class="pv-vyhody"><li>${esc(L(["Po výpravě sám odveze domů nebo do podniku, co se nevešlo do batohu.", "After an expedition it hauls home what didn't fit in your pack."]))}</li>
           <li>${esc(L(["Nemusíš prodávat kořist za babku u brány.", "No more selling loot cheap at the gate."]))}</li>
           <li>${esc(L(["Ustájení stojí každý týden pár grošů (výdaje u rychtáře).", "Stabling costs a few coins weekly."]))}</li></ul>
-        ${r.cart ? `<p class="tag ok">${esc(L(["Povoz je tvůj.", "The cart is yours."]))}</p>`
+        ${r.cart ? `<p class="tag ok">${esc(L(["Povoz je tvůj.", "The cart is yours."]))}</p>
+          <div class="pv-kupec"><h4>${esc(L(["Kupecká nástavba", "Merchant superstructure"]))}</h4>
+          <p class="muted small">${esc(L([`Plachta, bočnice a truhly na ${r.kupec_mist} kusů tovaru — suroviny, jídlo, pití, střelivo. Nakoupíš, kde je levno, a prodáš, kde chybí. Vůz s nákladem jede s tebou, když cestuješ vlastním povozem; jdeš-li pěšky, zůstane stát.`, `Room for ${r.kupec_mist} trade goods. The wagon travels with you when you ride your own cart.`]))}</p>
+          ${r.kupec ? "" : `<div class="pv-koupit"><span class="price">${esc(t("coins", r.kupec_price))}</span><button class="btn primary" id="pv-kupec"${r.level < r.kupec_level || r.coins < r.kupec_price ? " disabled" : ""}>${esc(L(["Přidělat nástavbu", "Fit it"]))}</button>
+            ${r.level < r.kupec_level ? `<small class="muted">${esc(L([`Od úrovně ${r.kupec_level}.`, `From level ${r.kupec_level}.`]))}</small>` : ""}</div>`}</div>`
           : `<div class="pv-koupit"><span class="price">${esc(t("coins", r.cart_price))}</span><button class="btn primary" id="povoz"${nelze ? " disabled" : ""}>${esc(L(["Koupit povoz", "Buy the cart"]))}</button>
             ${nelze ? `<small class="muted">${esc(nelze)}</small>` : ""}</div>`}</div></article>`;
     const pv = $("#povoz");
-    if (pv) pv.onclick = () => call("cart_buy").then(() => { Zvuk.sfx("mince"); toast(L(["Povoz je tvůj.", "The cart is yours."])); r.cart = true; kresli(); }).catch(() => {});
+    if (pv) pv.onclick = () => call("cart_buy").then(() => { Zvuk.sfx("mince"); r.cart = true; kresli(); }).catch(() => {});
+    const pk = $("#pv-kupec");
+    if (pk) pk.onclick = () => { pk.disabled = true; call("povoz_nastavba").then((x) => { Zvuk.sfx("kladivo"); r.kupec = true; r.kraj = x.kraj; kresli(); }).catch(() => { pk.disabled = false; }); };
+    const P = r.kupec && r.kraj && r.kraj.povoz;          // Pavel 8. 12.: náklad vozu – prodej, vyložení, naložení z batohu
+    if (P) {
+      box.insertAdjacentHTML("beforeend", krajPanel(r.kraj));
+      const det = box.querySelector(".kraj-trh"); if (det) det.open = true;
+      krajNapoj(box, () => call("zverinec").then((x) => { r = x; kresli(); }).catch(() => {}));
+    }
   };
   kresli();
 };
@@ -3000,7 +3098,12 @@ VIEWS.vyhlasky = async (view) => {
   const kresli = (r, note = "") => {
     const box = $("#vyh"); if (!box) return;
     const moje = Object.fromEntries(r.moje.map((x) => [x.id, x]));
-    box.innerHTML = `${note ? `<div class="panel notice">${dmd(note)}</div>` : ""}
+    const lg = r.lov_glejt;   // vlákno A (Pavel 8. 12.): lovecký glejt pro lovčí – bez něj je lov vysoké a černé zvěře pytláctví
+    const glejtBox = lg && lg.lovci ? `<div class="panel vyh-glejt"><b>🦌 ${esc(L(["Lovecký glejt", "Hunting writ"]))}</b>
+      <p class="muted small">${esc(L([`Bez glejtu je lov srnců, muflonů, jelenů, divočáků a medvědů pytláctví – na pytláky si došlápne Vrchní lovčí s biřici. Zajíce, bažanty, lišky a vlky smí lovit každý. Glejt platí ${lg.platnost} dní.`, "Without a writ, hunting deer, mouflon, boar and bears is poaching."]))}</p>
+      <p>${lg.dni ? esc(L([`Glejt platí ještě ${lg.dni} ${lg.dni === 1 ? "den" : lg.dni < 5 ? "dny" : "dní"}.`, `Valid for ${lg.dni} more days.`])) : `<b class="vyh-bez">${esc(L(["Glejt nemáš.", "You have no writ."]))}</b>`}
+        <button class="btn primary small" id="lov-glejt">${esc(L([lg.dni ? "Prodloužit" : "Koupit", lg.dni ? "Extend" : "Buy"]))} · ${lg.cena} gr.</button></p></div>` : "";
+    box.innerHTML = `${note ? `<div class="panel notice">${dmd(note)}</div>` : ""}${glejtBox}
       <div class="vyh-info muted small">${esc(L([`Nabídka se mění — další vyhlášky možná za ${kdy(r.next)} · rozpracované nejvýš ${r.max} · splněno celkem ${r.done}`, `Offers change — maybe more in ${kdy(r.next)} · max ${r.max} at once · done ${r.done}`]))}</div>
       ${r.vyhlasky.length ? "" : `<div class="panel vyh-prazdno"><b>${esc(L(["Dveře radnice jsou teď prázdné.", "The town hall door is bare."]))}</b><p class="muted">${esc(L(["Konšelé zrovna nic nevyvěsili. Zkus to později.", "Nothing posted right now. Try later."]))}</p></div>`}
       <div class="vyh-desky">${r.vyhlasky.map((v) => { const m = moje[v.id];
@@ -3019,11 +3122,15 @@ VIEWS.vyhlasky = async (view) => {
     box.querySelectorAll("[data-cid]").forEach((b) => b.onclick = async () => {
       b.disabled = true; Zvuk.sfx("stranka");
       try { const x = await call("raid_click", { id: b.dataset.cid, values: [] }); const rr = await call("vyhlasky", {}, true);
-        const n = x.panel && x.panel.content ? (/^(✅|💰|Úkol).*$/m.exec(x.panel.content) || [""])[0] : ""; kresli(rr.vyhlasky, n); if (/^💰/.test(n)) Zvuk.sfx("mince"); }
+        const n = x.panel && x.panel.content ? (/^(✅|💰|Úkol).*$/m.exec(x.panel.content) || [""])[0] : ""; kresli({ ...rr.vyhlasky, lov_glejt: rr.lov_glejt }, n); if (/^💰/.test(n)) Zvuk.sfx("mince"); }
       catch { b.disabled = false; }
     });
+    const gb = $("#lov-glejt");
+    if (gb) gb.onclick = async () => { gb.disabled = true;
+      try { const x = await call("lov_glejt_koupit", {}); if (x.me) setMe(x.me); Zvuk.sfx("mince"); kresli({ ...r, lov_glejt: x.lov_glejt }, "✅ Rychtář ti vydal lovecký glejt."); }
+      catch { gb.disabled = false; } };
   };
-  try { kresli((await call("vyhlasky")).vyhlasky); } catch { /* chyba v toastu */ }
+  try { const x = await call("vyhlasky"); kresli({ ...x.vyhlasky, lov_glejt: x.lov_glejt }); } catch { /* chyba v toastu */ }
 };
 
 // r27-6: obyvatelé — přehledná kniha s hledáním, filtry a řazením (i pro stovky hráčů)
@@ -3740,8 +3847,9 @@ function postavNaZem(wrap) {
 const reqAk = (a) => ({ "Síla": "Sílu" }[a] || a);   // 4. pád: chce Sílu 5
 function reqStitek(i) {
   const r = i && i.req;
-  if (!r || !r.chybi) return "";
-  return `<span class="tag req-chybi" title="${esc(L([`Chce ${reqAk(r.attr)} ${r.need}, máš ${r.mam}. Bude málo účinná a s postihem −${r.postih}.`, `Needs ${r.attr} ${r.need}.`]))}">${esc(L([`chce ${reqAk(r.attr)} ${r.need} · máš ${r.mam}`, `needs ${r.attr} ${r.need}`]))}</span>`;
+  const tz = i && i.tize ? `<span class="tag req-chybi tize" title="${esc(i.tize)}">${esc(L(["nesedí tvému původu", "not for your origin"]))}</span>` : "";   // Pavel 8. 12.
+  if (!r || !r.chybi) return tz;
+  return tz + `<span class="tag req-chybi" title="${esc(L([`Chce ${reqAk(r.attr)} ${r.need}, máš ${r.mam}. Bude málo účinná a s postihem −${r.postih}.`, `Needs ${r.attr} ${r.need}.`]))}">${esc(L([`chce ${reqAk(r.attr)} ${r.need} · máš ${r.mam}`, `needs ${r.attr} ${r.need}`]))}</span>`;
 }
 function potvrdOkno({ nadpis, text, ano, ne }) {
   return new Promise((hotovo) => {
@@ -3757,6 +3865,7 @@ function potvrdOkno({ nadpis, text, ano, ne }) {
 }
 async function reqPotvrd(i) {
   const r = i && i.req;
+  if (i && i.tize && !(r && r.chybi)) return potvrdOkno({ nadpis: L(["Na tohle tvůj původ není zvyklý", "Not for your origin"]), text: esc(i.tize), ano: L(["Koupit přesto", "Buy anyway"]) });   // Pavel 8. 12.
   if (!r || !r.chybi) return true;
   const co = /zbraň/.test(i.slot || "") ? L(["k útoku i zranění", "to attack and damage"]) : L(["k obraně", "to defence"]);
   return potvrdOkno({ nadpis: L(["Na tohle nemáš", "Too heavy for you"]),
@@ -3776,7 +3885,7 @@ function tipVeci(x, extra = "") {
   if (!x) return "";
   const st = (x.staty || []).map((a) => Array.isArray(a) ? a[0] : a).join(" · ");
   const sub = [x.slot_name, (x.lvl || 1) > 1 ? L(["od úrovně ", "from level "]) + x.lvl : "", st, x.k_cemu || "", extra].filter(Boolean).join(" · ");
-  return ` data-tip-n="${esc(x.name || x.id)}" data-tip-t="${esc(x.popis || "")}" data-tip-s="${esc(sub)}"`;
+  return ` data-tip-n="${esc(x.name || x.id)}" data-tip-t="${esc(x.popis || "")}" data-tip-s="${esc(sub)}"${x.tize ? ` data-tip-w="${esc(x.tize)}"` : ""}`;
 }
 function tipy(root) {
   root.querySelectorAll("[data-tip-n]").forEach((b) => {
@@ -3790,7 +3899,7 @@ function tipUkaz(b) {
     {
       let tip = $("#uc-tip"); if (!tip) { tip = document.createElement("div"); tip.id = "uc-tip"; document.body.appendChild(tip); }
       tip.className = b.classList.contains("postih") ? "postih" : "bonus";
-      tip.innerHTML = `<b>${esc(b.dataset.tipN)}</b>${b.dataset.tipT ? `<p>${esc(b.dataset.tipT)}</p>` : ""}${b.dataset.tipS ? `<small>${esc(b.dataset.tipS)}</small>` : ""}`;
+      tip.innerHTML = `<b>${esc(b.dataset.tipN)}</b>${b.dataset.tipT ? `<p>${esc(b.dataset.tipT)}</p>` : ""}${b.dataset.tipS ? `<small>${esc(b.dataset.tipS)}</small>` : ""}${b.dataset.tipW ? `<p class="tip-tize">${esc(b.dataset.tipW)}</p>` : ""}`;
       const r = b.getBoundingClientRect(); tip.hidden = false;
       const w = tip.offsetWidth, hh = tip.offsetHeight;
       tip.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + "px";
@@ -4452,7 +4561,8 @@ document.documentElement.style.setProperty("--pecet-img", `url("${IMG_BASE}rozhr
 document.documentElement.style.setProperty("--napoveda-img", `url("${IMG_BASE}rozhrani/napoveda.webp")`);   // 1.0-3-99: ikona [?]
 document.documentElement.style.setProperty("--pergamen-img", `url("${IMG_BASE}rozhrani/ui-pergamen.webp")`);   // 1.0-3-129: pošta
 document.documentElement.style.setProperty("--pecet-img", `url("${IMG_BASE}rozhrani/ui-pecet.webp")`);
-document.documentElement.style.setProperty("--vyhlaska-img", `url("${IMG_BASE}rozhrani/vyhlaska-pergamen.webp")`);   // 1.0-3-99: pergamen vyhlášky na mapě   // r27-4: pečeť hry (rytířská přilba ve štítu)
+document.documentElement.style.setProperty("--vyhlaska-img", `url("${IMG_BASE}rozhrani/vyhlaska-pergamen.webp")`);
+document.documentElement.style.setProperty("--vv-img", `url("${IMG_BASE}rozhrani/vyhlaska-vpad.webp")`);   // Pavel 8. 12.: velký pergamen vyhlášek vpádu   // 1.0-3-99: pergamen vyhlášky na mapě   // r27-4: pečeť hry (rytířská přilba ve štítu)
 // r27-5: bezpečnost — žádné vložené obsluhy událostí (onerror="…"); chybějící obrázky řeší jeden posluchač
 document.addEventListener("error", (e) => {
   const im = e.target;
@@ -4531,19 +4641,19 @@ const SPOTS = [   // klikací místa na mapě (% šířky a výšky obrázku mes
   { id: "dul", x: 40.0, y: 10.5, n: ["Stříbrný důl", "Silver mine"], nad: true },                   // 1.0-3-18: těžní věž nad městem
 ];
 const SHOPS_UI = {   // obchodník: obrázek, ikona, věta
-  "Pašerák": { img: "mesto-paserak", ic: "🌙", say: ["Pašerák: „Nikdo nás neviděl, jasný?“", "Smuggler: \"Nobody saw us, right?\""] },
-  "Kovář": { img: "mesto-kovar", ic: "⚒️", say: ["Kovář: „Ostří, co vydrží i lapkovu lebku.“", "Smith: \"Edges that will outlast a bandit's skull.\""] },
-  "Střelmistr": { img: "mesto-strelmistr", ic: "🏹", say: ["Střelmistr: „Tis z Křivoklátska, tětivy z lnu.“", "Bowyer: \"Yew from the royal woods, flax strings.\""] },
-  "Zbrojíř": { img: "mesto-zbrojir", ic: "🛡️", say: ["Zbrojíř: „Dobrá zbroj je levnější než pohřeb.“", "Armourer: \"Good armour is cheaper than a funeral.\""] },
-  "Apatykář": { img: "mesto-apatykar", ic: "🧪", say: ["Apatykář: „Na každou ránu jedna bylinka.“", "Apothecary: \"A herb for every wound.\""] },
-  "Krejčí": { img: "mesto-krejci", ic: "🧵", say: ["Krejčí: „V zimě vás zahřeje, v létě nezpotí.“", "Tailor: \"Warm in winter, cool in summer.\""] },
-  "Písař": { img: "mesto-pisar", ic: "📜", say: ["Písař: „Mapy, knihy, recepty — vše psáno pečlivě.“", "Scribe: \"Maps, books, recipes — all carefully written.\""] },
-  "Vetešník": { img: "mesto-vetesnik", ic: "🧺", say: ["Vetešník: „Co jinej vyhodí, já prodám.“", "Junk dealer: \"What others throw away, I sell.\""] },
-  "Mlynář": { img: "mesto-mlyn", ic: "🌾", say: ["Mlynář: „Obilí sem, mouka tam. Groš za pytel.“", "Miller: \"Grain in, flour out. A groschen a sack.\""] },
-  "Dřevorubec": { img: "mesto-brana", ic: "🪓", say: ["Dřevorubec Matěj: „Suché bukové, hoří jak smola.“", "Matěj the woodcutter: \"Dry beech, burns like pitch.\""] },   // 1.0-3-18
-  "Starý lovčí": { img: "mesto-brana", ic: "🦌", say: ["Starý lovčí Hynek: „Zvěřina z rána, kůže vydělané po staru. Kdo chce víc, ať si dojde do lesa.“", "Hynek the old huntsman: \"Fresh game and hides.\""] },   // 1.0-3-29
-  "Rolník": { img: "mesto-brana", ic: "🌾", say: ["Rolník Ondřej: „Sazenice, srp a hnůj. Na jaře zlato.“", "Ondřej the farmer: \"Seedlings, sickles and dung.\""] },
-  "Hostinský": { img: "mesto-hostinec", ic: "🍺", say: ["Hostinský: „Pivo, chleba, a něco na cestu?“", "Innkeeper: \"Beer, bread, and something for the road?\""] },
+  "Pašerák": { npc: "npc-paserak", img: "mesto-paserak", ic: "🌙", say: ["Pašerák: „Nikdo nás neviděl, jasný?“", "Smuggler: \"Nobody saw us, right?\""] },
+  "Kovář": { npc: "npc-kovar", img: "mesto-kovar", ic: "⚒️", say: ["Kovář: „Ostří, co vydrží i lapkovu lebku.“", "Smith: \"Edges that will outlast a bandit's skull.\""] },
+  "Střelmistr": { npc: "npc-strelmistr", img: "mesto-strelmistr", ic: "🏹", say: ["Střelmistr: „Tis z Křivoklátska, tětivy z lnu.“", "Bowyer: \"Yew from the royal woods, flax strings.\""] },
+  "Zbrojíř": { npc: "npc-zbrojir", img: "mesto-zbrojir", ic: "🛡️", say: ["Zbrojíř: „Dobrá zbroj je levnější než pohřeb.“", "Armourer: \"Good armour is cheaper than a funeral.\""] },
+  "Apatykář": { npc: "npc-apatykar", img: "mesto-apatykar", ic: "🧪", say: ["Apatykář: „Na každou ránu jedna bylinka.“", "Apothecary: \"A herb for every wound.\""] },
+  "Krejčí": { npc: "npc-krejci", img: "mesto-krejci", ic: "🧵", say: ["Krejčí: „V zimě vás zahřeje, v létě nezpotí.“", "Tailor: \"Warm in winter, cool in summer.\""] },
+  "Písař": { npc: "npc-pisar", img: "mesto-pisar", ic: "📜", say: ["Písař: „Mapy, knihy, recepty — vše psáno pečlivě.“", "Scribe: \"Maps, books, recipes — all carefully written.\""] },
+  "Vetešník": { npc: "npc-vetesnik", img: "mesto-vetesnik", ic: "🧺", say: ["Vetešník: „Co jinej vyhodí, já prodám.“", "Junk dealer: \"What others throw away, I sell.\""] },
+  "Mlynář": { npc: "npc-mlynar", img: "mesto-mlyn", ic: "🌾", say: ["Mlynář: „Obilí sem, mouka tam. Groš za pytel.“", "Miller: \"Grain in, flour out. A groschen a sack.\""] },
+  "Dřevorubec": { npc: "npc-drevorubec-matej", img: "mesto-brana", ic: "🪓", say: ["Dřevorubec Matěj: „Suché bukové, hoří jak smola.“", "Matěj the woodcutter: \"Dry beech, burns like pitch.\""] },   // 1.0-3-18
+  "Starý lovčí": { npc: "npc-lovci", img: "mesto-brana", ic: "🦌", say: ["Starý lovčí Hynek: „Zvěřina z rána, kůže vydělané po staru. Kdo chce víc, ať si dojde do lesa.“", "Hynek the old huntsman: \"Fresh game and hides.\""] },   // 1.0-3-29
+  "Rolník": { npc: "npc-rolnik-ondrej", img: "mesto-brana", ic: "🌾", say: ["Rolník Ondřej: „Sazenice, srp a hnůj. Na jaře zlato.“", "Ondřej the farmer: \"Seedlings, sickles and dung.\""] },
+  "Hostinský": { npc: "npc-hostinsky", img: "mesto-hostinec", ic: "🍺", say: ["Hostinský: „Pivo, chleba, a něco na cestu?“", "Innkeeper: \"Beer, bread, and something for the road?\""] },
 };
 // 1.0-1: každý podnik má tři části s náhledy — Pracovní prostor (výroba a práce přes minihry), Úložiště (truhla) a Stav (údržba)
 const PODNIK_K = { kovar: "kovarna", lovci: "dilna", apatykar: "apatyka", lapka: "doupe", sedlak: "usedlost", krejci: "krejcovna" };
@@ -4788,7 +4898,7 @@ const PLACES = {
     ] },
   brana: { img: "mesto-brana", n: ["Městská brána", "Town gate"], say: ["Strážný: „Kam to bude, na stezky?“", "Guard: \"Off to the trails, then?\""],
     scena: { dir: "scena/brana/", okraj: [0, 8], noc: true, body: [   // 1.0-3-98: brána jako přirozený obraz s interakcí
-      { id: "straz", n: ["Strážný u brány", "Gate guard"], x: 25.26, y: 8.691, w: 23.568, h: 42.48, say: ["Strážný: „Kam to bude, na stezky?“", "Guard: \"Off to the trails, then?\""], vol: ["go:vyprava", "go:kampan", "panel:trails"] },
+      { id: "straz", n: ["Strážný u brány", "Gate guard"], x: 25.26, y: 8.691, w: 23.568, h: 42.48, say: ["Strážný: „Kam to bude, na stezky?“", "Guard: \"Off to the trails, then?\""], vol: ["go:vyprava", "go:kampan", "panel:trails", "go:kraj"] },   // vlákno A: + mapa kraje
       { id: "lovci", n: ["Starý lovčí Hynek", "Hynek the old huntsman"], x: 0.846, y: 19.629, w: 19.271, h: 36.035, say: ["„Maso, kůže, šípy. A naučím tě stopovat.“", "\"Meat, hides, arrows. And I'll teach you to track.\""], vol: ["go:obchod/Starý lovčí"] },
       { id: "drevorubec", n: ["Dřevorubec Matěj", "Matěj the woodcutter"], x: 47.201, y: 27.344, w: 27.604, h: 27.93, say: ["„Dříví na zimu, sekeru do ruky.“", "\"Firewood for winter, an axe for your hand.\""], vol: ["go:obchod/Dřevorubec"] },
       { id: "nosic", n: ["Nosič s kořistí", "Porter with loot"], x: 74.154, y: 27.637, w: 24.87, h: 25.977, say: ["„Co se nevešlo do batohu, čeká u mě.“", "\"What didn't fit your pack waits with me.\""], vol: ["cid:ks:porter:menu", "cid:ks:gate:steal"] },
@@ -4800,6 +4910,8 @@ const PLACES = {
       { go: "vyprava", ic: "🗺️", obr: "vypravy/rataje-01", n: ["Výprava", "Expedition"], d: ["Sám nebo s družinou do lesů, dolů a na hrad. Boje, truhly, kořist.", "Solo or with a party into woods, mines, camps and castles."] },
       { go: "kampan", soon: (m) => !m.kampan, soonT: (m) => m.kampan_od ? ["Otevře se " + m.kampan_od, "Opens " + m.kampan_od] : null, ic: "📜", obr: "pribehy/pribeh-klaster", n: ["Dobrodružství", "Adventure"],   // 1.0-3-19: odemyká se po kapitolách
         d: ["Falešné stříbro — příběh po kapitolách: rozhovory, hádanky, minihry a volby s následky. Sám, nebo se skupinou.", "False Silver — a story in chapters: talks, riddles, mini-games and choices with consequences."] },
+      { go: "obleh", ic: "⚔️", obr: "situace/sit-obleh", n: ["Obléhání", "Sieges"], d: ["Vaše bratrstvo bojuje o hradby – zapoj se", "Your brotherhood fights for walls – join in"], when: (me) => (me.obleh_n || 0) > 0 },
+      { go: "kraj", when: (m) => m.kraj_otevren !== false, ic: "🧭", obr: "kraj/mapa", n: ["Mapa kraje", "Map of the region"], d: ["Kutnohorský kraj: vesnice, tvrze, klášter a Hora. Kudy vedou cesty a jak je to daleko.", "The Kutná Hora region: villages, fortresses, the monastery and the town."] },   // vlákno A (Pavel 8. 12.)
       { panel: "trails", ic: "🗡️", obr: "situace/sit-setkani", oddel: true, n: ["Na stezkách", "On the trails"], d: ["Po stopách cizí výpravy: přepadnout, obchodovat, nebo minout. Od 4. úrovně.", "Follow another expedition: ambush, trade or pass by."] },
       { sect: ["Řemeslníci u brány", "Craftsmen at the gate"] },             // 1.0-3-18 (Pavel): dřevorubec a rolník
       // 1.0-3-38 (Pavel): řemeslníci se jmény — lekce mají tlačítkem přímo ve svém obchodě
@@ -5155,10 +5267,101 @@ function mapaObrysy(view, sc, SP, zamceno) {
   pic.onclick = (ev) => { if (ev.target.closest(".spot")) return; const k = mscKdo(pic, body, ev); if (k < 0) return; const s0 = sp(body[k].id); if (s0) s0.click(); };
   // 1.0-3-100 (Pavel): bez úvodního zvýraznění všech zón
 }
+// Pavel 8. 12.: Vpád žoldnéřů – event před wipem. Příběh ve čtyřech kapitolách: každá začne vyhláškou konšelů na velkém pergamenu
+// a má svůj úkol (bronz/stříbro/zlato = 1–3 body); k tomu žold po celý vpád. Čím víc bodů, tím lepší výhoda nové postavy.
+const vpadCas = (s) => { s = Math.max(0, s | 0); const d = Math.floor(s / 86400), h2 = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
+  return (d ? d + " d " : "") + h2 + " h " + m + " min"; };
+const VPAD_RIM = ["I", "II", "III", "IV", "V", "VI"];
+function vpadBanner() {
+  const V = S.me && S.me.vpad; if (!V || !V.bezi) return "";
+  return `<button class="vpad-banner" data-go="vpad"><span class="vb-ohen"></span><span class="vb-txt"><b>${esc(L(["Vpád žoldnéřů · ", "The raid · "]) + VPAD_RIM[V.kap] + ". " + V.kap_n)}</b>
+    <small>${esc(L([`Do pádu Hory ${vpadCas(V.zbyva_s)} · tvé body ${V.zasluhy || 0}/${V.max}`, `Town falls in ${vpadCas(V.zbyva_s)} · your points ${V.zasluhy || 0}/${V.max}`]))}</small></span><span class="vb-sip">→</span></button>`;
+}
+// vyhláška přes celou obrazovku (pergamen); po zavření se zapíše jako přečtená
+function vpadVyhlaska(titul, text, i, zavreno) {
+  document.getElementById("vpad-vyhl")?.remove();
+  const el = h(`<div><div class="vpad-vyhl" id="vpad-vyhl" role="dialog" aria-modal="true"><div class="vv-pergamen"><div class="vv-in">
+      <div class="vv-hlava"><small>${esc(i != null ? L(["Kapitola ", "Chapter "]) + VPAD_RIM[i] : L(["Léta Páně 1403", "Anno Domini 1403"]))}</small><h2>${esc(titul)}</h2></div>
+      <div class="vv-text">${String(text).split(/\n\n/).map((p) => `<p>${esc(p)}</p>`).join("")}</div>
+      <button class="btn primary vv-ok">${esc(L(["Vzít na vědomí", "Acknowledged"]))}</button></div></div></div></div>`).firstElementChild.firstElementChild;
+  document.body.append(el);
+  Zvuk.sfx("stranka"); setTimeout(() => Zvuk.sfx("zvon"), 400);
+  const pryc = () => { el.classList.add("pryc"); setTimeout(() => el.remove(), 350); if (zavreno) zavreno(); };
+  el.querySelector(".vv-ok").onclick = pryc;
+  el.onclick = (e) => { if (e.target === el) pryc(); };
+}
+async function vpadNovaVyhlaska() {   // nová kapitola, kterou hráč ještě neviděl → vyhláška sama vyskočí
+  const V = S.me && S.me.vpad;
+  if (!V || !V.bezi || V.kap <= (V.videl ?? -1) || document.getElementById("vpad-vyhl") || vpadNovaVyhlaska.bezi) return;
+  vpadNovaVyhlaska.bezi = true;
+  try { const r = await call("vpad", {}); const K = r.vpad && r.vpad.kapitoly[r.vpad.kap];
+    if (K) vpadVyhlaska(K.titul, K.text, K.i, () => call("vpad_videl", { i: K.i }).then((x) => setMe(x.me)).catch(() => {})); }
+  catch { /* nic */ } finally { vpadNovaVyhlaska.bezi = false; }
+}
+VIEWS.vpad = async (view) => {
+  view.classList.add("wide");
+  view.replaceChildren(h(`${sceneHead("situace/sit-obleh", L(["Vpád žoldnéřů", "The mercenary raid"]), L(["Hlásný: „Na hradby! Kdo udrží zbraň, ať jde na hradby. Kdo má chleba, ať ho nese do sýpky.“", "Watchman: \"To the walls!\""]), true)}
+    <div id="vpad-box"><div class="panel empty">…</div></div>
+    <p><button class="btn" data-go="mesto">← ${esc(t("back"))}</button></p>`));
+  mountLive(view);
+  view.querySelector("[data-go]").onclick = () => go("mesto");
+  let r; try { r = await call("vpad", {}); } catch { return; }
+  const box = $("#vpad-box"); if (!box) return;
+  const jed = (u, x) => (u.jednotka ? x + " " + u.jednotka : x);
+  const stupne = (u) => { const top = u.stupne[2] * 1.15, pct = (x) => Math.min(100, 100 * x / top);
+    return `<div class="vk-stupne"><div class="vk-bar"><span style="width:${pct(u.ma)}%"></span>${u.stupne.map((s, k) => `<i class="${u.ma >= s ? "ok" : ""} m${k}" style="left:${pct(s)}%" title="${esc(["bronz", "stříbro", "zlato"][k] + ": " + jed(u, s))}"></i>`).join("")}</div>
+      <div class="vk-cisla"><b>${esc(jed(u, u.ma))}</b><span>${u.stupne.map((s, k) => `<em class="${u.ma >= s ? "ok m" + k : ""}">${esc(L([["bronz", "stříbro", "zlato"][k], ["bronze", "silver", "gold"][k]]) + " " + jed(u, s))}</em>`).join("")}</span></div></div>`; };
+  const kresli = () => {
+    const V = r.vpad; if (!V) { box.innerHTML = `<div class="panel">${esc(L(["Žádný vpád teď neprobíhá.", "No raid now."]))}</div>`; return; }
+    const K = V.kapitoly[V.kap];
+    const dar = (it) => `<div class="item">${icon(it.id)}<div><div class="nm">${esc(it.id)} <span class="muted">× ${it.count}</span></div><div class="meta">${esc(t("coins", it.hodnota))}${L([" / kus", " each"])}</div></div>
+      <div class="acts">${it.count > 1 ? `<label class="mnoz"><input type="range" min="1" max="${it.count}" value="1" data-mn><b>×1</b></label>` : ""}
+      <button class="btn small" data-odevzdat="${V.dary_druh}" data-item="${esc(it.id)}"${V.bezi ? "" : " disabled"}>${esc(L(["Odevzdat", "Give"]))}</button></div></div>`;
+    box.innerHTML = `<div class="vpad">
+      <section class="panel vpad-stav"><div class="vpad-odpocet"><small>${esc(V.bezi ? L(["Hora padne za", "The town falls in"]) : L(["Hora padla", "The town has fallen"]))}</small><b>${esc(V.bezi ? vpadCas(V.zbyva_s) : "")}</b></div>
+        <div class="vpad-zasluhy"><b>${V.body}</b><span>/ ${V.max} ${esc(L(["bodů", "points"]))}</span></div>
+        <p class="vpad-vyh">${esc(L(["Nová postava začne s: ", "Your new character starts with: "]))}<em>${esc(V.vyhoda)}</em></p>
+        <div class="vpad-odznak${V.odznak ? " ma" : ""}"><img src="${IMG_BASE}odznaky/obrance-hory-1403.webp" alt="" onerror="this.style.visibility='hidden'"><span><b>${esc(V.odznak_jm)}</b>
+          <small>${esc(V.odznak ? L(["Získáno. Přejde i na novou postavu – už ho nikdo jiný nezíská.", "Earned. It carries over to your new character."]) : L([`Limitovaný odznak – jen za tenhle vpád. Získáš ho od ${V.odznak_body} bodů.`, `Limited badge – from ${V.odznak_body} points.`]))}</small></span></div>
+        <h4>${esc(L(["Body a výhody", "Points and rewards"]))}</h4>
+        <ul class="vpad-stupne"><li class="${V.body === 0 ? "on" : ""}"><b>0</b>${esc(L(["útěcha: 30 gr. a pamětní groš", "consolation"]))}</li>${V.prahy.map(([p, txt], k) => { const dal = V.prahy[k + 1];
+          return `<li class="${V.body >= p && (!dal || V.body < dal[0]) ? "on" : ""}"><b>${p}+</b>${esc(txt)}</li>`; }).join("")}</ul>
+        <p class="muted small">${esc(L(["Výhodou bývá výbava podle původu, groše, rozjetá dovednost, mazlíček nebo zásoby na cesty. Za vysoký počet bodů i legendární kus.", "Gear, coins, a skill, a pet or supplies; a legendary piece for top scores."]))}</p></section>
+      <section class="panel vpad-kap"><h3>${esc(L(["Kapitoly vpádu", "Chapters of the raid"]))}</h3>
+        ${V.kapitoly.map((k) => `<div class="vk ${k.stav}"><div class="vk-hl"><span class="vk-c">${VPAD_RIM[k.i]}</span><span class="vk-n"><b>${esc(k.n)}</b><small>${esc(k.stav === "bezi" ? L(["právě teď", "now"]) : k.stav === "hotovo" ? L(["uzavřeno", "closed"]) : L(["od ", "from "]) + new Date(k.od * 1000).toLocaleString("cs-CZ", { weekday: "short", hour: "2-digit", minute: "2-digit" }))}</small></span>
+            <span class="vk-body">${"★".repeat(k.stupen)}${"☆".repeat(3 - k.stupen)}</span>${k.titul ? `<button class="btn small" data-vyhl="${k.i}">${esc(L(["Vyhláška", "Proclamation"]))}</button>` : ""}</div>
+          ${k.stav === "ceka" ? `<p class="muted small">${esc(L(["Úkol konšelé vyhlásí, až kapitola začne.", "The task will be proclaimed when the chapter begins."]))}</p>`
+            : `<p class="vk-ukol"><b>${esc(k.ukol)}</b> – ${esc(k.popis)}</p>${stupne(k)}`}
+          ${k.stav === "bezi" && V.dary_druh ? `<div class="vk-dary"><h4>${esc(V.dary_druh === "sypka" ? L(["Odevzdat do sýpky", "Give to the granary"]) : V.dary_druh === "spital" ? L(["Odevzdat do špitálu", "Give to the hospital"]) : L(["Odevzdat do zbrojnice", "Give to the armoury"]))}</h4>
+            <div class="items">${V.dary.length ? V.dary.map(dar).join("") : `<div class="empty">${esc(V.dary_druh === "sypka" ? L(["U sebe nemáš jídlo, pití ani suroviny.", "Nothing to give."]) : V.dary_druh === "spital" ? L(["U sebe nemáš léky, masti, odvary, obvazy ani byliny.", "No remedies to give."]) : L(["U sebe nemáš volnou zbraň, zbroj, přilbu ani štít za 20 gr. a víc (nasazené se nepočítají).", "No spare arms."]))}</div>`}</div></div>` : ""}
+          ${k.stav === "bezi" && !V.dary_druh ? `<button class="btn small" data-go2="vyprava">${esc(L(["Na výpravu za hradby", "Out beyond the walls"]))} →</button>` : ""}</div>`).join("")}
+        <div class="vk zold"><div class="vk-hl"><span class="vk-c">✦</span><span class="vk-n"><b>${esc(V.zold.ukol)}</b><small>${esc(L(["po celý vpád", "throughout the raid"]))}</small></span><span class="vk-body">${"★".repeat(V.zold.stupen)}${"☆".repeat(3 - V.zold.stupen)}</span></div>
+          <p class="vk-ukol">${esc(V.zold.popis)}</p>${stupne({ ...V.zold, jednotka: "gr." })}
+          ${V.bezi && V.zold.stupen < 3 ? `<div class="row vu-zold"><input type="number" id="vpad-zold" min="1" value="${Math.max(1, (V.zold.stupne.find((s) => s > V.zold.ma) || 1) - V.zold.ma)}"><button class="btn small primary" data-zold>${esc(L(["Dát na žold", "Give"]))}</button></div>` : ""}</div></section>
+      <section class="panel vpad-kronika"><h3>${esc(L(["Zprávy z hradeb", "News from the walls"]))}</h3><ol>${V.kronika.map((k, i) => `<li class="${i ? "" : "nova"}">${esc(k)}</li>`).join("")}</ol>
+        <p class="muted small">${esc(L([`Obránci zatím odevzdali: zbrojnice ${V.celkem.zbrojnice || 0} gr. · sýpka ${V.celkem.sypka || 0} gr. · špitál ${V.celkem.spital || 0} gr. · žold ${V.celkem.zold || 0} gr.`, "Totals so far."]))}</p></section></div>`;
+    loadIcons(V.dary.map((i) => i.id));
+    wireMnoz(box);
+    const hotovo = (x) => { r = x; if (x.me) setMe(x.me); Zvuk.sfx("mince"); kresli(); };
+    box.querySelectorAll("[data-odevzdat]").forEach((b) => b.onclick = () => { b.disabled = true;
+      call("vpad_odevzdat", { ukol: b.dataset.odevzdat, item: b.dataset.item, count: Number(b.closest(".item")?.querySelector("[data-mn]")?.value || 1) }).then(hotovo).catch(() => { b.disabled = false; }); });
+    const zb = box.querySelector("[data-zold]"); if (zb) zb.onclick = () => { zb.disabled = true;
+      call("vpad_odevzdat", { ukol: "zold", count: Number($("#vpad-zold").value || 0) }).then(hotovo).catch(() => { zb.disabled = false; }); };
+    box.querySelectorAll("[data-go2]").forEach((b) => b.onclick = () => go(b.dataset.go2));
+    box.querySelectorAll("[data-vyhl]").forEach((b) => b.onclick = () => { const k = V.kapitoly[+b.dataset.vyhl]; vpadVyhlaska(k.titul, k.text, k.i); });
+    if (K && V.kap > V.videl) vpadVyhlaska(K.titul, K.text, K.i, () => call("vpad_videl", { i: K.i }).then((x) => { setMe(x.me); r.vpad.videl = K.i; }).catch(() => {}));
+  };
+  kresli();
+};
 VIEWS.mesto = (view) => {
+  if (S.me && S.me.dohnan) { S.arg = S.me.dohnan; return VIEWS.loupez(view); }   // vlákno A: biřic dohnal lapku u cesty
+  if (S.me && S.me.zalar) return VIEWS.zalar(view);   // vlákno A: chycený lapka sedí v žaláři tvrze
+  if (S.me && (S.me.cesta || S.me.cihani)) return VIEWS.kraj(view);   // číhání u cesty: taky mapa kraje   // vlákno A: na cestě je „Město“ mapa kraje s figurkou
+  if (jeVSidle()) { S.arg = S.me.sidlo; return VIEWS.misto(view); }   // vlákno A: mimo Kutnou Horu je „Město“ obraz sídla, kde postava je
   const MP = store.get("mestoPohled") || "mapa";   // r27-12: telefon — Mapa nebo Místa (každé na jednu obrazovku)
   view.replaceChildren(h(`
     ${S.me.on_raid ? `<div class="panel notice" style="margin-bottom:16px">🗺️ ${esc(t("on_raid"))}</div>` : ""}
+    ${vpadBanner()}
     ${jeMobil() ? `<div class="m-zalozky mesto-zal"><button class="${MP === "mapa" ? "on" : ""}" data-mp="mapa">${esc(L(["Mapa", "Map"]))}</button><button class="${MP === "mista" ? "on" : ""}" data-mp="mista">${esc(L(["Místa", "Places"]))}</button><button class="${MP === "zpravy" ? "on" : ""}" data-mp="zpravy">${esc(L(["Kronika", "Chronicle"]))}</button></div>` : ""}
     ${jeMobil() && MP === "mapa" ? (S.me.prvni_den ? prvniDenHtml() : coTedHtml(true).replace("co-ted panel", "co-ted panel m-kratce")) : ""}
     <div class="mesto-plocha${jeMobil() ? " m-pohled-" + MP : ""}"><div class="mesto-mapa"><div class="townmap live" data-img="${mapaJm()}"></div>${stavbaPruh()}${vyhlaskaPergamen()}</div>
@@ -5463,6 +5666,7 @@ function mscVyska() {                       // výška obrazu a panelu = zbytek 
 window.addEventListener("resize", () => { if (S.tab === "misto") mscVyska(); });
 VIEWS.misto = (view) => {
   const p0 = PLACES[S.arg];
+  if (p0 && S.me && (p0.sidlo || "kutna_hora") !== (S.me.sidlo || "kutna_hora")) { S.arg = ""; go("mesto"); return; }   // vlákno A: místo jiného sídla je odtud nedosažitelné
   const p = p0 && S.me.podnik_jmeno && BIZ_BACK[BIZT()] === "misto/" + S.arg && S.arg !== "brana" && S.arg !== "dvur" ? { ...p0, n: [S.me.podnik_jmeno, S.me.podnik_jmeno] } : p0;   // 1.0-1: vlastní jméno podniku
   if (!p || (S.arg === "dum" && S.me.house !== "dum") || (S.arg === "chalupa" && S.me.house !== "chalupa") || (PODNIK_ZAMEK[S.arg] && PODNIK_ZAMEK[S.arg]())) { go("mesto"); return; }
   { const rd = typeof p.redirect === "function" ? p.redirect(S.me) : p.redirect; if (rd) { NAV.cur = NAV.stack.length ? NAV.stack.pop() : "mesto"; go(rd); return; } }   // 1.0-3-83: přesměrování se do historie nezapíše (Zpět by vedlo zpátky sem)   // 1.0-3-41: lapka vidí ve směnárně i loupež
@@ -5493,18 +5697,19 @@ VIEWS.misto = (view) => {
   // 1.0-3-98: místo se scénou = interakční obraz + panel služeb přes celou plochu (viz mistoScena)
   const sc = p.scena ? mistoScena(S.arg, p, opts) : null;
   view.classList.toggle("msc-cele", !!sc);
-  const zpet = `<p><button class="btn" data-go="mesto">← ${esc(t("back_map"))}</button></p>`;
+  const zpet = p0 && p0.sidlo ? "" : `<p><button class="btn" data-go="mesto">← ${esc(t("back_map"))}</button></p>`;
+  const reci = S.arg === "hostinec" || !!(p.sidlo && jeVSidle());   // Pavel 8. 12.: hospodské řeči (jedna místnost) i v krčmách kraje
   view.replaceChildren(h(sc ? `${sc.obraz}<div class="msc-pravy">
       ${S.me.on_raid ? `<div class="panel notice">🗺️ ${esc(t("on_raid"))}</div>` : ""}
       <div class="msc-panel" id="msc-panel"></div>
-      ${S.arg === "hostinec" ? `<div id="hospoda-reci" class="hospoda-reci"></div>` : ""}${zpet}</div>`
+      ${reci ? `<div id="hospoda-reci" class="hospoda-reci"></div>` : ""}${zpet}</div>`
     : `${sceneHead(p.img, L(p.n), L(p.say))}
     ${S.me.on_raid ? `<div class="panel notice" style="margin:14px 0">🗺️ ${esc(t("on_raid"))}</div>` : ""}
     ${S.arg === "radnice" ? povestHtml() : ""}
     ${S.arg === "trziste" ? trhHledacHtml() : ""}
     <div class="misto-obal"><div class="misto-volby">${mriz}</div></div>
-    ${S.arg === "hostinec" ? `<div id="hospoda-reci" class="hospoda-reci"></div>` : ""}${zpet}`));
-  if (S.arg === "hostinec") { clearInterval(HOSPODA.timer); hospodaKresli(); HOSPODA.timer = setInterval(hospodaKresli, 4000); }
+    ${reci ? `<div id="hospoda-reci" class="hospoda-reci"></div>` : ""}${zpet}`));
+  if (reci) { clearInterval(HOSPODA.timer); hospodaKresli(); HOSPODA.timer = setInterval(hospodaKresli, 4000); }
   if (!sc) mountLive(view);
   const navaz = (koren) => {
     koren.querySelectorAll("[data-go]").forEach((b) => b.onclick = () => go(b.dataset.go));
@@ -8480,10 +8685,46 @@ async function uschovaKresli(box) {
   const ok = el.querySelector("#usch-ok"); if (ok) ok.onclick = () => hotovo("uschova_vlozit", { item: el.querySelector("#usch-co").value, qty: el.querySelector("#usch-q").value });
   loadIcons(U.veci.map((v) => v.id));
 }
+// Pavel 8. 12.: regionální trh – co je v sídle levné a drahé, zprávy kupců a náklad kupeckého povozu
+const krajStitek = (x) => !x || (x > .85 && x < 1.18) ? "" : `<span class="kraj-st ${x <= .85 ? "levne" : "drahe"}" title="${esc(L([`Tady ${Math.round(x * 100)} % běžné ceny`, `${Math.round(x * 100)} % of the usual price here`]))}">${esc(x <= .85 ? L(["levné tady", "cheap here"]) : L(["drahé tady", "dear here"]))}</span>`;
+function krajPanel(K) {
+  if (!K || (!K.levne.length && !K.drahe.length && !K.zpravy.length && !K.povoz)) return "";
+  const P = K.povoz;
+  return `<details class="panel kraj-trh"${P && P.naklad.length ? " open" : ""}><summary><b>${esc(L(["Kupecké zprávy · ", "Traders' news · "]) + K.sidlo)}</b>
+      ${K.levne.length ? `<span class="kraj-st levne">${esc(L(["levné: ", "cheap: "]) + K.levne.map((x) => x.n).join(", "))}</span>` : ""}
+      ${K.drahe.length ? `<span class="kraj-st drahe">${esc(L(["drahé: ", "dear: "]) + K.drahe.map((x) => x.n).join(", "))}</span>` : ""}</summary>
+    ${K.zpravy.length ? `<ul class="kraj-zpravy">${K.zpravy.map((z) => `<li>${esc(z)}</li>`).join("")}</ul>` : ""}
+    <p class="muted small">${esc(L(["Co je někde nazbyt, je tam levné; kde chybí, tam se to dobře prodá. Výkupem a nákupem se zásoby mění a ceny se časem otočí. Tovar (suroviny, jídlo, pití, střelivo) vykoupí každý kupec za 85 % místní ceny.", "What's plentiful is cheap; where it's scarce it sells well. Trade goods sell to any merchant at 85 % of the local price."]))}</p>
+    ${P ? `<div class="kraj-vuz"><div class="spread"><h4>${esc(L(["Kupecký vůz", "Merchant wagon"]))}</h4><span class="pill">${P.nalozeno}/${P.mist}</span></div>
+      ${!P.tady ? `<p class="muted">${esc(L([`Vůz stojí v sídle ${P.kde}. Náklad prodáš, až k němu dojdeš (vlastním povozem jede s tebou).`, `The wagon stands at ${P.kde}.`]))}</p>`
+        : P.naklad.length ? `<div class="items">${P.naklad.map((i) => `<div class="item">${icon(i.id)}<div><div class="nm">${esc(i.name)} <span class="muted">× ${i.count}</span></div></div>
+          <div class="acts">${i.count > 1 ? `<label class="mnoz"><input type="range" min="1" max="${i.count}" value="${i.count}" data-mn data-cena="${i.sell}"><b>×${i.count}</b></label>` : ""}<span class="price" data-cena-txt>${esc(t("coins", i.sell * i.count))}</span>
+          <button class="btn small primary" data-vuzprodat="${esc(i.id)}"${i.sell ? "" : " disabled"}>${esc(t("sell"))}</button>
+          <button class="btn small" data-vuzvylozit="${esc(i.id)}" title="${esc(L(["Do batohu", "To backpack"]))}">${esc(L(["Vyložit", "Unload"]))}</button></div></div>`).join("")}</div>`
+        : `<p class="muted">${esc(L(["Vůz je prázdný. Tovar koupíš rovnou na vůz tlačítkem Na vůz.", "The wagon is empty."]))}</p>`}
+      ${P.tady && (P.batoh || []).length ? `<details class="pv-batoh"><summary>${esc(L(["Naložit z batohu", "Load from backpack"]))}</summary><div class="items">${P.batoh.map((i) => `<div class="item">${icon(i.id)}<div><div class="nm">${esc(i.name)} <span class="muted">× ${i.count}</span></div></div>
+          <div class="acts">${i.count > 1 ? `<label class="mnoz"><input type="range" min="1" max="${i.count}" value="${i.count}" data-mn><b>×${i.count}</b></label>` : ""}
+          <button class="btn small" data-vuznalozit="${esc(i.id)}"${P.nalozeno >= P.mist ? " disabled" : ""}>${esc(L(["Naložit", "Load"]))}</button></div></div>`).join("")}</div></details>` : ""}</div>` : ""}
+  </details>`;
+}
+function krajNapoj(box, hotovo) {
+  const kol = (b) => Number(b.closest(".item")?.querySelector("[data-mn]")?.value || 1);
+  box.querySelectorAll("[data-vuzprodat]").forEach((b) => b.onclick = () => { b.disabled = true;
+    call("povoz_prodat", { item: b.dataset.vuzprodat, count: kol(b) }).then(() => { Zvuk.sfx("mince"); hotovo(); }).catch(() => { b.disabled = false; }); });
+  box.querySelectorAll("[data-vuzvylozit]").forEach((b) => b.onclick = () => { b.disabled = true;
+    call("povoz_vylozit", { item: b.dataset.vuzvylozit, count: kol(b) }).then(() => { Zvuk.sfx("klik"); hotovo(); }).catch(() => { b.disabled = false; }); });
+  box.querySelectorAll("[data-vuznalozit]").forEach((b) => b.onclick = () => { b.disabled = true;
+    call("povoz_nalozit", { item: b.dataset.vuznalozit, count: kol(b) }).then(() => { Zvuk.sfx("klik"); hotovo(); }).catch(() => { b.disabled = false; }); });
+  box.querySelectorAll(".kraj-vuz [data-mn]").forEach((r) => r.oninput = () => { const it = r.closest(".item"); r.nextElementSibling.textContent = "×" + r.value;
+    const c = it.querySelector("[data-cena-txt]"); if (c && r.dataset.cena) c.textContent = t("coins", Number(r.dataset.cena) * Number(r.value)); });
+  const ids = [...box.querySelectorAll(".kraj-vuz [data-vuzprodat], .kraj-vuz [data-vuznalozit]")].map((b) => b.dataset.vuzprodat || b.dataset.vuznalozit);
+  if (ids.length) loadIcons(ids);
+}
+
 VIEWS.obchod = async (view) => {
   const shopId = S.arg;
   if (!shopId) { presmeruj("misto/trziste"); return; }   // 1.0-3-59: obchod bez obchodníka → tržiště
-  const u = SHOPS_UI[shopId] || { img: "mesto-trziste", say: ["", ""] };
+  const u = sidloObchodnik(shopId) || SHOPS_UI[shopId] || { img: "mesto-trziste", say: ["", ""] };   // vlákno A: v sídle místní obchodník
   const back = shopId === "Hostinský" ? "misto/hostinec" : SHOP_BRANA.includes(shopId) ? "misto/brana" : "misto/trziste";
   if (nocZavreno() && shopId !== "Hostinský" && shopId !== "Pašerák" && !SHOP_BRANA.includes(shopId)) {   // 1.0-3-98 (Pavel): v noci mají krámy zavřeno
     view.replaceChildren(h(`<div class="panel"><h3>${esc(shopId)}</h3><p>${esc(L(["Zavřeno – krám je zatlučený a všichni spí. Otevírá se ráno ve čtyři.", "Closed until four in the morning."]))}</p>
@@ -8491,7 +8732,7 @@ VIEWS.obchod = async (view) => {
     view.querySelector("[data-zpet]").onclick = () => go(back); return;
   }   // 1.0-1: Mlynář i Pašerák zpět na tržiště (s historií vždy o krok)
   const lekKde = SHOP_LEKCE[shopId] === "kovar" && S.me.origin !== "kovar" ? null : SHOP_LEKCE[shopId];   // 1.0-3-38: lekce v obchodě; 1.0-3-59: kovařina jen pro kováře
-  view.replaceChildren(h(`${sceneHead(u.img, shopId, L(u.say), true)}
+  view.replaceChildren(h(`${sceneHead(u.img, u.jm ? L(u.jm) : shopId, L(u.say), true)}
     ${S.me.on_raid ? `<div class="panel notice" style="margin:14px 0">🗺️ ${esc(t("on_raid"))}</div>` : ""}
     <div class="shoppanel" id="shop"><div class="panel empty">…</div></div>
     <p class="row"><button class="btn" id="back">← ${esc(t("back"))}</button>${lekKde ? `<button class="btn primary" id="lekce-ob">${esc(L(LEKCE_MISTR[lekKde][5]))}</button>` : ""}${shopId === "Písař" ? `<button class="btn" id="vykr">${esc(L(["Výkresy pro řemeslníky", "Plans for craftsmen"]))}</button>` : ""}</p>`));
@@ -8503,7 +8744,7 @@ VIEWS.obchod = async (view) => {
   try { data = await call("shop", { shop: shopId }); } catch { return; }
   const box = $("#shop");
   if (!box || S.arg !== shopId) return;
-  view.querySelector(".scene-cap h2").textContent = data.name;
+  view.querySelector(".scene-cap h2").textContent = u.jm ? L(u.jm) : data.name;   // vlákno A: v sídle jméno místního obchodníka
   if (shopId === "Mlynář") uschovaKresli(box);   // 1.0-3-118: pašerácká mapa – mlynářova úschova
   if (data.vztah) {   // r27-42: vztah s obchodníkem — proč je cena jiná (nebo proč s tebou nemluví)
     const V = data.vztah;
@@ -8531,6 +8772,7 @@ VIEWS.obchod = async (view) => {
     if (shopId === "Apatykář" && i.slot === "spotřební") { const h = APAT_KAT.find(([re]) => re.test(i.id)); return h ? L(h[1]) : L(["Odvary a lektvary", "Potions"]); }
     if (!jednaKat) return slotKat(i); const h = PODKAT.find(([re]) => re.test(i.name)); return h ? L(h[1]) : slotKat(i); };
   const kats = [...new Set(data.items.map(katOf))];
+  const KR = data.kraj || null, vuzTady = !!(KR && KR.povoz && KR.povoz.tady);   // Pavel 8. 12.: regionální trh a kupecký povoz
   let kat = "", q = "", barvi = "";                    // r27-6: u oděvu, pláště, zbroje a štítu se při nákupu vybírá barva
   const zvol = {};                                     // zvolená barva u zboží (rozklikávací výběr)
   const cena = (i) => i.price + (i.colors ? (i.dye_fees || {})[zvol[i.id] || "Přírodní"] || 0 : 0);   // obarvení za příplatek podle barviva
@@ -8540,14 +8782,15 @@ VIEWS.obchod = async (view) => {
   // 1.0-3-15: popisek zboží po najetí nebo klepnutí na ikonu (dobový popis, k čemu je, staty)
   const obTip = (i, inner) => { const st = (i.staty || []).map((x) => x[0]).join(" · ");
     const s2 = [i.k_cemu, st].filter(Boolean).join(" · ");
-    return i.popis || s2 ? `<span class="ob-ik" tabindex="0" role="button" data-tip-n="${esc(i.name)}" data-tip-t="${esc(i.popis || "")}" data-tip-s="${esc(s2)}">${inner}</span>` : inner; };
+    return i.popis || s2 || i.tize ? `<span class="ob-ik" tabindex="0" role="button" data-tip-n="${esc(i.name)}" data-tip-t="${esc(i.popis || "")}" data-tip-s="${esc(s2)}"${i.tize ? ` data-tip-w="${esc(i.tize)}"` : ""}>${inner}</span>` : inner; };
   const koupit = (i) => { const mx = i.level <= lvl ? Math.max(1, Math.min(20, Math.floor(S.me.coins / Math.max(1, cena(i))))) : 1;   // r27-6: posuvník u všeho zboží
     const hxv = i.colors ? i.colors[zvol[i.id] || "Přírodní"] : "";   // r27-6: zvolená barva je vidět i na ikoně zboží
     const ik = hxv ? `<span class="ikona-barva${/zbroj|štít|stit/i.test(i.slot_name || "") ? " kov" : ""}" style="--b:${hxv};--m:url('${IMG_BASE}predmety/ikony/${slugPredmetu(i.id)}.webp')">${icon(i.id)}<i></i></span>` : icon(i.id);
     return `<div class="item${i.level > lvl ? " nad-ur" : ""}">${obTip(i, ik)}
       <div><div class="nm">${esc(i.name)}${reqStitek(i)}${i.level > lvl ? `<span class="tag lock">${esc(t("from_level", i.level))}</span>` : ""}${i.objednavka ? `<span class="tag ok" title="${esc(L(["Vyprodané — obchodník ti ho objedná díky dobrému vztahu", "Sold out — ordered for you"]))}">${esc(L(["na objednávku", "to order"]))}</span>` : ""}${i.vyprodano ? `<span class="tag lock">${esc(L(["vyprodáno", "sold out"]))}</span>` : ""}</div>
       <div class="meta">${esc(i.slot_name)}${i.fx ? ` · <b class="fx">${esc(i.fx)}</b>` : ""}${i.count ? " · " + esc(t("have", i.count)) : ""}${i.sklad != null && !i.vyprodano ? " · " + esc(L(["skladem ", "in stock "]) + i.sklad) : ""}${i.tajne ? ` · <b class="kohout">${esc(L(["jen pro modrého kohouta", "for the blue rooster only"]))}</b>` : ""}</div>${statyHtml(i)}</div>
-      <div class="acts">${i.vyprodano ? "" : mnoz(Math.min(mx, i.sklad != null && !i.objednavka ? i.sklad : mx), cena(i))}<span class="price" data-cena-txt>${esc(t("coins", cena(i)))}</span>${i.sipka ? `<span class="cena-sipka ${i.sipka === "▲" ? "nahoru" : "dolu"}" title="${esc(i.sipka_proc || "")}">${i.sipka}</span>` : ""}
+      <div class="acts">${i.vyprodano ? "" : mnoz(Math.min(mx, i.sklad != null && !i.objednavka ? i.sklad : mx), cena(i))}<span class="price" data-cena-txt>${esc(t("coins", cena(i)))}</span>${i.sipka ? `<span class="cena-sipka ${i.sipka === "▲" ? "nahoru" : "dolu"}" title="${esc(i.sipka_proc || "")}">${i.sipka}</span>` : ""}${krajStitek(i.kraj_x)}
+        ${vuzTady && i.tovar && !i.vyprodano ? `<button class="btn small" data-vuz="${esc(i.id)}" title="${esc(L(["Koupit rovnou na kupecký vůz", "Buy straight onto the wagon"]))}"${cena(i) > S.me.coins ? " disabled" : ""}>${esc(L(["Na vůz", "To wagon"]))}</button>` : ""}
         <button class="btn small primary" data-buy="${esc(i.id)}"${i.colors ? ` data-barva="${esc(zvol[i.id] || "Přírodní")}"` : ""}${i.vyprodano || i.level > lvl || cena(i) > S.me.coins ? " disabled" : ""}>${esc(t("buy"))}</button></div>
       ${i.colors ? (() => { const c = zvol[i.id] || "Přírodní", hx = i.colors[c];
         return `<button class="kup-vyber${barvi === i.id ? " on" : ""}" data-barvit="${esc(i.id)}"><i${hx ? ` style="--b:${hx}"` : ` class="prirodni"`}></i>${esc(L(["Barva: ", "Colour: "]) + c)}${hx ? ` <b>+${(i.dye_fees || {})[c] || 0} gr.</b>` : ""} <span>${barvi === i.id ? "▴" : "▾ " + esc(L(["vybrat barvu", "choose"]))}</span></button>
@@ -8603,6 +8846,8 @@ VIEWS.obchod = async (view) => {
       if (!(await reqPotvrd(zb))) return;
       b.disabled = true; call("buy", { item: b.dataset.buy, count: kolik(b), shop: shopId, color: b.dataset.barva || "" })
       .then((r) => { Zvuk.sfx("mince"); toast(t("bought", r.price) + (r.count > 1 ? ` (${r.count}×)` : "")); renderNaMiste(); }).catch(() => { b.disabled = false; }); });
+    box.querySelectorAll("[data-vuz]").forEach((b) => b.onclick = () => { b.disabled = true;
+      call("povoz_koupit", { item: b.dataset.vuz, count: kolik(b) }).then(() => { Zvuk.sfx("mince"); renderNaMiste(); }).catch(() => { b.disabled = false; }); });
     box.querySelectorAll("[data-sell]").forEach((b) => b.onclick = () => {
       const n = kolik(b);
       b.disabled = true;
@@ -8624,7 +8869,7 @@ VIEWS.obchod = async (view) => {
   const grain = shopId === "Mlynář" ? ((data.mine || []).find((i) => i.id === "Obilí") || {}).count || 0 : 0;
   box.replaceChildren(h(`${shopId === "Mlynář" ? `<div class="panel notice" style="margin-bottom:12px">⚙️ ${esc(L(["Mlynář ti semele obilí na mouku za 1 groš za pytel.", "The miller grinds your grain into flour for 1 groschen a sack."]))}
       <button class="btn small primary" id="mill"${grain ? "" : " disabled"}>${esc(L(["Semlít obilí", "Grind grain"]))}${grain ? ` (${grain}×)` : ""}</button></div>` : ""}
-    <div class="panel truhla-stav obchod-stav"><div class="ob-podobizna">${IMG(u.img)}</div><div class="ts-info"><b>${esc(data.name)}</b>${u.say && L(u.say) ? `<i class="ob-rec">${esc(L(u.say))}</i>` : ""}
+    <div class="panel truhla-stav obchod-stav"><div class="ob-podobizna">${u.npc ? `<img src="${IMG_BASE}bytosti/${u.npc}-m.webp" alt="" loading="lazy" onerror="this.onerror=null;this.src='${IMG_BASE}${u.img}-m.webp'">` : IMG(u.img)}</div><div class="ts-info"><b>${esc(u.jm ? L(u.jm) : data.name)}</b>${u.say && L(u.say) ? `<i class="ob-rec">${esc(L(u.say))}</i>` : ""}
       <span>${esc(L(["Měšec: ", "Purse: "]) + t("coins", S.me.coins))}</span>${data.pokladna != null ? `<span class="dim">${esc(L(["Na výkup má ", "Buying budget "]) + t("coins", data.pokladna))}</span>` : ""}${data.smuggler ? `<span class="dim">${esc(data.night ? L(["Každou noc jiné zboží · vykupuje jen cennosti a trofeje", "New goods every night · buys only valuables and trophies"]) : L([`Pašerák tu není — přijde v noci (21–5), asi za ${Math.floor(data.opens_min / 60)} h ${data.opens_min % 60} min.`, "The smuggler comes at night (9 pm–5 am)."]))}</span>` : `<span class="dim">🔄 ${esc(t("restock", left))}</span>`}</div>
       ${data.vztah ? `<div class="ob-vztah ${esc(data.vztah.st)}" title="${esc(L(["Deník → Vztahy → Lidé ve městě", "Journal → Relationships"]))}"><small>${esc(L(["Vztah k tobě", "Attitude to you"]))}</small>
         <b>${esc(data.vztah.jm + (data.vztah.zap ? " 🔒" : ""))}</b><span class="li-body ob-hodn ${esc(data.vztah.st)}" data-hodn="${esc(L(["Vztah ", "Attitude "]) + ((data.vztah.b || 0) > 0 ? "+" : "") + (data.vztah.b || 0) + L([" (od −100 do +100)", " (−100 to +100)"]))}"><i style="left:50%;width:${Math.abs(data.vztah.b || 0) / 2}%;${(data.vztah.b || 0) < 0 ? "transform:translateX(-100%)" : ""}"></i></span><em>${esc(data.vztah.txt)}</em>${data.vztah.souper ? `<em class="ob-souper">⚔️ ${esc(data.vztah.souper)}</em>` : ""}${data.vztah.dalsi && !data.vztah.zap ? `<em class="dim">${esc(L([`do stupně ${data.vztah.dalsi.jm} chybí ${data.vztah.dalsi.chybi}`, `${data.vztah.dalsi.chybi} to ${data.vztah.dalsi.jm}`]))}</em>` : ""}</div>` : ""}
@@ -8632,6 +8877,7 @@ VIEWS.obchod = async (view) => {
       ${data.smuggler && data.tip_cena ? `<div class="row ps-tip"><button class="btn danger" id="pstip" title="${esc(L(["Pašerák prozradí nejplnější cizí truhlu — ve vloupání v hostinci bude označená ⭐", "The smuggler names the fullest chest in town"]))}">${esc(L(["🕵️ Tip na plnou truhlu · ", "🕵️ Tip on a full chest · "]) + t("coins", data.tip_cena))}</button></div>` : ""}
       <div class="row">${shopId === "Písař" && ((S.me.level || 1) >= 4 || (S.me.posta || {}).zasilky) ? `<button class="btn${(S.me.posta || {}).neprecteno || (S.me.posta || {}).zasilky ? " primary" : ""}" id="posta-sh" title="${esc(L(["Dopisy, zásilky a nabídky hráčům", "Letters and parcels"]))}">${esc(L(["Pošta", "Post"]))}${(S.me.posta || {}).neprecteno || (S.me.posta || {}).zasilky ? ` (${S.me.posta.neprecteno || S.me.posta.zasilky})` : ""}</button>` : ""}${DILNA[shopId] !== undefined ? `<button class="btn" id="oprava" title="${esc(L(["Opotřebená výbava zpět na 100 %, zušlechtění nasazené", "Worn gear back to 100 %, improve what you wear"]))}">${esc(L(["Opravit a zušlechtit", "Repair and improve"]))}</button>` : ""}
       <input class="search" id="shop-q" type="search" placeholder="${esc(t("search"))}"></div></div>
+    ${krajPanel(data.kraj)}
     <div class="obchod-prepinac${data.prebarvit || data.lecba ? " tri" : ""}" role="tablist">
       <button class="${S.shopStrana !== "prodat" && !((data.prebarvit || data.lecba) && S.shopStrana === "barvit") ? "on" : ""}" data-strana="koupit">${esc(L(["Koupit", "Buy"]))}</button>
       <button class="${S.shopStrana === "prodat" ? "on" : ""}" data-strana="prodat">${esc(L(["Prodat", "Sell"]))} <span id="mine-n2"></span></button>
@@ -8645,6 +8891,7 @@ VIEWS.obchod = async (view) => {
         <p class="muted small">${esc(L(["Každý obchodník dá nejvíc za své zboží, jinde jen polovic.", "Each merchant pays most for his own trade."]))}</p>
         <div class="items" id="shop-mine"></div></div>
     </div>`));
+  krajNapoj(box, () => renderNaMiste());
   const pst = $("#pstip"); if (pst) pst.onclick = () => { pst.disabled = true;   // 1.0-3-76: tip na plnou truhlu
     call("paserak_tip", {}).then((r) => { Zvuk.sfx("mince"); toast(noEmoji(r.text).replace(/\*\*/g, "")); S.me.coins -= data.tip_cena; render(); }).catch(() => { pst.disabled = false; }); };
   box.querySelectorAll("[data-drobna]").forEach((b) => b.onclick = () => { b.disabled = true;   // 1.0-3-38: drobná zakázka
@@ -9058,7 +9305,8 @@ function darts(view) {   // r27-4: trénink — po jedné šipce do zvolené zó
 }
 
 // --- výprava a boj (r26-2): stejná výprava jako na Discordu — text, volby i tah jdou přes server stejnou cestou
-const AREA_ART = { rataje: "rataje", kutna_hora: "kanek", nebakov: "lezeni", trosky: "malesov", sedlec: "sedlec", posazavi: "posazavi" };
+const AREA_ART = { rataje: "rataje", kutna_hora: "kanek", nebakov: "lezeni", trosky: "malesov", sedlec: "sedlec", posazavi: "posazavi",
+  haj: "sedlec-07", nahon: "sedlec-03", pastviny: "posazavi-03", hynkuv_les: "malesov-02", stola: "kanek-01", kostnice: "sedlec-20", malesov_sklepy: "malesov-06", rybniky: "sedlec-08", lom: "posazavi-30", medvedi_strane: "rataje-03", vysocka_blata: "sedlec-15", kupecka_stezka: "posazavi-02", hradiste: "sedlec-26", certova_rokle: "sedlec-28", zoldnersky_tabor: "lezeni-01", podhradi: "malesov-01", hladomorna: "malesov-04", haldy: "sedlec-19", hlubina: "kanek-02", vinice: "sedlec-01", sedlecka_blata: "posazavi-14" };   // vlákno A: výpravy sídel kraje
 const SIT_ART = { CORPSE: "sit-mrtvy-poutnik", B: "sit-prepadeni", C: "sit-past", D: "sit-hadanka", E: "sit-odpocinek", F: "sit-odpocinek",
   G: "sit-zaval", FORD: "sit-brod", H: "sit-zaval", I: "sit-noc", J: "sit-truhla-zavrena", K: "sit-obchodnik", A: "sit-truhla-otevrena",
   ROPE: "sit-brod", FERRY: "sit-brod", N: "sit-zaval", O: "sit-noc", P: "sit-obchodnik",
@@ -9066,8 +9314,16 @@ const SIT_ART = { CORPSE: "sit-mrtvy-poutnik", B: "sit-prepadeni", C: "sit-past"
   XDEZERTER: "sit-prepadeni", XOTRESY: "sit-zaval", XHOUBY: "sit-odpocinek", XVUZ: "sit-truhla-otevrena", XOLTAR: "sit-hadanka", XMLHA: "sit-noc",
   Z_ALKUIN: "sit-alkuin", Z_ZVONY: "sit-zvony", Z_SIFRA: "sit-sifra", Z_VAHY: "sit-vahy", Z_OPAT: "sit-vahy", Z_BLUDISTE: "sit-bludiste",   // r27-10: Posázaví
   Z_RELIKVIAR: "sit-relikviar", Z_STIN: "sit-stin", Z_POUSTEVNIK: "sit-hadanka", Z_DVUR: "sit-truhla-otevrena", Z_KAPLE: "sit-setkani",
-  Z_UHLIR: "sit-setkani", Z_MLYN: "sit-setkani", Z_LEZENI: "sit-prepadeni", Z_BRANA: "sit-prepadeni", Z_FINALE: "sit-vitezstvi" };
-const ENEMY_ART = [[/Setník Benedek/, "boss-setnik-benedek"], [/Rybí oko/, "boss-simon-rybi-oko"], [/Odpadlý písař/, "boss-odpadly-pisar"],
+  Z_UHLIR: "sit-setkani", Z_MLYN: "sit-setkani", Z_LEZENI: "sit-prepadeni", Z_BRANA: "sit-prepadeni", Z_FINALE: "sit-vitezstvi", XLOVCI: "sit-vrchni-lovci" };
+const ENEMY_ART = [   // vlákno A: páni míst a noví nepřátelé výprav v sídlech kraje (vypravy_kraj.OBR_BOSSU, NEPRATELE)
+  [/Pytlák\ Vojta/, "boss-pytlak-vojta"], [/Falešný\ hastrman/, "boss-falesny-hastrman"], [/Honák\ Bartoš/, "boss-honak-bartos"], [/Lovčí\ Mareš/, "boss-lovci-mares"],
+  [/Stříbrník\ Mates/, "boss-stribrnik-mates"], [/Hrobník\ Kliment/, "boss-hrobnik-kliment"], [/Žalářník\ Ondřej/, "boss-zalarnik-ondrej"], [/Rybí\ zloděj\ Šupina/, "boss-supina"],
+  [/Kameník\ Hrubeš/, "boss-kamenik-hrubes"], [/Starý\ medvěd\ Bručoun/, "boss-rozzureny-medved"], [/Pašerák\ Rákos/, "boss-paserak-rakos"], [/Lapka\ Kudrna/, "boss-lapka-kudrna"],
+  [/Hledač\ pokladů\ Šebek/, "boss-hledac-sebek"], [/Zbojník\ Rokytka/, "boss-zbojnik-rokytka"], [/Hejtman\ Hynkových\ žoldnéřů/, "boss-hejtman-hynka"], [/Výběrčí\ Pecka/, "boss-vyberci-pecka"],
+  [/Kastelán\ Bořivoj/, "boss-kastelan-borivoj"], [/Rudný\ zloděj\ Mlha/, "nepritel-nicema"], [/Krysí\ královna/, "boss-prerostla-krysa"], [/Sklepmistr\ Vavřinec/, "boss-odpadly-mnich"],
+  [/Převozník\ Dlouhán/, "boss-prevoznik-kuba"], [/Pytlák/, "nepritel-pytlak"], [/Hajný/, "nepritel-hajny"], [/Hynkův\ žoldnéř/, "nepritel-hynkuv-zoldner"],
+  [/Vykradač\ hrobů/, "nepritel-vykradac-hrobu"], [/Honák/, "nepritel-honak"], [/Divoká\ kočka/, "nepritel-divoka-kocka"],
+  [/Setník Benedek/, "boss-setnik-benedek"], [/Rybí oko/, "boss-simon-rybi-oko"], [/Odpadlý písař/, "boss-odpadly-pisar"],
   [/Hejtman Imre/, "boss-hejtman-imre"], [/Uherský žoldnéř/, "nepritel-uhersky-zoldner"], [/Černý rytíř/, "boss-cerny-rytir"], [/Dutohlav/, "boss-dutohlav"], [/Falešný kat/, "boss-falesny-kat"], [/hejtman/i, "boss-hejtman"],
   [/Krvavý kapitán/, "boss-krvavy-kapitan"], [/Krysař/, "boss-krysar"], [/Odpadlý mnich/, "boss-odpadly-mnich"], [/Polníškůdce/, "boss-polniskudce"],
   [/Přerostlá krysa/, "boss-prerostla-krysa"], [/Kuba|Převozník/, "boss-prevoznik-kuba"], [/Ješek|Purkrabí/, "boss-purkrabi-jesek"],
@@ -9077,7 +9333,8 @@ const ENEMY_ART = [[/Setník Benedek/, "boss-setnik-benedek"], [/Rybí oko/, "bo
   [/Medvěd/, "nepritel-medved"], [/Netopýr/, "nepritel-netopyr"], [/Ničema/, "nepritel-nicema"], [/Opilec/, "nepritel-opilec"],
   [/Pacholek/, "nepritel-pacholek"], [/Pašerák/, "nepritel-paserak"], [/Strážný/, "nepritel-strazny"], [/Vlk/, "nepritel-vlk"],
   [/Zbojník/, "nepritel-zbojnik"], [/Zbrojnoš/, "nepritel-zbrojnos"], [/Zloděj/, "nepritel-zlodej"],
-  [/Jelen/, "lov-jelen"], [/Srnec/, "lov-srnec"], [/Zajíc/, "lov-zajic"], [/Liška/, "lov-liska"]];
+  [/Jelen/, "lov-jelen"], [/Srnec/, "lov-srnec"], [/Zajíc/, "lov-zajic"], [/Liška/, "lov-liska"], [/Bažant/, "lov-bazant"], [/Muflon/, "lov-muflon"],
+  [/Vrchní lovčí/, "npc-vrchni-lovci"], [/Biřic/, "npc-birici"]];
 const enemyArt = (n) => (ENEMY_ART.find(([re]) => re.test(n || "")) || [0, "nepritel-zbojnik"])[1];
 /** Discord markdown → HTML (nadpisy, tučné, drobné, zmínky pryč). */
 function dmd(text) {
@@ -9106,11 +9363,24 @@ addEventListener("pointermove", (e) => {
   st.style.setProperty("--lr", Math.round(r * Math.min(1.4, Math.max(.7, b.width / 900))) + "px");
   st.classList.add("svit");
 }, { passive: true });
+// vlákno A (Pavel 8. 12.: „nezapomeň na zvuky, ambienty“): prostředí výpravy podle druhu místa
+const AMB_MISTO = { pool: ["zaby", "birds"], flooded: ["kapky", "potok"], dam: ["potok", "birds"], ferry: ["potok", "zaby"], bridge: ["potok", "birds"],
+  mill: ["potok", "birds"], church: ["church"], chapel: ["church"], chapel_ug: ["church", "kapky"], ossuary: ["kapky", "church"], monastery: ["church", "birds"],
+  stables: ["barn"], farm: ["barn", "birds"], kiln: ["fire", "forge"], camp: ["fire", "murmur"], village: ["crowd", "birds"], kitchen: ["fire", "murmur"],
+  knights_hall: ["fire", "murmur"], hall: ["fire"], gallows: ["havrani"], ruins: ["havrani"], cliff: ["wind"], tower: ["wind"], quarry: ["wind", "birds"],
+  field: ["field"], vineyard: ["field", "birds"], lair: ["forest"], nest: ["kapky"], vein: ["kapky"], pit: ["kapky"], junction: ["kapky"], collapse: ["kapky"],
+  shaft_house: ["wind"], dungeon: ["kapky"], cellar: ["kapky"], treasury: ["kapky"], armory: ["fire"], palisade_gate: ["fire", "murmur"], palisade_hole: ["forest"] };
+function vypAmbient(m) {
+  const a = m && AMB_MISTO[m.node_kind];
+  if (a) return a;
+  return m && m.under ? ["kapky"] : ["forest"];
+}
 function raidScene(m) {
   if (!m) return { img: "mesto-brana", key: "brana" };
   if (m.kampan_obr) return { img: m.kampan_obr, key: "boj" };       // 1.0-3-33: boj z dobrodružství — kulisa scény
   const pre = AREA_ART[m.location_id];
-  const img = pre && m.node_id ? `vypravy/${pre}-${String(m.node_id).padStart(2, "0")}` : "mesto-brana";
+  const img = m.node_obr ? "vypravy/" + m.node_obr                     // vlákno A: místo může mít obrázek z jiné výpravy (stejný druh krajiny)
+    : pre && m.node_id ? `vypravy/${pre}-${String(m.node_id).padStart(2, "0")}` : "mesto-brana";
   return { img, key: m.phase === "combat" ? "boj" : m.under ? "podzemi" : "vyprava" };
 }
 
@@ -9547,7 +9817,7 @@ function drawRaid(view) {
   else if (jev) { stretKonec(); jevSync(view.querySelector(".vscene"), m); }
   document.documentElement.classList.toggle("boj-jev", jev);   // Pavel: boj přes celou obrazovku jako v návrhu – horní lišta a menu se během boje schovají
   if (jev) { const telo = view.querySelector(".vyp-telo"); if (JEV_RO && telo) { JEV_RO.disconnect(); JEV_RO.observe(telo); } requestAnimationFrame(jevVejdi); } else { jevKonec(); stretKonec(); }
-  Zvuk.scene(m.under ? ["fire"] : ["forest"], { ...(S.me || {}), weather: m.weather || (S.me || {}).weather }, !!m.under);
+  Zvuk.scene(vypAmbient(m), { ...(S.me || {}), weather: m.weather || (S.me || {}).weather }, !!m.under);
   Zvuk.music(combat ? (e.boss ? "boss" : "boj") : "vyprava");
   if (RAID.panel) showRaidPanel(RAID.panel);
   wireRaid(view);
@@ -9685,7 +9955,9 @@ function vypPergamenStyl(vt) {
 // r27-4: příprava výpravy na webu — sólo i družina, lokace bez map (mapu si koupíš u písaře), obtížnost, glejt a nosič
 const VYP = { mode: "solo", loc: null, diff: null, guard: false, porter: false };
 // r27-41: náhledy a krátké popisy výprav
-const VYP_OBR = { rataje: "rataje", kutna_hora: "kanek", nebakov: "lezeni", trosky: "malesov", sedlec: "sedlec", posazavi: "posazavi" };
+const VYP_OBR = { rataje: "rataje", kutna_hora: "kanek", nebakov: "lezeni", trosky: "malesov", sedlec: "sedlec", posazavi: "posazavi",
+  haj: "sedlec-07", nahon: "sedlec-03", pastviny: "posazavi-03", hynkuv_les: "malesov-02", stola: "kanek-01", kostnice: "sedlec-20", malesov_sklepy: "malesov-06", rybniky: "sedlec-08", lom: "posazavi-30", medvedi_strane: "rataje-03", vysocka_blata: "sedlec-15", kupecka_stezka: "posazavi-02", hradiste: "sedlec-26", certova_rokle: "sedlec-28", zoldnersky_tabor: "lezeni-01", podhradi: "malesov-01", hladomorna: "malesov-04", haldy: "sedlec-19", hlubina: "kanek-02", vinice: "sedlec-01", sedlecka_blata: "posazavi-14" };
+const vypNahled = (id) => /-\d\d$/.test(VYP_OBR[id]) ? VYP_OBR[id] : VYP_OBR[id] + "-01";   // vlákno A: výpravy sídel mají náhled z knihovny
 const VYP_POPIS = {
   rataje: ["Lesy plné zvěře a lapků. Lov, byliny a zbojnický tábor — ideální první výprava.", "Woods full of game and bandits."],
   kutna_hora: ["Opuštěné štoly pod Kaňkem. Tma, závaly, krysy a havířské poklady — vezmi si světlo.", "Abandoned mine shafts."],
@@ -9693,6 +9965,27 @@ const VYP_POPIS = {
   trosky: ["Hrad Malešov a podhradí. Stráže, sklepení a purkrabí Ješek.", "Malešov castle."],
   sedlec: ["Velká výprava přes celé panství: tábořiště, stopy a příběh o ukradeném stříbře.", "A great expedition across the estate."],
   posazavi: ["Rozsáhlá výprava ke Sázavskému klášteru: hádanky, šifry a hlaholská kniha.", "A vast expedition to Sázava monastery."],
+  haj: ["Malý háj za vsí: pytláci, vlci a stará myslivna. Krátká výprava pro začátečníky.", "Háj za Miškovicemi"],
+  nahon: ["Náhon, rybník a hluboký les. Mlynáři se bojí hastrmana – kdo se za ním skrývá?", "Mlýnský náhon a Vysocké lesy"],
+  pastviny: ["Pastviny, ohrady a salaš. Z Bylan mizí dobytek – stopy vedou k brodu a dál.", "Dobytčí stezky u Bylan"],
+  hynkuv_les: ["Obora loupeživého rytíře Hynka. Lovecký zámeček, skrýše a jeho lovčí Mareš.", "Lesy pána Hynka"],
+  stola: ["Opuštěná štola, kterou zalila voda. Někdo v ní dál potají těží stříbro. Vezmi si světlo.", "Zatopená štola pod Grundem"],
+  kostnice: ["Pod hřbitovní kaplí se kradou milodary i hroby. Kostnice, krypty a tajné chodby.", "Kostnice a krypty Sedlce"],
+  malesov_sklepy: ["Pod tvrzí Ješka Černého jsou kobky, zbrojnice a pokladnice. Hlídá je žalářník Ondřej.", "Sklepy a kobky tvrze Malešov"],
+  rybniky: ["Soustava rybníků s hrázemi a rákosím. Rybaření, kachny a zloději ryb.", "Miškovické rybníky"],
+  lom: ["Starý lom a jeskyně ve skále. Kámen, ruda a byliny na stráních – a parta, co se tu schovává.", "Opuštěný lom u Miškovic"],
+  medvedi_strane: ["Lovecká výprava do strmých strání nad Vysokou. Jeleni, kanci a medvěd, kterého se bojí celá ves.", "Medvědí stráně"],
+  vysocka_blata: ["Mlžná blata, povalové chodníky a vzácné byliny. Pašeráci tu znají každý suchý kámen.", "Vysocká blata"],
+  kupecka_stezka: ["Stezka, po které jezdí kupci na bylanský trh. Rozbité vozy, krčma u cesty a lapkové v zálohách.", "Kupecká stezka u Bylan"],
+  hradiste: ["Valy pohanského hradiště, zarostlé ruiny a hádanky vyryté do kamene. Kdo je rozluští, najde poklad.", "Staré hradiště u Bylan"],
+  certova_rokle: ["Hluboká rokle se skalami a jeskyněmi. Lezení, lávky nad propastí a zbojnické doupě.", "Čertova rokle pod Suchdolem"],
+  zoldnersky_tabor: ["Hynek Ostrý tu cvičí žoldnéře na nájezdy. Stany, hlídky, zbrojnice a hejtman, který neodpouští.", "Žoldnéřský tábor pod Suchdolem"],
+  podhradi: ["Krčmy, sklady a stáje pod tvrzí. V noci se tu pašuje, krade a vybírá výpalné pro Ješka.", "Malešovské podhradí v noci"],
+  hladomorna: ["Nejtěžší výprava kraje: hladomorna, ochozy a věž, kde sídlí Ješkův kastelán.", "Hladomorna a věž Malešova"],
+  haldy: ["Haldy hlušiny, prádla rudy a hutě. Kdo umí kopat, najde, co havíři přehlédli.", "Haldy a struskoviště Grundu"],
+  hlubina: ["Nejhlubší patro dolu, kam se už léta nefáralo. Podzemní jezera, závaly a krysy velké jako psi.", "Hlubina pod Kaňkem"],
+  vinice: ["Vinice na stráni, lisovna a klášterní sklepy. Víno mizí a sklepmistr dělá, že nic neví.", "Klášterní vinice a sklepy"],
+  sedlecka_blata: ["Zatopená blata u Labe, převozy a ostrůvky. Pašeráci vozí zboží kolem mýta.", "Blata u Sedlce"],
 };
 function drawRaidSetup(view, st) {
   const locs = [...(st.locations || [])];   // r27-6: tábořiště se vybírají až u velké výpravy (ne jako zvláštní lokace)
@@ -9714,7 +10007,7 @@ function drawRaidSetup(view, st) {
     const lo = Math.min(...P.map((p) => p[0])), hi = Math.max(...P.map((p) => p[1])), lv = (S.me && S.me.level) || st.level || 1;
     const cl = lv > hi ? "pod" : lv < lo ? "nad" : "pro";
     return `<span class="vp-pasmo-obl ${cl}"><b>${esc(L(["úr. ", "lvl "]) + lo + "–" + hi)}</b>${esc(cl === "pod" ? L(["pod tebe", "below you"]) : cl === "nad" ? L(["nad tebe", "above you"]) : L(["pro tebe", "for you"]))}</span>`; };
-  view.replaceChildren(h(`${sceneHead("mesto-brana", L(["Městská brána", "Town gate"]), L(["Strážný: „Kam to bude, na stezky?“", "Guard: \"Off to the trails, then?\""]))}
+  view.replaceChildren(h(`${(jeVSidle() ? sceneHead(PLACES[S.me.sidlo].img, L(["Cesta za vsí", "The road out"]), L(["U kříže se cesta dělí – kam to bude?", "The road splits at the cross – where to?"])) : sceneHead("mesto-brana", L(["Městská brána", "Town gate"]), L(["Strážný: „Kam to bude, na stezky?“", "Guard: \"Off to the trails, then?\""])))}
     ${lob.length ? `<div class="panel vyp-druziny"><h3>${esc(L(["Družiny, které čekají na společníky", "Parties looking for members"]))}</h3>
       <div class="druziny">${lob.map((d) => `<div class="druzina"><div><b>${esc(d.location)}</b><small>${esc(d.difficulty)}${d.guard ? " · " + L(["s glejtem", "with writ"]) : ""}${d.hunt ? " · " + L(["po stopách", "tracking"]) : ""}</small>
         <p>${esc(d.members.join(", "))} <span class="muted">(${d.members.length}/${d.cap})</span></p>${druzinaInfo(d.druzina)}</div>
@@ -9728,10 +10021,10 @@ function drawRaidSetup(view, st) {
       <div class="vp-krok"><span class="vp-c">2</span><b>${esc(L(["Kam", "Where"]))}</b><small class="muted">${esc(L(["Mapu oblasti si kup u písaře — na cestě se hodí.", "Buy the area map from the scribe."]))}</small></div>
       ${(() => {   // r27-6: lokace po skupinách — Nováček na stezce / Zkušený na stezce
         const karta = (l) => l.zamceno ? `<div class="vp-volba vp-lok zamcena" title="${esc(L([`Otevře se od úrovně ${l.zamceno}`, `Opens at level ${l.zamceno}`]))}">
-          ${VYP_OBR[l.id] ? `<span class="vl-obr">${IMG("vypravy/" + VYP_OBR[l.id] + "-01")}</span>` : ""}
+          ${VYP_OBR[l.id] ? `<span class="vl-obr">${IMG("vypravy/" + vypNahled(l.id))}</span>` : ""}
           <span class="vl-txt"><b>🔒 ${esc(l.name)}</b><small>${esc(L(["otevře se od úrovně ", "opens at level "]) + l.zamceno)}</small></span></div>`   // 1.0-3-59: výpravy se odemykají postupně
           : `<button class="vp-volba vp-lok${String(VYP.loc || "").split("@")[0] === l.id ? " on" : ""}${st.level && l.level > st.level ? " tezke" : ""}" data-loc="${esc(l.id)}">
-          ${VYP_OBR[l.id] ? `<span class="vl-obr">${IMG("vypravy/" + VYP_OBR[l.id] + "-01")}</span>` : ""}
+          ${VYP_OBR[l.id] ? `<span class="vl-obr">${IMG("vypravy/" + vypNahled(l.id))}</span>` : ""}
           <span class="vl-txt"><b>${esc(l.name)}</b>${pasmoOblasti(l)}<small>${esc(l.biome)}${l.camp ? "" : " · " + L(["od úrovně ", "level "]) + l.level}${l.places ? " · " + l.places + L([" míst", " places"]) : ""}</small>
           ${VYP_POPIS[l.id] ? `<em class="vl-popis">${esc(L(VYP_POPIS[l.id]))}</em>` : ""}</span></button>`;
         const T = st.tiers || [{ id: "vse", name: "", desc: "", keys: locs.map((l) => l.id) }];
@@ -9830,7 +10123,7 @@ function vypListy(view) {
 
 // r27-4: družina před vyražením — nastavení, role, pozvání hráče, vyrazit
 function drawLobby(view, m) {
-  view.replaceChildren(h(`${sceneHead("mesto-brana", L(["Družina #", "Party #"]) + m.id + " · " + m.location, m.difficulty || "")}
+  view.replaceChildren(h(`${sceneHead(jeVSidle() ? PLACES[S.me.sidlo].img : "mesto-brana", L(["Družina #", "Party #"]) + m.id + " · " + m.location, m.difficulty || "")}
     <div class="panel vyp-lobby"><article class="vyp-pergamen"><div class="vtext">${dmd(m.content)}</div></article>
       ${controlsHtml(m.controls)}
       ${m.member && (m.players || []).length ? `<div class="row pozvat"><select id="lob-pozvat"><option value="">${esc(L(["Pozvat hráče…", "Invite a player…"]))}</option>
@@ -10579,7 +10872,7 @@ if (S.token) enterGame(); else showLogin();
 // Páčení zámků, rybaření a lov — kreslené a animované. Stav posílá server (op "mini"), akce jdou stejnými tlačítky jako na Discordu,
 // takže pravidla i výsledky jsou všude stejné; web jen nemusí čekat na tlačítka a zprávy.
 const MINI = { st: null, kind: null, ctx: null, el: null, poll: 0, busy: false, sel: 5, inAct: false, prev: null, last: 0 };
-const MINI_ANIMAL = { "Zajíc": "zajic", "Liška": "liska", "Srnec": "srnec", "Divočák": "divocak", "Jelen": "jelen", "Vlk": "vlk" };
+const MINI_ANIMAL = { "Zajíc": "zajic", "Liška": "liska", "Srnec": "srnec", "Divočák": "divocak", "Jelen": "jelen", "Vlk": "vlk", "Bažant": "bazant", "Muflon": "muflon", "Medvěd": "medved" };
 const FEEL_TXT = { hot: ["horko — hned vedle", "hot — right next to it"], warm: ["teplo — blízko (2–3)", "warm — close (2–3)"], cold: ["zima — daleko (4+)", "cold — far (4+)"] };
 
 function miniKind(mini, panel) {
@@ -11130,6 +11423,7 @@ function miniLov() {
           vedle: (proc) => lovVedle(proc === "brzy" ? L(["Ještě ne — počkej, až se natočí bokem (muška zčervená).", "Not yet — wait until it turns broadside."])
             : L(["Mimo zvíře — tětivu jsi povolil. Pusť, až muška sedne na tělo.", "Off target — you eased the string."])),
           sfx: (n) => Zvuk.sfx(n),
+          predem: (n) => Zvuk.predem(n),
         });
         if (LOV3.host !== host) { sc.znic(); return; }
         LOV3.scena = sc;
@@ -11643,3 +11937,431 @@ async function dumAkce(data) {
   try { const x = await call("dum_akce", { data }); DUM.klic = ""; dumPrijmi(x.dum); }
   catch { /* chyba */ } finally { DUM.busy = false; }
 }
+
+// vlákno A (Pavel 8. 12. 2026): Miškovice – startovní vesnice kraje. Jen základní služby (zboží s cenovým stropem hlídá server, svet.ZBOZI);
+// to nejlepší a všechno pohromadě je až v Kutné Hoře.
+PLACES.miskovice = { sidlo: "miskovice", img: "scena/miskovice/obraz", n: ["Miškovice", "Miškovice"], say: ["Náves voní kouřem z kovárny a čerstvým chlebem.", "The green smells of forge smoke and fresh bread."],
+  scena: { dir: "scena/miskovice/", okraj: [0, 6], noc: false, body: [
+    { id: "rychtar", n: ["Rychtář Vavřinec", "Vavřinec the reeve"], x: 5.193, y: 33.667, w: 16.617, h: 59.889, say: ["„Ve vsi je klid, dokud se dodržuje právo. Práce se pro šikovné ruce najde vždycky.“", "\"The village is quiet while the law is kept. There's always work for skilled hands.\""], vol: ["go:vyhlasky", "panel:fine"] },
+    { id: "krcmar", n: ["Krčmář Bárta", "Bárta the taverner"], x: 20.772, y: 31.778, w: 11.202, h: 18.444, say: ["„Polívka je teplá a pivo studené. Lepší krčmu do Hory nenajdeš.“", "\"Hot soup, cold beer. No better tavern till Kutná Hora.\""], vol: ["go:obchod/Hostinský", "go:napoje", "panel:lodging"] },
+    { id: "kovar", n: ["Kovář Mikuláš", "Mikuláš the smith"], x: 38.576, y: 33.222, w: 8.383, h: 13.556, say: ["„Podkovy, sekery, nože. Na meče pro pány si dojdi do Hory.“", "\"Horseshoes, axes, knives. Lords' swords you'll find in Kutná Hora.\""], vol: ["go:obchod/Kovář"] },
+    { id: "bylinkarka", n: ["Bylinkářka Dorota", "Dorota the herb woman"], x: 57.938, y: 42.444, w: 12.389, h: 13.222, say: ["„Heřmánek na žaludek, měsíček na rány. Co tě bolí, holoubku?“", "\"Chamomile for the belly, marigold for wounds. What ails you, dove?\""], vol: ["go:obchod/Apatykář"] },
+    { id: "zbrojir", n: ["Potulný zbrojíř Hron", "Hron the travelling armourer"], x: 45.846, y: 45.0, w: 22.404, h: 24.889, say: ["„Prošívanice, čepice, štíty. Nic pro pány – ale hlavu ti to podrží.“", "\"Gambesons, caps, shields. Nothing lordly – but it'll keep your head on.\""], vol: ["go:obchod/Zbrojíř"] },
+    { id: "cesta", n: ["Cesta za vsí", "The road out"], x: 75.668, y: 32.556, w: 22.329, h: 24.778, say: ["U kříže se cesta dělí. Jedna vede do lesů, druhá dál do kraje.", "At the wayside cross the road splits – to the woods, or on across the region."], vol: ["go:kraj", "go:vyprava"] },
+  ] },
+  opts: [
+    { go: "vyhlasky", ic: "📯", obr: "domov/nahled-radnice-vyhlasky", n: ["Práce od rychtáře", "Work from the reeve"], d: ["Úkoly za groše, předměty a pověst", "Tasks for coin, items and renown"] },
+    { panel: "fine", ic: "⚖️", obr: "domov/nahled-rychtar-pokuty", n: ["Hledanost a vykoupení", "Bounties and buy-out"], d: ["Vykoupit se z hledanosti, kdo je hledaný", "Pay fines, who is wanted"] },
+    { go: "obchod/Hostinský", ic: "🍺", obr: "scena/hostinec/n-obcerstveni", n: ["Jídlo a pití", "Food and drink"], d: ["Chléb, polévka, pivo – nic zvláštního", "Bread, soup, beer – nothing fancy"] },
+    { go: "napoje", ic: "🍻", obr: "scena/hostinec/n-nalit", n: ["Nalít si", "Have a drink"], d: ["Pivo, víno, kořalka · pozvat hráče", "Beer, wine, spirits · treat a player"] },
+    { panel: "lodging", ic: "🛏️", obr: "mesto-pokoj", n: ["Nocleh na seníku", "A bed in the hayloft"], d: ["Vyspat se do sytosti", "Sleep until rested"] },
+    { go: "obchod/Kovář", ic: "⚒️", obr: "mesto-kovar", n: ["Kovárna", "Smithy"], d: ["Nářadí a jednoduché zbraně, opravy", "Tools, simple weapons, repairs"] },
+    { go: "obchod/Zbrojíř", ic: "🛡️", obr: "mesto-zbrojir", n: ["Základní zbroj", "Basic armour"], d: ["Čepice, kukly, dřevěné štíty a levné zbroje", "Caps, coifs, wooden shields, cheap armour"] },
+    { go: "obchod/Apatykář", ic: "🌿", obr: "mesto-apatykar", n: ["Byliny a masti", "Herbs and salves"], d: ["Čaje, obvazy a hojivé masti", "Teas, bandages and salves"] },
+    { go: "kraj", ic: "🧭", obr: "kraj/mapa", n: ["Mapa kraje", "Map of the region"], d: ["Kam vedou cesty a jak je to daleko", "Where the roads lead and how far"] },
+    { go: "obleh", ic: "⚔️", obr: "situace/sit-obleh", n: ["Obléhání", "Sieges"], d: ["Vaše bratrstvo bojuje o hradby – zapoj se", "Your brotherhood fights for walls – join in"], when: (me) => (me.obleh_n || 0) > 0 },
+    { go: "vyprava", ic: "🗺️", obr: "vypravy/rataje-01", n: ["Výprava", "Expedition"], d: ["Do okolních lesů – sám nebo s družinou", "Into the woods – alone or with a party"] },
+  ] };
+// vlákno A (Pavel 8. 12.): stáj na Malešově – koupě vlastního koně (jezdí se zdarma, týdně ustájení jako za povoz)
+VIEWS.staj = async (view) => {
+  const p = PLACES[S.me.sidlo] || {}, b = ((p.scena || {}).body || []).find((x) => x.vol.includes("go:staj")) || { n: ["Stájník", "Groom"], say: ["", ""] };
+  view.replaceChildren(h(`${sceneHead(p.img || "mesto-zverinec", L(b.n), L(b.say), true)}
+    <div id="staj-box"><div class="panel empty">…</div></div>
+    <p><button class="btn" data-go="mesto">← ${esc(t("back"))}</button></p>`));
+  mountLive(view);
+  view.querySelector("[data-go]").onclick = () => go("mesto");
+  let r; try { r = await call("kraj", {}); } catch { return; }
+  const box = $("#staj-box"); if (!box) return;
+  const k = r.kun || {};
+  const nelze = !k.tady ? L(["Koně prodávají jen tady na Malešově.", "Horses are sold only at Malešov."]) : S.me.level < k.uroven ? L([`Koně ti stájník prodá až od úrovně ${k.uroven}.`, `Sold from level ${k.uroven}.`]) : S.me.coins < k.cena ? L(["Nemáš dost grošů.", "Not enough coin."]) : "";
+  box.innerHTML = `<article class="panel povoz-karta${k.ma ? " mas" : ""}">
+    <div class="pv-obr staj-obr"><img src="${IMG_BASE}scena/malesov/staj.webp" alt=""></div>
+    <div class="pv-text"><h3>${esc(L(["Jezdecký kůň", "Riding horse"]))}</h3>
+      <ul class="pv-vyhody"><li>${esc(L(["Po kraji jezdíš na koni zdarma – nejrychleji, jak to jde.", "Ride across the region for free – the fastest way."]))}</li>
+        <li>${esc(L(["Bez vlastního koně si ho můžeš jen půjčit za groše.", "Without your own you can only hire one."]))}</li>
+        <li>${esc(L(["Ustájení stojí každý týden 20 grošů (výdaje u rychtáře). Když nezaplatíš, kůň stojí ve stáji.", "Stabling costs 20 coins a week."]))}</li></ul>
+      ${k.ma ? `<p class="tag ok">${esc(k.dluh ? L(["Kůň je tvůj, ale stojí ve stáji – zaplať ustájení.", "Yours, but held until you pay stabling."]) : L(["Kůň je tvůj.", "The horse is yours."]))}</p>`
+        : `<div class="pv-koupit"><span class="price">${esc(t("coins", k.cena))}</span><button class="btn primary" id="kun-koupit"${nelze ? " disabled" : ""}>${esc(L(["Koupit koně", "Buy the horse"]))}</button>
+          ${nelze ? `<small class="muted">${esc(nelze)}</small>` : ""}</div>`}</div></article>`;
+  const kb = $("#kun-koupit");
+  if (kb) kb.onclick = async () => { try { const x = await call("kun_koupit", {}); if (x.me) setMe(x.me); Zvuk.sfx("mince"); render(); } catch { /* chyba ukáže call */ } };
+};
+// vlákno A (Pavel 8. 12.): Sedlec – cisterciácký klášter. Šafář, písař, špitál, klášterní pivovar, poutníci u studny.
+PLACES.sedlec = { sidlo: "sedlec", img: "scena/sedlec/obraz", n: ["Sedlec", "Sedlec"], say: ["Nad nádvořím zvoní klášterní zvon a z pivovaru voní slad.", "The monastery bell rings and malt smells from the brewery."],
+  scena: { dir: "scena/sedlec/", okraj: [0, 6], noc: false, body: [
+    { id: "safar", n: ["Bratr šafář Augustin", "Brother Augustin the steward"], x: 2.151, y: 38.111, w: 14.54, h: 58.222, say: ["„Klášter potřebuje pilné ruce. Kdo poctivě slouží, toho opat odmění.“", "\"The abbey needs willing hands.\""], vol: ["go:vyhlasky", "panel:fine"] },
+    { id: "pisar", n: ["Bratr písař Řehoř", "Brother Řehoř the scribe"], x: 15.134, y: 18.889, w: 13.205, h: 39.111, say: ["„Mapy, knihy a opisy. Ve skriptoriu najdeš, co jinde ani neznají.“", "\"Maps, books and copies.\""], vol: ["go:obchod/Písař"] },
+    { id: "spital", n: ["Bratr ranhojič Benedikt", "Brother Benedikt the infirmarer"], x: 35.534, y: 28.889, w: 16.543, h: 33.444, say: ["„Odvary, masti a obvazy. A když je zle, pomodlíme se za tebe.“", "\"Draughts, salves and bandages – and a prayer.\""], vol: ["go:obchod/Apatykář", "act:pray:uzdraveni"] },
+    { id: "pivovar", n: ["Sládek bratr Jakub", "Brother Jakub the brewer"], x: 51.855, y: 29.889, w: 22.478, h: 32.556, say: ["„Klášterní pivo, nejlepší v kraji. Za groš ti natočím.“", "\"Abbey beer, the best in the region.\""], vol: ["go:obchod/Hostinský", "go:napoje", "panel:lodging"] },
+    { id: "poutnici", n: ["Poutníci u studny", "Pilgrims at the well"], x: 47.404, y: 52.111, w: 49.926, h: 41.444, say: ["Poutníci si vyprávějí o kostnici, o ztraceném stříbrném voze a o cestách k Sázavě.", "Pilgrims tell of the ossuary, the lost silver cart and the roads to the Sázava."], vol: ["go:vyprava"] },
+    { id: "brana", n: ["Klášterní brána", "Monastery gate"], x: 82.344, y: 3.222, w: 17.656, h: 50.333, say: ["Za branou vede cesta polem ke Kutné Hoře.", "Beyond the gate the road crosses the fields to Kutná Hora."], vol: ["go:kraj"] },
+  ] },
+  opts: [
+    { go: "vyhlasky", ic: "📯", obr: "domov/nahled-radnice-vyhlasky", n: ["Služba klášteru", "Service to the abbey"], d: ["Úkoly za groše, předměty a pověst", "Tasks for coin, items and renown"] },
+    { panel: "fine", ic: "⚖️", obr: "domov/nahled-rychtar-pokuty", n: ["Hledanost a vykoupení", "Bounties and buy-out"], d: ["Vykoupit se z hledanosti, kdo je hledaný", "Pay fines, who is wanted"] },
+    { go: "obchod/Písař", ic: "📜", obr: "mesto-pisar", n: ["Skriptorium", "Scriptorium"], d: ["Mapy, knihy a recepty", "Maps, books and recipes"] },
+    { go: "obchod/Apatykář", ic: "🌿", obr: "mesto-apatykar", n: ["Špitál", "Infirmary"], d: ["Odvary, masti a obvazy", "Draughts, salves and bandages"] },
+    { act: "pray:uzdraveni", ic: "❤️", obr: "domov/nahled-chram-uzdraveni", n: ["Modlitba za uzdravení", "Prayer for healing"], d: ["+25 % životů hned", "+25% health now"] },
+    { go: "obchod/Hostinský", ic: "🍺", obr: "scena/hostinec/n-obcerstveni", n: ["Klášterní pivovar", "Abbey brewery"], d: ["Pivo, chléb a sýr od bratří", "Beer, bread and cheese"] },
+    { go: "napoje", ic: "🍻", obr: "scena/hostinec/n-nalit", n: ["Nalít si", "Have a drink"], d: ["Pivo, víno, kořalka · pozvat hráče", "Beer, wine, spirits · treat a player"] },
+    { panel: "lodging", ic: "🛏️", obr: "mesto-pokoj", n: ["Nocleh v poutnickém domě", "A bed in the pilgrims' house"], d: ["Vyspat se do sytosti", "Sleep until rested"] },
+    { go: "kraj", ic: "🧭", obr: "kraj/mapa", n: ["Mapa kraje", "Map of the region"], d: ["Kam vedou cesty a jak je to daleko", "Where the roads lead and how far"] },
+    { go: "vyprava", ic: "🗺️", obr: "vypravy/sedlec-01", n: ["Výprava", "Expedition"], d: ["Sedlecké panství a Posázaví – sám nebo s družinou", "The Sedlec estate and the Sázava – alone or with a party"] },
+  ] };
+// vlákno A (Pavel 8. 12.): Grund – hornická osada u Kutné Hory. Perkmistr, kovář, bylinkářka, havířská krčma, štola.
+PLACES.grund = { sidlo: "grund", img: "scena/grund/obraz", n: ["Grund", "Grund"], say: ["Skřípou rumpály, z hutí se valí kouř a z krčmy je slyšet havířský zpěv.", "Winches creak, the smelters smoke and miners sing in the tavern."],
+  scena: { dir: "scena/grund/", okraj: [0, 6], noc: false, body: [
+    { id: "perkmistr", n: ["Perkmistr Lukáš", "Lukáš the mine master"], x: 0.0, y: 36.556, w: 17.953, h: 63.444, say: ["„Zdař Bůh. Kdo chce dolů, potřebuje povolení – a kdo chce práci, ten ji u mě najde.“", "\"Good luck below. Want work? I have plenty.\""], vol: ["go:vyhlasky", "panel:fine"] },
+    { id: "kovar", n: ["Kovář Šimon", "Šimon the smith"], x: 0.0, y: 13.333, w: 39.466, h: 66.889, say: ["„Krumpáče, želízka a klíny. A když se ti zlomí meč, spravím i ten.“", "\"Picks, wedges, and I'll mend your sword too.\""], vol: ["go:obchod/Kovář"] },
+    { id: "bylinkarka", n: ["Bába Ludmila", "Old Ludmila"], x: 31.973, y: 31.667, w: 23.442, h: 39.667, say: ["„Havíři mají plíce plné prachu a ruce plné ran. Na všechno mám bylinku.“", "\"Miners have dusty lungs and torn hands. I have herbs for all.\""], vol: ["go:obchod/Apatykář"] },
+    { id: "krcma", n: ["Krčmář Kryštof", "Kryštof the taverner"], x: 50.371, y: 30.556, w: 35.831, h: 44.111, say: ["„Po šichtě pivo, po pivu písnička. Havíři platí stříbrem – ty můžeš groši.“", "\"Beer after the shift. Miners pay in silver.\""], vol: ["go:obchod/Hostinský", "go:napoje", "panel:lodging"] },
+    { id: "stola", n: ["Štola", "The adit"], x: 81.157, y: 38.778, w: 15.43, h: 29.222, say: ["Ze štoly táhne chlad a vyjíždějí vozíky s rudou. Dolů jen s horním povolením.", "Cold air and ore carts. Only with a permit."], vol: ["go:dul"] },
+    { id: "cesta", n: ["Cesta do Hory", "Road to Kutná Hora"], x: 85.237, y: 13.222, w: 14.763, h: 37.0, say: ["Za haldami se cesta stáčí ke Kutné Hoře a dál do kraje.", "Past the spoil heaps the road bends to Kutná Hora."], vol: ["go:kraj", "go:vyprava"] },
+  ] },
+  opts: [
+    { go: "vyhlasky", ic: "📯", obr: "domov/nahled-radnice-vyhlasky", n: ["Práce od perkmistra", "Work from the mine master"], d: ["Úkoly za groše, předměty a pověst", "Tasks for coin, items and renown"] },
+    { panel: "fine", ic: "⚖️", obr: "domov/nahled-rychtar-pokuty", n: ["Hledanost a vykoupení", "Bounties and buy-out"], d: ["Vykoupit se z hledanosti, kdo je hledaný", "Pay fines, who is wanted"] },
+    { go: "dul", ic: "⛏️", obr: "domov/nahled-dul-tezba", n: ["Těžit ve štole", "Mine the shaft"], d: ["Šichta s krumpáčem – jen s horním povolením", "A shift with a pick – permit required"] },
+    { go: "obchod/Kovář", ic: "⚒️", obr: "mesto-kovar", n: ["Kovárna", "Smithy"], d: ["Krumpáče, nářadí, zbraně a opravy", "Picks, tools, weapons, repairs"] },
+    { go: "obchod/Apatykář", ic: "🌿", obr: "mesto-apatykar", n: ["Bylinkářka", "Herb woman"], d: ["Obvazy, odvary a masti", "Bandages, draughts and salves"] },
+    { go: "obchod/Hostinský", ic: "🍺", obr: "scena/hostinec/n-obcerstveni", n: ["Jídlo a pití", "Food and drink"], d: ["Havířská polévka a pivo", "Miners' soup and beer"] },
+    { go: "napoje", ic: "🍻", obr: "scena/hostinec/n-nalit", n: ["Nalít si", "Have a drink"], d: ["Pivo, víno, kořalka · pozvat hráče", "Beer, wine, spirits · treat a player"] },
+    { panel: "lodging", ic: "🛏️", obr: "mesto-pokoj", n: ["Nocleh v havířské boudě", "A bunk in the miners' hut"], d: ["Vyspat se do sytosti", "Sleep until rested"] },
+    { go: "kraj", ic: "🧭", obr: "kraj/mapa", n: ["Mapa kraje", "Map of the region"], d: ["Kam vedou cesty a jak je to daleko", "Where the roads lead and how far"] },
+    { go: "vyprava", ic: "🗺️", obr: "vypravy/kanek-01", n: ["Výprava", "Expedition"], d: ["Do dolů a hald – sám nebo s družinou", "Into the mines and heaps – alone or with a party"] },
+  ] };
+// vlákno A (Pavel 8. 12.): Vysoká – ves s mlýnem a rybníkem v hlubokých lesích (panství Suchdol). Mlynář, lovec, dřevorubec, krčma.
+PLACES.vysoka = { sidlo: "vysoka", img: "scena/vysoka/obraz", n: ["Vysoká", "Vysoká"], say: ["Klape mlýnské kolo, nad rybníkem se kouří a z lesa je slyšet sekeru.", "The mill wheel clatters, mist hangs over the pond and an axe rings in the woods."],
+  scena: { dir: "scena/vysoka/", okraj: [0, 6], noc: false, body: [
+    { id: "rychtar", n: ["Rychtář Bohuš", "Bohuš the reeve"], x: 1.039, y: 39.0, w: 15.208, h: 54.333, say: ["„Vysoká patří pod Suchdol. Lesy jsou plné zvěře – a pytláky pán nemá rád.“", "\"Vysoká answers to Suchdol. The woods are full of game – and the lord hates poachers.\""], vol: ["go:vyhlasky", "panel:fine"] },
+    { id: "mlyn", n: ["Mlynář Hroch", "Hroch the miller"], x: 2.151, y: 11.0, w: 32.122, h: 44.778, say: ["„Obilí sem, mouka tam. A u mě si můžeš nechat i věci, než se vrátíš z lesa.“", "\"Grain in, flour out.\""], vol: ["go:obchod/Mlynář"] },
+    { id: "krcma", n: ["Krčmář Petr", "Petr the taverner"], x: 33.68, y: 22.111, w: 30.193, h: 33.667, say: ["„Pstruh z rybníka a pivo ze sklepa. Kdo přijde z lesa, ten má hlad.“", "\"Trout from the pond and beer from the cellar.\""], vol: ["go:obchod/Hostinský", "go:napoje", "panel:lodging"] },
+    { id: "lovec", n: ["Lovec Jíra", "Jíra the huntsman"], x: 58.531, y: 37.667, w: 15.059, h: 26.444, say: ["„Luk, šípy a dobrý pes. Víc do lesa nepotřebuješ – snad jen štěstí.“", "\"A bow, arrows and a good dog. And a little luck.\""], vol: ["go:obchod/Střelmistr"] },
+    { id: "drevorubec", n: ["Dřevorubec Vácslav", "Vácslav the woodcutter"], x: 74.11, y: 39.889, w: 16.469, h: 22.556, say: ["„Bukové na oheň, smrkové na stavbu. A sekeru ti taky prodám.“", "\"Beech to burn, spruce to build. I'll sell you an axe too.\""], vol: ["go:obchod/Dřevorubec"] },
+    { id: "cesta", n: ["Lesní cesta", "Forest path"], x: 82.27, y: 26.556, w: 17.73, h: 34.222, say: ["Cesta vede do hlubokých lesů – a dál k Suchdolu a do kraje.", "The path leads into the deep woods – and on to Suchdol and the region."], vol: ["go:kraj", "go:vyprava"] },
+  ] },
+  opts: [
+    { go: "vyhlasky", ic: "📯", obr: "domov/nahled-radnice-vyhlasky", n: ["Práce od rychtáře", "Work from the reeve"], d: ["Úkoly za groše, předměty a pověst", "Tasks for coin, items and renown"] },
+    { panel: "fine", ic: "⚖️", obr: "domov/nahled-rychtar-pokuty", n: ["Hledanost a vykoupení", "Bounties and buy-out"], d: ["Vykoupit se z hledanosti, kdo je hledaný", "Pay fines, who is wanted"] },
+    { go: "obchod/Hostinský", ic: "🍺", obr: "scena/hostinec/n-obcerstveni", n: ["Jídlo a pití", "Food and drink"], d: ["Pstruh z rybníka a pivo", "Pond trout and beer"] },
+    { go: "napoje", ic: "🍻", obr: "scena/hostinec/n-nalit", n: ["Nalít si", "Have a drink"], d: ["Pivo, víno, kořalka · pozvat hráče", "Beer, wine, spirits · treat a player"] },
+    { panel: "lodging", ic: "🛏️", obr: "mesto-pokoj", n: ["Nocleh", "A bed"], d: ["Vyspat se do sytosti", "Sleep until rested"] },
+    { go: "obchod/Mlynář", ic: "🌾", obr: "mesto-mlyn", n: ["Mlýn", "Mill"], d: ["Mouka, obilí a hrách", "Flour, grain and peas"] },
+    { go: "obchod/Střelmistr", ic: "🏹", obr: "mesto-strelmistr", n: ["Lovec", "Huntsman"], d: ["Luky, šípy a lovecké nože", "Bows, arrows and hunting knives"] },
+    { go: "obchod/Dřevorubec", ic: "🪓", obr: "mesto-brana", n: ["Dřevorubec", "Woodcutter"], d: ["Dříví, dřevo, sekery a louče", "Firewood, timber, axes, torches"] },
+    { go: "kraj", ic: "🧭", obr: "kraj/mapa", n: ["Mapa kraje", "Map of the region"], d: ["Kam vedou cesty a jak je to daleko", "Where the roads lead and how far"] },
+    { go: "vyprava", ic: "🗺️", obr: "vypravy/rataje-01", n: ["Výprava", "Expedition"], d: ["Do hlubokých lesů – sám nebo s družinou", "Into the deep woods – alone or with a party"] },
+  ] };
+// vlákno A (Pavel 8. 12.): Bylany – selská ves s trhem s dobytkem (panství Malešov). Kramář, rolník, krejčí, krčma.
+PLACES.bylany = { sidlo: "bylany", img: "scena/bylany/obraz", n: ["Bylany", "Bylany"], say: ["Trhový den: bučí krávy, kramář vyvolává a od krčmy voní pečínka.", "Market day: cows low, the pedlar calls out and the tavern smells of roast."],
+  scena: { dir: "scena/bylany/", okraj: [0, 6], noc: false, body: [
+    { id: "rychtar", n: ["Rychtář Kunrát", "Kunrát the reeve"], x: 2.151, y: 36.778, w: 15.579, h: 59.889, say: ["„Bylany patří k Malešovu. Kdo tu chce obchodovat, platí pánovi daň – a kdo krade, toho pán najde.“", "\"Bylany belongs to Malešov. Traders pay the lord's tax.\""], vol: ["go:vyhlasky", "panel:fine"] },
+    { id: "krcma", n: ["Krčmář Valentin", "Valentin the taverner"], x: 11.795, y: 23.778, w: 12.834, h: 27.778, say: ["„O trhovém dni je narváno. Pečínka je, pivo je, místo se najde.“", "\"Packed on market day. Roast, beer, and a seat for you.\""], vol: ["go:obchod/Hostinský", "go:napoje", "panel:lodging"] },
+    { id: "kramar", n: ["Kramář Šimek", "Šimek the pedlar"], x: 25.148, y: 26.0, w: 26.558, h: 33.111, say: ["„Provazy, svíčky, hrnce, louče – a když vezmeš dvě věci, dostaneš lepší cenu. Možná.“", "\"Rope, candles, pots – buy two and maybe get a better price.\""], vol: ["go:obchod/Vetešník"] },
+    { id: "rolnik", n: ["Sedlák Matěj", "Matěj the farmer"], x: 35.163, y: 44.333, w: 46.588, h: 53.667, say: ["„Sazenice, obilí, srp a hnůj. A kdo má obilí navíc, ten ho u mě prodá.“", "\"Seedlings, grain, sickles and dung.\""], vol: ["go:obchod/Rolník"] },
+    { id: "krejci", n: ["Krejčí Havel", "Havel the tailor"], x: 55.935, y: 23.889, w: 24.332, h: 34.778, say: ["„Lněné košile a vlněné pláště. Na šaty pro pány musíš do Hory.“", "\"Linen shirts and wool cloaks.\""], vol: ["go:obchod/Krejčí"] },
+    { id: "cesta", n: ["Trh s dobytkem a cesta", "Cattle market and road"], x: 77.893, y: 20.778, w: 22.107, h: 31.889, say: ["Za ohradou s dobytkem vede cesta k Malešovu a do Hory. Honáci vyprávějí o zříceninách v lesích.", "Past the cattle pen the road leads on; the drovers tell of ruins in the woods."], vol: ["go:kraj", "go:vyprava"] },
+  ] },
+  opts: [
+    { go: "vyhlasky", ic: "📯", obr: "domov/nahled-radnice-vyhlasky", n: ["Práce od rychtáře", "Work from the reeve"], d: ["Úkoly za groše, předměty a pověst", "Tasks for coin, items and renown"] },
+    { panel: "fine", ic: "⚖️", obr: "domov/nahled-rychtar-pokuty", n: ["Hledanost a vykoupení", "Bounties and buy-out"], d: ["Vykoupit se z hledanosti, kdo je hledaný", "Pay fines, who is wanted"] },
+    { go: "obchod/Hostinský", ic: "🍺", obr: "scena/hostinec/n-obcerstveni", n: ["Jídlo a pití", "Food and drink"], d: ["Pečínka a pivo o trhovém dni", "Roast and beer on market day"] },
+    { go: "napoje", ic: "🍻", obr: "scena/hostinec/n-nalit", n: ["Nalít si", "Have a drink"], d: ["Pivo, víno, kořalka · pozvat hráče", "Beer, wine, spirits · treat a player"] },
+    { panel: "lodging", ic: "🛏️", obr: "mesto-pokoj", n: ["Nocleh", "A bed"], d: ["Vyspat se do sytosti", "Sleep until rested"] },
+    { go: "obchod/Vetešník", ic: "🧺", obr: "mesto-vetesnik", n: ["Kramář", "Pedlar"], d: ["Provazy, svíčky, hrnce a drobnosti", "Rope, candles, pots and bits"] },
+    { go: "obchod/Rolník", ic: "🌾", obr: "mesto-brana", n: ["Sedlák", "Farmer"], d: ["Sazenice, obilí a nářadí na pole", "Seedlings, grain and farm tools"] },
+    { go: "obchod/Krejčí", ic: "🧵", obr: "mesto-krejci", n: ["Krejčí", "Tailor"], d: ["Lněné košile a vlněné pláště", "Linen shirts and wool cloaks"] },
+    { go: "kraj", ic: "🧭", obr: "kraj/mapa", n: ["Mapa kraje", "Map of the region"], d: ["Kam vedou cesty a jak je to daleko", "Where the roads lead and how far"] },
+    { go: "vyprava", ic: "🗺️", obr: "vypravy/malesov-01", n: ["Výprava", "Expedition"], d: ["Ke zříceninám v lesích – sám nebo s družinou", "To the ruins in the woods – alone or with a party"] },
+  ] };
+// vlákno A (Pavel 8. 12.): Suchdol – kamenná tvrz s věží a příkopem. Síň pána (panství), kovář, zbrojíř, krčma, cvičiště.
+PLACES.suchdol = { sidlo: "suchdol", img: "scena/suchdol/obraz", n: ["Suchdol", "Suchdol"], say: ["Na nádvoří zvoní kovadlina a na cvičišti práskají dřevěné meče.", "The anvil rings and wooden swords clatter on the training yard."],
+  scena: { dir: "scena/suchdol/", okraj: [0, 6], noc: false, body: [
+    { id: "purkrabi", n: ["Purkrabí Ctibor", "Ctibor the burgrave"], x: 0.964, y: 32.556, w: 14.985, h: 62.111, say: ["„Tvrz stojí na hranici panství. Kdo tu chce vládnout, musí ji umět i ubránit.“", "\"This fort guards the estate. Whoever rules here must be able to hold it.\""], vol: ["go:panstvi", "go:vyhlasky", "panel:fine"] },
+    { id: "kovar", n: ["Kovář Radim", "Radim the smith"], x: 11.795, y: 29.222, w: 25.816, h: 51.222, say: ["„Kuju pro posádku. Na meč počkáš, na podkovu ne.“", "\"I forge for the garrison. A sword takes a while, a horseshoe doesn't.\""], vol: ["go:obchod/Kovář"] },
+    { id: "zbrojir", n: ["Zbrojíř Benedikt", "Benedikt the armourer"], x: 36.647, y: 45.889, w: 28.932, h: 35.667, say: ["„Prošívanice a kroužkové kukly ze zbrojnice tvrze. Na hradní plát si zajdi do Hory.“", "\"Gambesons and mail coifs from the fort's armoury.\""], vol: ["go:obchod/Zbrojíř"] },
+    { id: "krcma", n: ["Šenkýř Ota", "Ota the taverner"], x: 65.208, y: 48.778, w: 19.214, h: 25.667, say: ["„Posádka pije, pocestní platí. Nocleh je na seníku nad stájí.“", "\"The garrison drinks, travellers pay. Beds in the hayloft.\""], vol: ["go:obchod/Hostinský", "go:napoje", "panel:lodging"] },
+    { id: "cviciste", n: ["Cvičiště", "Training yard"], x: 36.869, y: 33.333, w: 22.626, h: 13.778, say: ["Mladí zbrojnoši se tu cvičí s dřevěnými meči. Desátník hledá, kdo by šel s hlídkou do okolních lesů.", "Young men-at-arms drill here. The sergeant seeks volunteers for a patrol."], vol: ["go:vyprava"] },
+    { id: "brana", n: ["Brána a most", "Gate and bridge"], x: 81.528, y: 14.556, w: 18.472, h: 46.222, say: ["Po dřevěném mostě přes příkop se jde ven do kraje.", "Over the wooden bridge across the moat lies the region."], vol: ["go:kraj"] },
+  ] },
+  opts: [
+    { go: "panstvi", ic: "🏰", obr: "scena/suchdol/purkrabi", n: ["Síň pána", "The lord's hall"], d: ["Kdo drží panství, daně a zákony · obléhání", "Who holds the estate, taxes, sieges"] },
+    { go: "vyhlasky", ic: "📯", obr: "domov/nahled-radnice-vyhlasky", n: ["Práce od purkrabího", "Work from the burgrave"], d: ["Úkoly za groše, předměty a pověst", "Tasks for coin, items and renown"] },
+    { panel: "fine", ic: "⚖️", obr: "domov/nahled-rychtar-pokuty", n: ["Hledanost a vykoupení", "Bounties and buy-out"], d: ["Vykoupit se z hledanosti, kdo je hledaný", "Pay fines, who is wanted"] },
+    { go: "obchod/Kovář", ic: "⚒️", obr: "mesto-kovar", n: ["Kovárna", "Smithy"], d: ["Zbraně posádky, nářadí a opravy", "Garrison weapons, tools, repairs"] },
+    { go: "obchod/Zbrojíř", ic: "🛡️", obr: "mesto-zbrojir", n: ["Zbrojíř", "Armourer"], d: ["Prošívanice, kukly, přilby a štíty", "Gambesons, coifs, helmets, shields"] },
+    { go: "obchod/Hostinský", ic: "🍺", obr: "scena/hostinec/n-obcerstveni", n: ["Jídlo a pití", "Food and drink"], d: ["Kotel posádky a pivo", "The garrison pot and beer"] },
+    { go: "napoje", ic: "🍻", obr: "scena/hostinec/n-nalit", n: ["Nalít si", "Have a drink"], d: ["Pivo, víno, kořalka · pozvat hráče", "Beer, wine, spirits · treat a player"] },
+    { panel: "lodging", ic: "🛏️", obr: "mesto-pokoj", n: ["Nocleh na seníku", "A bed in the hayloft"], d: ["Vyspat se do sytosti", "Sleep until rested"] },
+    { go: "loupez/tvrz:suchdol", ic: "🌑", obr: "situace/sit-zalar", n: ["Vykrást truhlu tvrze", "Rob the fortress chest"], d: ["Jen lapka · v noci · posádka hlídá", "Thief only · at night · guarded"], when: (m) => m.origin === "lapka" },
+    { go: "kraj", ic: "🧭", obr: "kraj/mapa", n: ["Mapa kraje", "Map of the region"], d: ["Kam vedou cesty a jak je to daleko", "Where the roads lead and how far"] },
+    { go: "obleh", ic: "⚔️", obr: "situace/sit-obleh", n: ["Obléhání", "Sieges"], d: ["Vaše bratrstvo bojuje o hradby – zapoj se", "Your brotherhood fights for walls – join in"], when: (me) => (me.obleh_n || 0) > 0 },
+    { go: "vyprava", ic: "🗺️", obr: "vypravy/rataje-01", n: ["Výprava", "Expedition"], d: ["S hlídkou do okolních lesů – sám nebo s družinou", "On patrol into the woods – alone or with a party"] },
+  ] };
+// vlákno A (Pavel 8. 12.): Malešov – hrad nad rybníkem. Stáj (vlastní kůň), zbrojíř, střelmistr, krčma pod hradbou.
+PLACES.malesov = { sidlo: "malesov", img: "scena/malesov/obraz", n: ["Malešov", "Malešov"], say: ["Na předhradí řehtají koně a z kovárny zní kladivo.", "Horses neigh in the bailey and a hammer rings from the forge."],
+  scena: { dir: "scena/malesov/", okraj: [0, 6], noc: false, body: [
+    { id: "purkrabi", n: ["Purkrabí Zbyněk", "Zbyněk the burgrave"], x: 0.668, y: 36.0, w: 17.211, h: 58.222, say: ["„Pán hradu platí poctivě za každou službu. A za každý přestupek trestá.“", "\"The lord pays honestly for service – and punishes every offence.\""], vol: ["go:panstvi", "go:vyhlasky", "panel:fine"] },
+    { id: "staj", n: ["Stájník Jíra", "Jíra the groom"], x: 17.359, y: 36.333, w: 14.54, h: 25.111, say: ["„Tenhle valach unese rytíře i se zbrojí. Pro tebe bude jako peříčko.“", "\"This gelding carries a knight in full armour.\""], vol: ["go:staj"] },
+    { id: "zbrojir", n: ["Zbrojíř Mareš", "Mareš the armourer"], x: 35.386, y: 30.111, w: 24.481, h: 32.333, say: ["„Kroužková košile z hradní zbrojnice. Lepší seženeš jen v Hoře.“", "\"Mail from the castle armoury. Better only in Kutná Hora.\""], vol: ["go:obchod/Zbrojíř"] },
+    { id: "strelmistr", n: ["Střelmistr Vojtěch", "Vojtěch the bowyer"], x: 31.825, y: 57.778, w: 38.65, h: 31.889, say: ["„Tisový luk, husí pera, kuše pro hradní stráž. Vyber si.“", "\"Yew bows, goose-feather arrows, crossbows for the guard.\""], vol: ["go:obchod/Střelmistr"] },
+    { id: "krcma", n: ["Hostinský Barnabáš", "Barnabáš the innkeeper"], x: 60.386, y: 32.111, w: 24.332, h: 29.444, say: ["„Pivo z hradního sklepa a nocleh pod hradbou. Stráž hlídá celou noc.“", "\"Beer from the castle cellar and a bed under the wall.\""], vol: ["go:obchod/Hostinský", "go:napoje", "panel:lodging"] },
+    { id: "brana", n: ["Brána", "The gate"], x: 79.303, y: 19.333, w: 20.697, h: 80.667, say: ["Z brány vede cesta dolů k rybníku a dál do kraje.", "From the gate the road runs down to the pond and on across the region."], vol: ["go:kraj", "go:vyprava"] },
+  ] },
+  opts: [
+    { go: "panstvi", ic: "🏰", obr: "scena/malesov/purkrabi", n: ["Síň pána", "The lord's hall"], d: ["Kdo drží panství, daně a zákony · obléhání", "Who holds the estate, taxes, sieges"] },
+    { go: "vyhlasky", ic: "📯", obr: "domov/nahled-radnice-vyhlasky", n: ["Práce od purkrabího", "Work from the burgrave"], d: ["Úkoly za groše, předměty a pověst", "Tasks for coin, items and renown"] },
+    { panel: "fine", ic: "⚖️", obr: "domov/nahled-rychtar-pokuty", n: ["Hledanost a vykoupení", "Bounties and buy-out"], d: ["Vykoupit se z hledanosti, kdo je hledaný", "Pay fines, who is wanted"] },
+    { go: "staj", ic: "🐴", obr: "kraj/fig-kun", n: ["Stáj", "Stables"], d: ["Vlastní kůň – po kraji jezdíš zdarma", "Your own horse – ride the region for free"] },
+    { go: "obchod/Zbrojíř", ic: "🛡️", obr: "mesto-zbrojir", n: ["Zbrojíř", "Armourer"], d: ["Kroužkové zbroje, přilby a štíty", "Mail, helmets and shields"] },
+    { go: "obchod/Střelmistr", ic: "🏹", obr: "mesto-strelmistr", n: ["Střelmistr", "Bowyer"], d: ["Luky, kuše a střelivo", "Bows, crossbows and ammunition"] },
+    { go: "obchod/Hostinský", ic: "🍺", obr: "scena/hostinec/n-obcerstveni", n: ["Jídlo a pití", "Food and drink"], d: ["Hradní kuchyně a sklep", "The castle kitchen and cellar"] },
+    { go: "napoje", ic: "🍻", obr: "scena/hostinec/n-nalit", n: ["Nalít si", "Have a drink"], d: ["Pivo, víno, kořalka · pozvat hráče", "Beer, wine, spirits · treat a player"] },
+    { panel: "lodging", ic: "🛏️", obr: "mesto-pokoj", n: ["Nocleh pod hradbou", "A bed under the wall"], d: ["Vyspat se do sytosti", "Sleep until rested"] },
+    { go: "loupez/tvrz:malesov", ic: "🌑", obr: "situace/sit-zalar", n: ["Vykrást truhlu tvrze", "Rob the fortress chest"], d: ["Jen lapka · v noci · posádka hlídá", "Thief only · at night · guarded"], when: (m) => m.origin === "lapka" },
+    { go: "kraj", ic: "🧭", obr: "kraj/mapa", n: ["Mapa kraje", "Map of the region"], d: ["Kam vedou cesty a jak je to daleko", "Where the roads lead and how far"] },
+    { go: "obleh", ic: "⚔️", obr: "situace/sit-obleh", n: ["Obléhání", "Sieges"], d: ["Vaše bratrstvo bojuje o hradby – zapoj se", "Your brotherhood fights for walls – join in"], when: (me) => (me.obleh_n || 0) > 0 },
+    { go: "vyprava", ic: "🗺️", obr: "vypravy/malesov-01", n: ["Výprava", "Expedition"], d: ["Do okolí hradu – sám nebo s družinou", "Around the castle – alone or with a party"] },
+  ] };
+// vlákno A (Pavel 8. 12.): tvrze Suchdol a Malešov – síň pána a správa panství; obléhání (i malých tvrzí bratrstev)
+function oblehHtml(o, oid) {
+  const ted = Date.now() / 1000, posun = ted - o.ted, t = (x) => new Date((x + posun) * 1000).toLocaleString("cs-CZ", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" });
+  const bezi = ted - posun >= o.start && ted - posun < o.konec, my = o.strana === "u" ? o.body.u : o.body.o, oni = o.strana === "u" ? o.body.o : o.body.u;
+  return `<article class="panel psv-obleh${bezi ? " bezi" : ""}"><img class="psv-zoldner" src="${IMG_BASE}bytosti/npc-zoldner-m.webp" alt=""><h3>⚔️ ${esc(o.cil || L(["Obléhání", "Siege"]))}</h3>
+    <p>${esc(o.strana === "u" ? L(["Útočíte proti: ", "Attacking: "]) : L(["Bráníte se proti: ", "Defending against: "]))}<b>${esc(o.nepritel || "?")}</b></p>
+    <p class="muted small">${esc(L(["Začátek", "Start"]))} ${t(o.start)} · ${esc(L(["konec", "end"]))} ${t(o.konec)}</p>
+    ${o.vysledek ? `<p class="tag ${(o.vysledek === "utocnik") === (o.strana === "u") ? "ok" : "bad"}">${esc((o.vysledek === "utocnik") === (o.strana === "u") ? L(["Vyhráli jste.", "You won."]) : L(["Prohráli jste.", "You lost."]))}</p>`
+      : `<p>${esc(L(["Vaše body", "Your points"]))} <b>${my}</b> · ${esc(L(["nepřítel", "enemy"]))} <b>${oni}${o.strana === "u" && o.npc_obrana ? " + " + o.npc_obrana + " " + L(["posádka", "garrison"]) : ""}${o.strana === "o" && o.npc_utok ? " + " + o.npc_utok + " " + L(["vojsko", "host"]) : ""}</b></p>
+      <p class="muted small">${esc(L(["Obránci mají za hradbami +20 %. Každý bratr může jednou za 20 minut.", "Defenders get +20 % behind the walls. Each brother acts once every 20 minutes."]))}</p>
+      ${bezi ? `<button class="btn primary" data-obleh="${esc(oid || o.id)}"${o.pauza ? " disabled" : ""}>${esc(o.strana === "u" ? L(["Na hradby!", "Storm the walls!"]) : L(["Bránit hradby!", "Hold the walls!"]))}${o.pauza ? ` (${Math.ceil(o.pauza / 60)} min)` : ""}</button>` : ""}`}
+    ${(o.log || []).length ? `<ul class="psv-log">${o.log.slice().reverse().map((x) => `<li>${esc(x.text)}</li>`).join("")}</ul>` : ""}</article>`;
+}
+function oblehWire(box, znovu) {
+  box.querySelectorAll("[data-obleh]").forEach((b) => b.onclick = async () => {
+    b.disabled = true; Zvuk.sfx("klik");
+    try { await call("panstvi_akce", { oid: b.dataset.obleh }); } catch { /* chyba ukáže call */ }
+    znovu();
+  });
+}
+VIEWS.zalar = (view) => {
+  const z = S.me.zalar; if (!z) { go("mesto"); return; }
+  const posun = Date.now() / 1000 - z.ted;
+  view.replaceChildren(h(`${sceneHead("situace/sit-zalar", z.misto || L(["Žalář", "The dungeon"]), L(["Vlhké zdi, řetězy a krysy.", "Damp walls, chains and rats."]), true)}
+    <article class="panel"><p>${esc(L(["Pustí tě za", "Released in"]))} <b id="zl-cas">—</b>.</p>
+      <p>${esc(L([`Nebo zaplať výkupné ${z.vykupne} gr a jdi hned.`, `Or pay ${z.vykupne} coins and go now.`]))}</p>
+      <button class="btn primary" id="zl-vykup"${S.me.coins < z.vykupne ? " disabled" : ""}>${esc(L(["Zaplatit výkupné", "Pay the ransom"]))} – ${z.vykupne} gr</button></article>`));
+  mountLive(view);
+  clearInterval(KRAJ.timer);
+  const tik = () => { const zb = z.do - (Date.now() / 1000 - posun), c = $("#zl-cas"); if (c) c.textContent = krCas(zb);
+    if (zb <= 0) { clearInterval(KRAJ.timer); S.me.zalar = null; go("mesto"); } };
+  tik(); KRAJ.timer = setInterval(tik, 1000);
+  $("#zl-vykup").onclick = async () => { try { const r = await call("zalar_vykoupit", {}); if (r.me) setMe(r.me); Zvuk.sfx("mince"); clearInterval(KRAJ.timer); go("mesto"); } catch { /* chyba ukáže call */ } };
+};
+VIEWS.obleh = async (view) => {
+  view.replaceChildren(h(`${sceneHead("situace/sit-obleh", L(["Obléhání", "Sieges"]), L(["Kde se bojuje o hradby vašeho bratrstva.", "Where your brotherhood fights for walls."]), true)}
+    <div id="ob-box"><div class="panel empty">…</div></div><p><button class="btn" data-go="mesto">← ${esc(t("back"))}</button></p>`));
+  mountLive(view); view.querySelector("[data-go]").onclick = () => go("mesto");
+  const kresli = async () => { let r; try { r = await call("obleh_moje", {}); } catch { return; }
+    const box = $("#ob-box"); if (!box) return;
+    box.innerHTML = (r.obleh || []).length ? r.obleh.map((o) => oblehHtml(o)).join("") : `<div class="panel empty">${esc(L(["Žádné obléhání se vás teď netýká.", "No sieges concern you now."]))}</div>`;
+    oblehWire(box, kresli); };
+  kresli();
+};
+VIEWS.panstvi = async (view) => {
+  const k = S.arg || S.me.sidlo, pl = PLACES[k] || {}, b = ((pl.scena || {}).body || []).find((x) => x.vol.includes("go:panstvi")) || { n: ["Purkrabí", "Burgrave"], say: ["", ""] };
+  view.replaceChildren(h(`${sceneHead(pl.img || "kraj/mapa", L(["Síň pána", "The lord's hall"]), L(b.say), true)}
+    <div id="psv-box"><div class="panel empty">…</div></div><p><button class="btn" data-go="mesto">← ${esc(t("back"))}</button></p>`));
+  mountLive(view); view.querySelector("[data-go]").onclick = () => go("mesto");
+  const kresli = async (x) => {
+    let r = x; if (!r) { try { r = await call("panstvi", { k }); } catch { return; } }
+    const p = r.panstvi, box = $("#psv-box"); if (!box || !p) return;
+    const stav = `<article class="panel psv-stav"><h3>${esc(p.n)}</h3>
+      <p>${esc(L(["Tvrz a ves", "Fortress and village"]))}: <b>${esc(p.sidla.join(", "))}</b></p>
+      <p>${p.drzi ? `🚩 ${esc(L(["Drží bratrstvo", "Held by"]))} <b>${esc(p.drzi)}</b>${p.drzi_zk ? ` [${esc(p.drzi_zk)}]` : ""}` : `<img class="psv-rytir" src="${IMG_BASE}${p.rytir_obr}${jeMobil() ? "-m" : ""}.webp" alt="">🗡️ ${esc(L(["Tvrz drží", "Held by"]))} <b>${esc(p.rytir)}</b></p><p class="muted small">${esc(L(["Rytíř vládne jako pán panství: vybírá mýto a daně, platí posádku a jeho muži zastavují pocestné na cestách. Čím víc má v truhle, tím víc žoldnéřů ho brání.", "The knight rules like a lord: tolls, taxes, a garrison, and his men stop travellers."]))}`}</p>
+      <ul class="psv-dane"><li>${esc(L(["Mýto", "Toll"]))}: <b>${p.myto} gr / ${esc(L(["míli", "mile"]))}</b></li><li>${esc(L(["Tržní daň", "Market tax"]))}: <b>${p.dan} %</b></li>
+        <li>${esc(L(["Stráž na cestách", "Road guard"]))}: <b>${esc(p.straz ? L(["ano", "yes"]) : L(["ne", "no"]))}</b></li><li>${esc(L(["Zákon", "Law"]))}: <b>${esc(p.zakon_n)}</b></li></ul>
+      <div class="psv-spok"><span>${esc(L(["Spokojenost poddaných", "Contentment"]))}</span><div class="psv-drah"><i style="width:${p.spokojenost}%"></i></div><b>${p.spokojenost} %</b></div></article>`;
+    const sprava = p.spravce ? `<article class="panel psv-sprava"><h3>📜 ${esc(L(["Správa panství", "Running the estate"]))}</h3>
+      <label>${esc(L(["Mýto (gr za míli)", "Toll (per mile)"]))} <select id="psv-myto">${[0, 1, 2, 3].map((v) => `<option${v === p.myto ? " selected" : ""}>${v}</option>`).join("")}</select></label>
+      <label>${esc(L(["Tržní daň (%)", "Market tax (%)"]))} <input id="psv-dan" type="number" min="0" max="${p.max.dan}" value="${p.dan}"></label>
+      <label><input id="psv-straz" type="checkbox"${p.straz ? " checked" : ""}> ${esc(L(["Stráž na cestách (200 gr týdně, přepadení o polovinu méně)", "Road guard (200/week, half the ambushes)"]))}</label>
+      <label>${esc(L(["Zákon", "Law"]))} <select id="psv-zakon">${Object.entries(p.zakony).map(([kk, n]) => `<option value="${kk}"${kk === p.zakon ? " selected" : ""}>${esc(n)}</option>`).join("")}</select></label>
+      <div class="psv-truhla"><h4>💰 ${esc(L(["Truhla a sklep tvrze", "Fortress chest and cellar"]))}</h4>
+        <p>${esc(L(["V truhle", "In the chest"]))}: <b>${p.truhla} gr</b> · ${esc(L(["u sebe", "on you"]))}: <b>${S.me.coins} gr</b></p>
+        <p>${esc(L(["Ve sklepě", "In the cellar"]))}: ${Object.entries(p.sklad || {}).map(([v, n]) => `<b>${esc(v)} ${n}×</b> <button class="btn small" data-odvezt="${esc(v)}" data-n="${n}">${esc(L(["vzít", "take"]))}</button>`).join(" ") || esc(L(["prázdno", "empty"]))}</p>
+        <label><input id="psv-gr" type="number" min="1" placeholder="gr"> <button class="btn small" id="psv-ven">${esc(L(["Vzít z truhly", "Take from chest"]))}</button> <button class="btn small" id="psv-dovnitr">${esc(L(["Dát do truhly", "Put in chest"]))}</button></label>
+        <p class="muted small">${esc(L(["Mýto, daně, výkupné a dávky jdou do truhly tvrze a z ní se platí žold. Groše a věci se do truhly nosí osobně z měšce a batohu – jen když jsi v tvrzi. Truhlu může vykrást lapka a kdo tvrz dobude, dostane ji celou. Pokladna bratrstva je ve směnárně v Kutné Hoře.", "Carry coins in person; thieves and conquerors can take the chest."]))}</p></div>
+      <p class="muted small">${esc(L([`Žold posádky ${p.zold} gr týdně z truhly tvrze (když nestačí, z pokladny bratrstva). Tento týden mýto a daně: ${p.prijmy} gr. Vysoké daně snižují spokojenost a s ní i týdenní dávky z vesnic.`, `Garrison pay ${p.zold}/week.`]))}</p>
+      ${(p.vezni || []).length ? `<p>⛓️ ${esc(L(["V žaláři sedí", "In the dungeon"]))}: <b>${esc(p.vezni.join(", "))}</b></p>` : ""}
+      <button class="btn primary" id="psv-ulozit">${esc(L(["Vyhlásit", "Proclaim"]))}</button></article>` : "";
+    const ziskat = !p.clen ? `<article class="panel psv-ziskat"><h3>🏰 ${esc(L(["Získat tvrz", "Take the fortress"]))}</h3>
+      <p class="muted small">${esc(L([`Tvrz může získat jen bratrstvo, jehož hejtman je měšťan Kutné Hory s nejvyšší úctou města (pověst ${p.povest_treba}). Bratrstvo drží nejvýš jedno panství.`, "Only a brotherhood whose captain is a burgher with the city's highest honour."]))}</p>
+      ${!p.muze ? `<p class="tag bad">${esc(p.proc)}</p>` : ""}
+      <div class="psv-tlac">${!p.drzi ? `<button class="btn primary" id="psv-koupit"${p.muze && !p.ma_jine ? "" : " disabled"}>${esc(L(["Koupit od rytíře", "Buy from the knight"]))} – ${p.cena} gr</button>` : ""}
+        <button class="btn" id="psv-oblehat"${p.muze && !p.ma_jine && !p.obleh && !p.pauza_vyhlaseni ? "" : " disabled"}>⚔️ ${esc(L(["Vyhlásit obléhání", "Declare a siege"]))}</button></div>
+      <p class="muted small">${esc(L(["Koupě se platí z pokladny bratrstva. Obléhání se ohlásí 12 hodin předem a trvá 4 hodiny; bratrstvo ho smí vyhlásit nejvýš jednou týdně.", "Paid from the treasury. A siege is announced 12 h ahead and lasts 4 h."]))}</p></article>` : "";
+    const ob = p.obleh ? (p.obleh.strana ? oblehHtml({ ...p.obleh, cil: L(["Obléhání tvrze", "Siege"]) + " " + p.tvrz, nepritel: p.obleh.strana === "u" ? p.obleh.obrance : p.obleh.utocnik, npc_obrana: 0, npc_utok: 0 })
+      : `<article class="panel psv-obleh"><h3>⚔️ ${esc(L(["U tvrze se bude bojovat", "A siege is coming"]))}</h3><p><b>${esc(p.obleh.utocnik || "?")}</b> ${esc(L(["obléhá", "besieges"]))} <b>${esc(p.obleh.obrance || "?")}</b>.</p></article>`) : "";
+    const spravaHry = S.admin && p.drzi ? `<article class="panel psv-admin"><h3>🛠️ ${esc(L(["Správa hry", "Game admin"]))}</h3>
+      <p class="muted small">${esc(L(["Velkou tvrz bratrstvo ztratí jen dobytím, nebo rozhodnutím správy hry.", "Lost only by conquest or by an admin decision."]))}</p>
+      <input id="psv-proc" maxlength="120" placeholder="${esc(L(["Důvod (uvidí bratři)", "Reason"]))}"> <button class="btn" id="psv-odebrat">${esc(L(["Odebrat tvrz bratrstvu", "Take the fortress away"]))}</button></article>` : "";
+    box.innerHTML = `<div class="psv-mriz">${stav}${ob}${sprava}${ziskat}${spravaHry}</div>`;
+    const od = $("#psv-odebrat");
+    if (od) od.onclick = async () => { if (!confirm(L([`Odebrat ${p.tvrz} bratrstvu ${p.drzi}?`, "Take it away?"]))) return; try { kresli(await call("panstvi_odebrat", { k, proc: $("#psv-proc").value })); } catch { /* chyba */ } };
+    const ul = $("#psv-ulozit");
+    if (ul) ul.onclick = async () => { Zvuk.sfx("psani"); try { kresli(await call("panstvi_sprava", { k, myto: +$("#psv-myto").value, dan: +$("#psv-dan").value, straz: $("#psv-straz").checked, zakon: $("#psv-zakon").value })); } catch { /* chyba */ } };
+    const prevod = async (data) => { try { kresli(await call("panstvi_sprava", { k, ...data })); Zvuk.sfx("mince"); } catch { /* chyba */ } };
+    const gv = () => Math.max(0, +($("#psv-gr") || {}).value || 0);
+    if ($("#psv-ven")) $("#psv-ven").onclick = () => gv() && prevod({ prevod: gv(), do_tvrze: false });
+    if ($("#psv-dovnitr")) $("#psv-dovnitr").onclick = () => gv() && prevod({ prevod: gv(), do_tvrze: true });
+    box.querySelectorAll("[data-odvezt]").forEach((x) => x.onclick = () => prevod({ vec: x.dataset.odvezt, kusu: +x.dataset.n, do_tvrze: false }));
+    const ko = $("#psv-koupit");
+    if (ko) ko.onclick = async () => { if (!confirm(L([`Opravdu koupit tvrz za ${p.cena} gr z pokladny bratrstva?`, `Buy for ${p.cena}?`]))) return; try { const x = await call("panstvi_koupit", { k }); Zvuk.sfx("mince"); kresli(x); } catch { /* chyba */ } };
+    const oh = $("#psv-oblehat");
+    if (oh) oh.onclick = async () => { if (!confirm(L(["Vyhlásit obléhání? Ohlásí se všem a začne za 12 hodin.", "Declare a siege?"]))) return; try { kresli(await call("panstvi_obleh", { k })); } catch { /* chyba */ } };
+    oblehWire(box, () => kresli());
+  };
+  kresli();
+};
+// obchodník v sídle: jméno a věta z obrazu sídla, místo kutnohorského obrázku malba návsi
+// Pavel 8. 12.: kupci v sídlech mají vlastní kulatý portrét (bytosti/npc-<slug>)
+const NPC_PORTRET = { "Krčmář Bárta": "krcmar-barta", "Kovář Mikuláš": "kovar-mikulas", "Bylinkářka Dorota": "bylinkarka-dorota", "Potulný zbrojíř Hron": "zbrojir-hron",
+  "Bratr písař Řehoř": "pisar-rehor", "Bratr ranhojič Benedikt": "ranhojic-benedikt", "Sládek bratr Jakub": "sladek-jakub", "Kovář Šimon": "kovar-simon", "Bába Ludmila": "baba-ludmila",
+  "Krčmář Kryštof": "krcmar-krystof", "Mlynář Hroch": "mlynar-hroch", "Krčmář Petr": "krcmar-petr", "Lovec Jíra": "lovec-jira", "Dřevorubec Vácslav": "drevorubec-vaclav",
+  "Krčmář Valentin": "krcmar-valentin", "Kramář Šimek": "kramar-simek", "Sedlák Matěj": "sedlak-matej", "Krejčí Havel": "krejci-havel",
+  "Kovář Radim": "kovar-radim", "Zbrojíř Benedikt": "zbrojir-benedikt", "Šenkýř Ota": "senkyr-ota", "Zbrojíř Mareš": "zbrojir-mares", "Střelmistr Vojtěch": "strelmistr-vojtech",
+  "Hostinský Barnabáš": "hostinsky-barnabas" };
+function sidloObchodnik(shop) {
+  if (!jeVSidle()) return null;
+  const p = PLACES[S.me.sidlo], b = ((p.scena || {}).body || []).find((x) => x.vol.includes("go:obchod/" + shop));
+  const np = b && NPC_PORTRET[b.n[0]];
+  return b ? { img: p.img, jm: b.n, say: b.say, ic: (SHOPS_UI[shop] || {}).ic, npc: np ? "npc-" + np : null } : null;
+}
+const jeVSidle = () => !!(S.me && !S.me.cesta && !S.me.cihani && !S.me.zalar && S.me.sidlo && S.me.sidlo !== "kutna_hora" && PLACES[S.me.sidlo]);
+// ===== vlákno A (Pavel 8. 12. 2026): Kutnohorský kraj – mapa kraje (krok 1: sídla a cesty; cestování přijde v kroku 3) =====
+// vrstvy sídel vystřižené z malby img/kraj/mapa(.webp): poloha a velikost v % obrazu (z nastroje/masky_scena.py)
+const KRAJ_VR = {"suchdol": {"x": 5.193, "y": 29.444, "w": 10.534, "h": 10.778}, "miskovice": {"x": 31.973, "y": 37.333, "w": 13.131, "h": 9.333}, "vysoka": {"x": 8.383, "y": 52.111, "w": 14.318, "h": 13.556}, "bylany": {"x": 35.831, "y": 53.556, "w": 21.588, "h": 11.778}, "grund": {"x": 39.392, "y": 10.0, "w": 24.777, "h": 12.0}, "sedlec": {"x": 76.632, "y": 23.778, "w": 18.62, "h": 11.556}, "kutna_hora": {"x": 57.493, "y": 34.667, "w": 29.228, "h": 20.222}, "malesov": {"x": 38.947, "y": 71.0, "w": 15.727, "h": 12.0}};
+// Pavel 8. 12.: kde silnice vede za hradbami a věžemi, kreslí se tyhle kusy malby NAD figurkou (nastroje/cesty_kraje.py)
+const KRAJ_POPREDI = { x: 38.947, y: 34.667, w: 38.947, h: 47.444 };
+const KRAJ = { st: null, vyb: null, timer: 0, znovu: false, vysl: "" };
+VIEWS.kraj = async (view) => {
+  clearInterval(KRAJ.timer);
+  if (!KRAJ.st || KRAJ.znovu || KRAJ.st.kde !== (S.me.sidlo || "kutna_hora") || !!KRAJ.st.cesta !== !!S.me.cesta || !!KRAJ.st.cihani !== !!S.me.cihani) {
+    view.replaceChildren(h(`<p class="muted" style="padding:20px">${esc(L(["Rozvinuji mapu kraje…", "Unrolling the map…"]))}</p>`));
+    try { KRAJ.st = await call("kraj", {}); KRAJ.vyb = null; KRAJ.znovu = false; } catch { go(jeVSidle() ? "mesto" : "misto/brana"); return; }
+    if (KRAJ.st.dojel) { KRAJ.znovu = true; setMe(KRAJ.st.me); go("mesto"); return; }
+  }
+  const st = KRAJ.st, maly = jeMobil(), src = (n, m = maly) => `${IMG_BASE}kraj/${n}${m ? "-m" : ""}.webp`, cesta = st.cesta, cih = !cesta && st.cihani;
+  const body = st.sidla.map((s, i) => ({ ...s, i, ...(KRAJ_VR[s.id] || { x: s.x - 4, y: s.y - 4, w: 8, h: 8 }) }));
+  if (KRAJ.vyb == null) KRAJ.vyb = (body.find((b) => cesta ? b.id === cesta.kam : b.tady) || body[0]).i;
+  view.classList.add("msc-cele");
+  const zpet = cesta || cih ? "" : `<p><button class="btn" data-go="${jeVSidle() ? "mesto" : "misto/brana"}">← ${esc(L(jeVSidle() ? ["Zpět do vsi", "Back to the village"] : ["Zpět k bráně", "Back to the gate"]))}</button></p>`;
+  view.replaceChildren(h(`<div class="msc kr-mapa" style="--msc-kx:1;--msc-ky:1"><img class="msc-roz" src="${src("mapa", true)}" alt=""><div class="msc-ram">
+      <img class="msc-poz" src="${src("mapa")}" alt="">
+      ${body.map((b) => `<img class="msc-vr${b.tady && !cesta ? " ma kr-tady" : ""}" data-bod="${b.i}" crossorigin="anonymous" src="${src(b.id)}" style="left:${b.x}%;top:${b.y}%;width:${b.w}%;height:${b.h}%" alt="">`).join("")}
+      ${body.map((b) => `<span class="msc-jm" data-jm="${b.i}" style="left:${Math.min(90, Math.max(10, b.x + b.w / 2))}%;top:${Math.max(8, b.y)}%">${esc(b.n)}</span>`).join("")}
+      ${cesta ? `<div class="kr-fig z-${cesta.zpusob}" style="left:${cesta.x}%;top:${cesta.y}%"><img src="${IMG_BASE}kraj/fig-${cesta.zpusob}${maly ? "-m" : ""}.webp" alt="" onerror="this.replaceWith(Object.assign(document.createElement('b'),{textContent:'${KR_IK[cesta.zpusob] || "🚶"}'}))"></div>` : ""}
+      ${Object.entries({ ...(st.vliv || {}), ...(st.panstvi || {}) }).filter(([, v]) => v.drzi || v.obleh).map(([kk, v]) => { const r = KRAJ_VR[kk]; return r ? `<span class="kr-prapor${v.obleh ? " obleh" : ""}" style="left:${r.x + r.w / 2}%;top:${r.y + 1}%">${v.obleh ? "⚔️ " : "🚩 "}${esc(v.zk || v.drzi || L(["obléhání", "siege"]))}</span>` : ""; }).join("")}
+      ${cih ? `<div class="kr-fig z-pesky kr-cihac" style="left:${cih.bod[0]}%;top:${cih.bod[1]}%"><img src="${src("fig-pesky")}" alt=""></div>` : ""}
+      ${cesta ? `<img class="kr-popredi" src="${src("popredi")}" alt="" style="left:${KRAJ_POPREDI.x}%;top:${KRAJ_POPREDI.y}%;width:${KRAJ_POPREDI.w}%;height:${KRAJ_POPREDI.h}%">` : ""}
+      <div class="msc-cap"><h2>${esc(L(["Kutnohorský kraj", "The Kutná Hora region"]))}</h2></div></div></div>
+    <div class="msc-pravy"><div class="msc-panel" id="msc-panel"></div>${zpet}</div>`));
+  view.querySelectorAll("[data-go]").forEach((b) => b.onclick = () => go(b.dataset.go));
+  const ram = view.querySelector(".msc-ram"), vr = (i) => ram.querySelector(`.msc-vr[data-bod="${i}"]`), jm = (i) => ram.querySelector(`.msc-jm[data-jm="${i}"]`);
+  let najeto = -1;
+  body.forEach((b) => { const im = vr(b.i); const nacti = () => { try { const c = document.createElement("canvas"); c.width = im.naturalWidth; c.height = im.naturalHeight; const x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(im, 0, 0); b.alfa = x.getImageData(0, 0, c.width, c.height); } catch { /* bez průhlednosti: celý obdélník */ } };
+    if (im.complete && im.naturalWidth) nacti(); else im.onload = nacti; });
+  const stav = () => {
+    body.forEach((b) => { const v = vr(b.i), vyb = b.i === KRAJ.vyb, naj = b.i === najeto; v.classList.toggle("on", vyb); v.classList.toggle("h", naj && !vyb); jm(b.i).classList.toggle("v", vyb || naj); });
+    ram.style.cursor = najeto >= 0 ? "var(--k-klik)" : "";
+  };
+  const panel = () => {
+    const b = body.find((x) => x.i === KRAJ.vyb), box = $("#msc-panel"); if (!b || !box) return;
+    const tady = body.find((x) => x.tady) || {};
+    if (cih) {
+      box.innerHTML = `<div class="msc-hl"><div><b>${esc(L(["Číháš u cesty", "Lying in wait"]))}</b><small>${esc(cih.a_n)} – ${esc(cih.b_n)}</small></div></div>
+        <div class="kr-info"><p>${esc(L(["Schovaný(á) v křoví čekáš, kdo pojede kolem. Na pocestného od 5. úrovně (nejvýš o 5 úrovní silnějšího nebo slabšího) skočíš sám(a) – i když tu zrovna nebudeš.", "Hidden in the bushes, you wait for travellers."]))}</p>
+          <p class="kr-zbyva">${esc(L(["Číháš ještě", "Waiting for"]))} <b id="kr-cas">—</b></p>
+          <p class="muted small">${esc(L(["Kdo se ubrání, sebere ti desetinu grošů. Po přepadení jsi hledaný(á) a pověst klesne.", "If they fight you off, you lose a tenth of your coins. After a robbery you are wanted."]))}</p>
+          <p><button class="btn" id="kr-odejit">← ${esc(L(["Přestat číhat a vrátit se", "Stop waiting and go back"]))}</button></p></div>`;
+      $("#kr-odejit").onclick = async () => { Zvuk.sfx("klik"); try { const r = await call("kraj_odejit", {}); KRAJ.st = r; KRAJ.znovu = true; if (r.me) setMe(r.me); go("mesto"); } catch { /* chyba ukáže call */ } };
+      return stav();
+    }
+    if (cesta) {
+      const si = cesta.situace, vysl = KRAJ.vysl || "";
+      const hl = `<div class="msc-hl"><div><b>${esc(L(["Na cestě", "Travelling"]))}</b><small>${esc(cesta.od_n)} → ${esc(cesta.kam_n)} · ${esc(cesta.zpusob_n)}</small></div></div>`;
+      if (si) {                                           // situace na cestě: cesta stojí, dokud hráč nevybere
+        box.innerHTML = `${hl}<div class="kr-sit"><img src="${IMG_BASE}${si.obr}${maly ? "-m" : ""}.webp" alt="">
+          <div class="kr-info"><h3>${esc(si.n)}</h3><p>${esc(si.t)}</p>
+          <div class="kr-volby">${si.volby.map((v) => `<button class="btn" data-volba="${v.k}">${esc(v.n)}</button>`).join("")}</div></div></div>`;
+        box.querySelectorAll("[data-volba]").forEach((x) => x.onclick = async () => {
+          Zvuk.sfx("klik"); box.querySelectorAll("[data-volba]").forEach((y) => y.disabled = true);
+          try { const r = await call("kraj_volba", { volba: x.dataset.volba }); KRAJ.st = r; KRAJ.vysl = r.vysledek || ""; if (r.me) setMe(r.me); render(); }
+          catch { box.querySelectorAll("[data-volba]").forEach((y) => y.disabled = false); }
+        });
+        return stav();
+      }
+      box.innerHTML = `${hl}
+        ${vysl ? `<p class="kr-vysl">${esc(vysl)}</p>` : ""}
+        <div class="kr-info"><div class="kr-jizda"><i style="width:${Math.round(cesta.podil * 100)}%"></i></div>
+          <p class="kr-zbyva">${esc(L(["Zbývá", "Left"]))} <b id="kr-cas">—</b></p>
+          <p class="muted small">${esc(L(["Dokud nedojedeš, nenakupuješ ani nevyrážíš na výpravu. Po cestě ubývá sytost a žízeň.", "Until you arrive you can't shop or set out on expeditions."]))}</p></div>`;
+      return stav();
+    }
+    const vol = (b.moznosti || []).map((m) => `<button class="kr-zp${m.lze ? "" : " zamceno"}" data-zp="${m.zpusob}" ${m.lze ? "" : `data-proc="${esc(m.proc)}"`}>
+        <span class="kr-ik">${KR_IK[m.zpusob] || "🚶"}</span><span class="kr-zt"><b>${esc(L(m.n))}</b><small>${krCas(m.sekund)} · ${m.cena ? m.cena + " gr." : m.vlastni ? esc(L(m.zpusob === "kun" ? ["vlastní kůň", "own horse"] : ["vlastní povoz", "own cart"])) : esc(L(["zdarma", "free"]))}${m.zpusob === "karavana" ? " · " + esc(L(["vyjíždí každé 2 min", "leaves every 2 min"])) : ""}${m.zpusob === "kun" && m.cena ? " · " + esc(L(["půjčený", "hired"])) : ""}</small></span></button>`).join("");
+    const lupBox = S.me.lup ? `<p class="kr-lup">💰 ${esc(L([`Neseš kradený lup (${S.me.lup.grose} gr). Vyprat ho jde jen ve skrýši na výpravě – nikdy na začátku, až v druhé polovině cesty. Na cestách tě může kdokoli přepadnout a může tě dohnat biřic.`, "You carry stolen loot – launder it deep into an expedition."]))}</p>` : "";
+    box.innerHTML = `${lupBox}<div class="msc-hl"><div><b>${esc(b.n)}</b><small>${esc(b.druh)} · ${esc(L(["úroveň", "level"]))} ${b.od}–${b.do}${b.chranene ? " · " + esc(L(["chráněné sídlo", "protected"])) : ""}</small></div></div>
+      <div class="kr-info"><p>${esc(b.d)}</p>
+        ${b.doporuceno && !b.tady ? `<p class="kr-dop">✓ ${esc(L(["Pro tvou úroveň vhodné.", "Suits your level."]))}</p>` : ""}
+        ${b.tady ? `<p class="kr-stav">${esc(L(["📍 Tady právě jsi.", "📍 You are here."]))}</p>`
+          : `<p class="kr-od">${esc(L(["Z místa", "From"]))} <b>${esc(tady.n || "")}</b> · <b>${b.mile == null ? "—" : String(b.mile).replace(".", ",") + " " + esc(L(["míle", "mi"]))}</b></p>
+          ${b.hotovo ? `<div class="kr-zpusoby">${vol}</div>
+            ${b.cihat ? `<button class="kr-zp kr-cihat${b.cihat.lze ? "" : " zamceno"}" ${b.cihat.lze ? "" : `data-proc="${esc(b.cihat.proc)}"`}><span class="kr-ik">🗡️</span><span class="kr-zt"><b>${esc(L(["Číhat u téhle cesty", "Lie in wait on this road"]))}</b><small>${b.cihat.minut} min · ${esc(L(["přepadneš pocestné", "rob travellers"]))}</small></span></button>` : ""}<p class="muted small kr-pozn">${esc(L(["Čas je skutečný. Po cestě ubývá sytost a žízeň a může se přihodit cokoli.", "Real time. Hunger and thirst grow on the road."]))}</p>`
+            : `<p class="kr-stav">${esc(L(["🏗️ Sídlo se teprve staví – brzy se sem půjde vydat.", "🏗️ Still being built – soon you can travel here."]))}</p>`}`}</div>`;
+    box.querySelectorAll(".kr-zp").forEach((x) => x.onclick = async () => {
+      Zvuk.sfx("klik");
+      if (x.dataset.proc) { toast(x.dataset.proc, true); return; }
+      if (x.classList.contains("kr-cihat")) { try { const r = await call("kraj_cihat", { kam: b.id }); KRAJ.st = r; if (r.me) setMe(r.me); render(); } catch { /* chyba ukáže call */ } return; }
+      try { const r = await call("kraj_vyrazit", { kam: b.id, zpusob: x.dataset.zp }); KRAJ.st = r; if (r.me) setMe(r.me); render(); } catch { /* chyba ukáže call */ }
+    });
+    stav();
+  };
+  ram.onpointermove = (ev) => { if (ev.pointerType !== "mouse") return; const k = mscKdo(ram, body, ev); if (k !== najeto) { najeto = k; stav(); } };
+  ram.onpointerleave = () => { najeto = -1; stav(); };
+  ram.onclick = (ev) => { const k = mscKdo(ram, body, ev); if (k < 0) return; KRAJ.vyb = k; Zvuk.sfx("klik"); panel(); };
+  panel(); mscVyska(); requestAnimationFrame(mscVyska);
+  if (cih) {                                              // odpočet číhání
+    const posun = (Date.now() / 1000) - cih.ted;
+    const tik = () => { const zb = cih.do - (Date.now() / 1000 - posun), cas = $("#kr-cas"); if (cas) cas.textContent = krCas(zb);
+      if (zb <= 0) { clearInterval(KRAJ.timer); KRAJ.znovu = true; call("kraj", {}).then((r) => { if (r.me) setMe(r.me); }).catch(() => {}).finally(() => go("mesto")); } };
+    tik(); KRAJ.timer = setInterval(tik, 1000);
+  }
+  if (cesta) {                                            // figurka jede po trase podle času (posun = stejný výpočet jako svet.poloha)
+    const posun = (Date.now() / 1000) - cesta.ted;          // rozdíl hodin prohlížeče a serveru
+    const tik = () => {
+      const ted = Date.now() / 1000 - posun, fig = view.querySelector(".kr-fig"), cas = $("#kr-cas"), pruh = view.querySelector(".kr-jizda i");
+      let p = ted <= cesta.start ? 0 : Math.min(1, (ted - cesta.start) / Math.max(1, cesta.konec - cesta.start));
+      const zast = cesta.situace ? null : (cesta.zastavky || []).find((f) => f <= p);
+      if (cesta.situace) p = cesta.podil;
+      if (zast != null) { p = zast; clearInterval(KRAJ.timer); KRAJ.znovu = true; KRAJ.vysl = ""; setTimeout(() => { if (S.tab === "kraj" || TAB_OF[S.tab] === "mesto") render(); }, 1200); }
+      const [x, y] = krNaTrase(cesta.body, p);
+      if (fig) { const [x2] = krNaTrase(cesta.body, Math.min(1, p + 0.02)), im = fig.firstElementChild;
+        fig.style.left = x + "%"; fig.style.top = y + "%"; if (im && Math.abs(x2 - x) > 0.01) im.style.transform = x2 < x ? "scaleX(-1)" : ""; }
+      if (pruh) pruh.style.width = Math.round(p * 100) + "%";
+      if (cesta.situace) { if (cas) cas.textContent = L(["stojíš", "stopped"]); return; }
+      if (cas) cas.textContent = ted < cesta.start ? L(["karavana vyjíždí za ", "caravan leaves in "]) + krCas(cesta.start - ted) : krCas(Math.max(0, cesta.konec - ted));
+      if (zast == null && ted >= cesta.konec + 1) { clearInterval(KRAJ.timer); KRAJ.znovu = true; KRAJ.vysl = ""; if (S.tab === "kraj" || TAB_OF[S.tab] === "mesto") render(); }
+    };
+    tik(); KRAJ.timer = setInterval(tik, 1000);
+  }
+};
+const KR_IK = { pesky: "🚶", povoz: "🛒", kun: "🐎", karavana: "🐪", rychle: "⚡" };
+function krCas(s) { s = Math.max(0, Math.round(s)); const m = Math.floor(s / 60), x = s % 60; return m >= 60 ? Math.floor(m / 60) + " h " + (m % 60) + " min" : m + ":" + String(x).padStart(2, "0"); }
+function krNaTrase(body, p) {
+  const us = []; for (let i = 1; i < body.length; i++) us.push([body[i - 1], body[i], Math.hypot((body[i][0] - body[i - 1][0]) * 1348 / 900, body[i][1] - body[i - 1][1])]);
+  let zb = p * (us.reduce((a, u) => a + u[2], 0) || 1);
+  for (const [a, b, d] of us) { if (zb <= d) { const t = d ? zb / d : 1; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; } zb -= d; }
+  return body[body.length - 1];
+}
+window.addEventListener("resize", () => { if (S.tab === "kraj") mscVyska(); });

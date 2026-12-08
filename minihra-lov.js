@@ -16,6 +16,10 @@
     "Divočák": { soubor: "divocak", vyska: 150, box: [0.047, 0.27, 0.969, 0.811], krk: [0.4, 0.42], zvedni: 0.34, pastva: true },
     "Jelen": { soubor: "jelen", vyska: 330, box: [0.082, 0.022, 0.941, 0.991], krk: [0.41, 0.4], zvedni: -0.1, pastva: false },
     "Vlk": { soubor: "vlk", vyska: 205, box: [0.051, 0.12, 0.963, 0.881], krk: [0.36, 0.37], zvedni: 0.08, pastva: false },
+    // vlákno A (Pavel 8. 12.): nová zvěř – bažant, muflon, medvěd (box se doladí podle obrázku)
+    "Bažant": { soubor: "bazant", vyska: 95, box: [0.031, 0.429, 0.969, 0.846], krk: [0.2, 0.47], zvedni: 0.15, pastva: true },
+    "Muflon": { soubor: "muflon", vyska: 175, box: [0.061, 0.294, 0.939, 0.911], krk: [0.3, 0.4], zvedni: 0.4, pastva: true },
+    "Medvěd": { soubor: "medved", vyska: 230, box: [0.055, 0.268, 0.961, 0.789], krk: [0.3, 0.42], zvedni: 0.25, pastva: true },
   };
   const VITR = { "od západu": 1, "od východu": -1, "od severu": 0.4, "od jihu": -0.4 };
 
@@ -154,6 +158,7 @@
       zvireObal.position.set(NOHY.x, NOHY.y);
       stin.scale.set((d.box[2] - d.box[0]) * tw * sc / 110, 0.32);
       st.druh = druh;
+      st.hlas = false; o.predem && o.predem("hlas-" + d.soubor);
     }
 
     function deformuj() {                                       // dech, pohyb hlavy kolem krku
@@ -297,7 +302,10 @@
       st.a = a;
       if (!P || P.animal !== a.animal) { await nastavZvire(a.animal); st.konec = null; }
       st.vitr = VITR[a.wind] ?? 0.6;
-      if (a.stage === "approach") { st.zoomCil = 1; st.otocCil = 1; }
+      if (a.stage === "approach") {
+        st.zoomCil = 1; st.otocCil = 1;
+        if (!st.hlas) { st.hlas = true; setTimeout(() => o.sfx && o.sfx("hlas-" + st.d.soubor), 600 + Math.random() * 900); }
+      }
       else if (a.stage === "freeze") {
         st.zoomCil = 1.3; st.otocCil = 1;
         if (!P || P.stage !== "freeze") { o.sfx && o.sfx("lov-srdce"); if (navigator.vibrate) navigator.vibrate([20, 120, 20]); }

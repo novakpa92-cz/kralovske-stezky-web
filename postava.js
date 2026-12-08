@@ -82,12 +82,14 @@ const Postava = (() => {
 
   const ZBRAN_ALIAS = { "imrovo-valecne-kladivo": "valecne-kladivo" };   // r27-10: legendy kreslené jako běžná zbraň
   // 1.0-3-132: rezavý / potlučený kus se na postavě kreslí jako dobrý („Rezavý krátký meč“ → „Krátký meč“)
+  // vlákno A: legendární sady kraje se kreslí jako jejich základní kus (vypravy_kraj.LEGENDY)
+  const LEGENDA_ZAKLAD = {"Vojtův pytlácký luk": "Krátký luk", "Šupinův kabátec": "Lovecký kabátec", "Hrubešova kožená čepice": "Kožená čepice", "Hastrmanův osten": "Kopí", "Bručounova kůže": "Zbroj z medvědí kůže", "Rákosův plášť s kápí": "Vlněný plášť s kápí", "Bartošova honácká zbroj": "Kožená zbroj", "Kudrnova šavle": "Šavle", "Šebkova kápě": "Plášť s kápí a lemem", "Marešův dlouhý luk": "Dlouhý luk", "Rokytkův vlčí kožich": "Kožešinový plášť", "Hejtmanův bascinet": "Bascinet", "Matesův havířský čakan": "Čakan", "Mlhova havířská kazajka": "Vycpávaná kazajka", "Krysí plášť": "Plášť nočních cest", "Klimentův kropáč": "Kropáč", "Vavřincův sváteční plášť": "Cestovní plášť", "Dlouhánova brigantina": "Brigantina", "Bořivojův bastard": "Bastard", "Žalářníkova brigantina": "Brigantina s plátovými rameny", "Peckův hermelínový plášť": "Plášť s hermelínovým lemem"};
   const zaklad = (n) => String(n || "").replace(/^(?:Rezav[ýáé]|Potlučen[ýá]|Rozedran[á]) (\S)/, (_m, c) => c.toUpperCase());
   /** Seznam vrstev [{src, filter, cls}] pro postavu z API (me). */
   function layers(me, base) {
     const L = me.looks || {}, fem = L["pohlaví"] === "Žena", sx = fem ? "zena" : "muz";
     const eq = {}, bar = {};
-    (me.equipped || []).forEach((e) => { eq[e.slot] = zaklad(e.id); bar[e.slot] = e.color || ""; });   // r27-6: barva látky vybraná při nákupu
+    (me.equipped || []).forEach((e) => { eq[e.slot] = LEGENDA_ZAKLAD[e.id] || zaklad(e.id); bar[e.slot] = e.color || ""; });   // r27-6: barva látky vybraná při nákupu
     const P = (n) => base + "postava/" + n + ".webp";
     // r27-6: nářadí, které hráč nese — lopata a krumpáč křížem na zádech (za tělem), nůž a sekera za opaskem
     const nese = (n) => ((me.inventory || {})[n] || 0) > 0;
@@ -458,7 +460,7 @@ const Postava = (() => {
     const L = me.looks || {};
     const kx = STAVBA[L.postava] || 1, ky = VYSKA[L["výška"]] || 1;
     const eq = {};
-    (me.equipped || []).forEach((e) => { eq[e.slot] = { ...e, id: zaklad(e.id) }; });   // 1.0-3-132: rezavé jako dobré
+    (me.equipped || []).forEach((e) => { eq[e.slot] = { ...e, id: LEGENDA_ZAKLAD[e.id] || zaklad(e.id) }; });   // 1.0-3-132: rezavé jako dobré
     const inHand = eq["zbraň"] && ZBRAN_RUKA[slug(eq["zbraň"].id)];
     const weapon = inHand ? null : eq["zbraň"], shield = eq["štít"] && (STIT[eq["štít"].id] || LEVA[eq["štít"].id] || eq["štít"].id === "Louč") ? null : eq["štít"];   // 1.0-3-14: louč v ruce není štít (dřív rozbitý obrázek vedle postavy)
     const torch = eq["světlo"]?.id === "Louč" && (eq["štít"] || inHand === "luk") ? eq["světlo"] : null;   // r27-4: v ruce, jinak vedle postavy

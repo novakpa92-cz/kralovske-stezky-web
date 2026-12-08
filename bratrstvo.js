@@ -106,8 +106,10 @@ async function brNavsteva(bid) {
     <p><b>${esc(brC("Tvrz", "Keep"))}:</b> ${r.stupen ? esc(r.stupen_n) : esc(brC("zatím jen sen o pozemku", "not yet built"))}${r.pristavky.length ? " · " + esc(r.pristavky.join(", ")) : ""}</p>
     ${r.trofeje.length ? `<h4>${esc(brC("Síň trofejí", "Trophy hall"))}</h4><ul class="br-trofeje">${r.trofeje.map((x) => `<li>🏆 ${esc(x.n)}</li>`).join("")}</ul>` : ""}
     <h4>${esc(brC("Z kroniky", "From the chronicle"))}</h4><ul class="br-kron">${r.kronika.map((k) => `<li><small>${esc(brCas(k.t))}</small> ${esc(k.text)}</li>`).join("")}</ul>
-    <p class="muted small">${esc(brC(`Tvrz navštívilo už ${r.navstevy}×.`, `Visited ${r.navstevy}×.`))}</p><button class="btn" data-zavrit>${esc(brC("Zavřít", "Close"))}</button></div>`;
-  o.onclick = (e) => { if (e.target === o || e.target.dataset.zavrit !== undefined) o.remove(); };
+    <p class="muted small">${esc(brC(`Tvrz navštívilo už ${r.navstevy}×.`, `Visited ${r.navstevy}×.`))}</p>
+    ${S.me && S.me.origin === "lapka" && r.stupen ? `<button class="btn" data-lapka="${esc(r.id)}">🌑 ${esc(brC("Vykrást truhly tvrze", "Rob the chests"))}</button> ` : ""}<button class="btn" data-zavrit>${esc(brC("Zavřít", "Close"))}</button></div>`;
+  o.onclick = (e) => { if (e.target.dataset.lapka) { o.remove(); go("loupez/brtvrz:" + e.target.dataset.lapka); return; }
+    if (e.target === o || e.target.dataset.zavrit !== undefined) o.remove(); };
   document.body.appendChild(o);
 }
 
@@ -218,7 +220,7 @@ function brBratri() {
 function brPokladna() {
   const D = BRS.D, b = D.b, ja = D.ja, volno = b.pokladna - b.blokace;
   const limit = ja.zbyva_gr === null ? brC("bez limitu", "no limit") : `${ja.zbyva_gr} gr ${brC("dnes", "today")}`;
-  return `<div class="panel br-pokl"><h3>💰 ${b.pokladna} gr</h3><p class="small muted">${esc(brC(`volné ${volno} gr · drží zakázky ${b.blokace} gr · desátek ${b.desatek} %`, "free / reserved / tithe"))}</p>
+  return `<div class="panel br-pokl"><h3>🏦 ${b.pokladna} gr</h3><p class="small muted">${esc(brC("Pokladna je účet ve směnárně v Kutné Hoře – vkládat a vybírat jde jen tam. Při vykradení směnárny přijde o podíl jako každý účet.", "The treasury is an account at the Kutná Hora exchange."))}</p><p class="small muted">${esc(brC(`volné ${volno} gr · drží zakázky ${b.blokace} gr · desátek ${b.desatek} %`, "free / reserved / tithe"))}</p>
       <div class="br-dva">${brSmi("vklad") ? `<form class="br-radek" data-form="br_vlozit"><input name="gr" type="number" min="1" placeholder="gr"><button class="btn small primary">${esc(brC("Vložit", "Deposit"))}</button></form>` : ""}
       ${brSmi("vyber") || ja.hejtman ? `<form class="br-radek" data-form="br_vybrat"><input name="gr" type="number" min="1" placeholder="gr"><button class="btn small">${esc(brC("Vybrat", "Withdraw"))}</button> <small class="muted">${esc(limit)}</small></form>` : ""}</div></div>
     ${brSmi("pokladna") ? `<div class="panel"><h4>${esc(brC("Správa pokladny", "Treasury management"))}</h4>
@@ -282,6 +284,10 @@ function brTvrz() {
   const pr = T.pristavky.map((p) => `<details data-pk="${esc(p.k)}" class="panel br-prist${p.ma ? " stoji" : ""}"${p.lze && !p.ma ? " open" : ""}><summary><b>${esc(p.n)}</b>${p.ma ? ` ✔${p.max > 1 ? " " + p.ma + "/" + p.max : ""}` : ""} <span class="small muted">${esc(p.popis)}</span></summary>
       ${p.lze ? brPotreba(p.potreba, `data-pristavek="${esc(p.k)}"`, T.mam) : p.ma >= p.max ? "" : `<p class="muted small">${esc(brC(`Až po stupni ${T.stupne[p.stupen - 1].n.toLowerCase()}.`, "Later."))}</p>`}</details>`).join("");
   const sklad = T.mist ? `<div class="panel"><h4>📦 ${esc(brC("Sklad v truhlách", "Chests"))} (${T.obsazeno}/${T.mist})</h4>
+      <p class="small muted">${esc(brC("Do truhel v tvrzi se nosí osobně (tvrz stojí u Kutné Hory). Truhly může vykrást lapka a vyplenit nepřítel.", "Carried in person; can be robbed."))}</p>
+      <div class="br-radek"><span>💰 ${esc(brC("Groše v truhle", "Coins in the chest"))}: <b>${T.truhla_gr || 0} gr</b></span>
+        ${brSmi("vklad") ? `<form class="br-radek" data-form="br_truhla_vlozit"><input name="gr" type="number" min="1" placeholder="gr"><button class="btn small">${esc(brC("Uložit", "Store"))}</button></form>` : ""}
+        <form class="br-radek" data-form="br_truhla_vzit"><input name="gr" type="number" min="1" placeholder="gr"><button class="btn small">${esc(brC("Vzít", "Take"))}</button></form></div>
       ${T.sklad.length ? T.sklad.map((x) => `<div class="br-radek"><span>${esc(x.n)} ×${x.q}</span><form class="br-radek" data-form="br_sklad_vzit" data-vec="${esc(x.n)}"><input name="kusu" type="number" min="1" max="${x.q}" value="1"><button class="btn small">${esc(brC("Vzít", "Take"))}</button></form></div>`).join("") : `<p class="muted">${esc(brC("Truhly jsou prázdné.", "Empty."))}</p>`}
       ${brSmi("vklad") && T.batoh.length ? `<form class="br-radek" data-form="br_sklad_vlozit"><select name="vec">${T.batoh.map((x) => `<option value="${esc(x.n)}">${esc(x.n)} ×${x.q}</option>`).join("")}</select><input name="kusu" type="number" min="1" value="1"><button class="btn small primary">${esc(brC("Uložit do truhly", "Store"))}</button></form>` : ""}</div>` : "";
   return `<div class="panel br-tvrz-obr">${T.stupen >= 5 ? brDvur(T) : IMG("bratrstvo/tvrz-" + Math.min(5, T.stupen))}<ul class="br-kroky">${kroky}</ul>
@@ -364,7 +370,7 @@ function brSoupeni() {
   const vliv = `<div class="panel"><h4>🚩 ${esc(brC("Vliv v kraji", "Influence"))}</h4>${!V.odemceno ? `<p class="muted small">${esc(brC(`Vliv v kraji odemkne ${V.od}. úroveň slávy.`, "Locked."))}</p>` : `
       <table class="br-vliv"><tr><th>${esc(brC("Oblast", "Region"))}</th><th>${esc(brC("Drží", "Held by"))}</th><th>${esc(brC("Naše body", "Ours"))}</th><th>${esc(brC("Nejvíc", "Top"))}</th></tr>
       ${V.oblasti.map((o) => `<tr class="${o.nase ? "nase" : ""}"><td>${esc(o.n)}${o.najezd ? ` <b class="br-zarodek">🔥 ${esc(brC(`nájezd ${o.najezd.stav}/3, zbývá ${brZa(o.najezd.do)}`, "raid"))}</b>` : ""}</td><td>${o.drzi ? `${esc(o.drzi)} [${esc(o.drzi_zk)}]` : "–"}</td><td>${o.my}</td><td>${o.prvni}</td></tr>`).join("")}</table>
-      <p class="muted small">${esc(brC(`Body za úspěšné výpravy bratří (lehká 1, střední 2, těžká 3, pán místa +2). V neděli o půlnoci zúčtování: kdo má nejvíc (aspoň 5), drží oblast – prapor na mapě, mýto do pokladny (letos ${V.myto}/${V.myto_strop} gr) a +5 % ZK a grošů tam. Nejvýš 2 oblasti; těsný souboj rozhodne bitva 5 na 5.`, "Rules."))}</p>`}</div>`;
+      <p class="muted small">${esc(brC(`Vliv se drží nad sídly kraje – Vysoká, Bylany, Grund a Sedlec. Body dostane sídlo, odkud bratři vyrazili na úspěšnou výpravu (lehká 1, střední 2, těžká 3, pán místa +2). V neděli o půlnoci zúčtování: kdo má nejvíc (aspoň 5), drží sídlo – prapor na mapě kraje, mýto z cizích výprav odtud do pokladny (tento týden ${V.myto}/${V.myto_strop} gr) a +5 % ZK a grošů z výprav, které odtud vyrážejí. Nejvýš 2 sídla; těsný souboj rozhodne bitva 5 na 5. Tvrze Suchdol a Malešov se kupují nebo dobývají.`, "Rules."))}</p>`}</div>`;
   return dip + svar + tur + vliv;
 }
 const DISC_BR = ["Klání", "Lukostřelba", "Pěsti"];

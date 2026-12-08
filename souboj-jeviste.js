@@ -57,7 +57,7 @@
     roh: ["roh"], ohen2: ["ohen"], uhyb: ["uhyb-1", "uhyb-2"], vitez: ["vitez"], pisek2: ["pisek"] };
   // 1.0-3-79 (Pavel: „kanec štěká a vrčí jak pes“): každé zvíře má svůj hlas – útok, bolest, smrt, bojový pokřik
   const ZVSADY = { kanecutok: 5, kanecbol: 4, kanecsmrt: 1, medvedutok: 3, medvedbol: 2, medvedsmrt: 1, medvedrev: 1, krysa: 4, krysabol: 1, netopyr: 3,
-    pesutok: 4, kocka: 4, kockasmrt: 1, liska: 4, sokol: 4, havran: 3, sova: 3, sovakrik: 1 };
+    pesutok: 4, kocka: 4, kockasmrt: 1, liska: 4, sokol: 4, havran: 3, sova: 3, sovakrik: 1, jelen: 1, muflon: 1, bazant: 1 };
   Object.entries(ZVSADY).forEach(([k, n]) => { ZV[k] = Array.from({ length: n }, (_, i) => k + "-" + (i + 1)); });
   const DRUHY = {
     vlk: { utok: "vlkutok", bol: "vlkbol", smrt: "vlksmrt", rev: "vyti", krik: "AÚÚÚ!" },
@@ -71,10 +71,17 @@
     liska: { utok: "liska", bol: "liska", smrt: "liska", rev: "liska", krik: "AÁÁ!" },
     sokol: { utok: "sokol", bol: "sokol", smrt: "sokol", rev: "sokol", krik: "KÍÍ!" },
     havran: { utok: "havran", bol: "havran", smrt: "havran", rev: "havran", krik: "KRÁ!" },
-    sova: { utok: "sova", bol: "sovakrik", smrt: "sovakrik", rev: "sovakrik", krik: "HÚ!" } };
+    sova: { utok: "sova", bol: "sovakrik", smrt: "sovakrik", rev: "sovakrik", krik: "HÚ!" },
+    // výpravy kraje (Pavel: „ať zas muflonovi neříkáme medvěde“) – každá zvěř svůj hlas a pokřik
+    jelen: { utok: "jelen", bol: "jelen", smrt: "jelen", rev: "jelen", krik: "BÖÖÖ!", rate: 1 },
+    srnec: { utok: "jelen", bol: "jelen", smrt: "jelen", rev: "jelen", krik: "BÄ! BÄ!", rate: 1.3 },
+    muflon: { utok: "muflon", bol: "muflon", smrt: "muflon", rev: "muflon", krik: "MÉÉÉ!" },
+    zajic: { utok: "krysa", bol: "krysabol", smrt: "krysa", rev: "krysa", krik: "(piští)", rate: .8 },
+    bazant: { utok: "bazant", bol: "bazant", smrt: "bazant", rev: "bazant", krik: "KÓK-KÓK!" } };
   const druhJmena = (n) => /divoč|kanec|kanc/i.test(n) ? "kanec" : /medvěd/i.test(n) ? "medved" : /krys/i.test(n) ? "krysa" : /netopýr/i.test(n) ? "netopyr"
     : /pes\b|psi|psisk/i.test(n) ? "pes" : /lišk/i.test(n) ? "liska" : /koč/i.test(n) ? "kocka" : /fretk/i.test(n) ? "fretka" : /sokol/i.test(n) ? "sokol"
-    : /havran/i.test(n) ? "havran" : /sov/i.test(n) ? "sova" : "vlk";
+    : /havran/i.test(n) ? "havran" : /sov/i.test(n) ? "sova" : /jelen/i.test(n) ? "jelen" : /srn/i.test(n) ? "srnec" : /muflon/i.test(n) ? "muflon"
+    : /zají|zajíc/i.test(n) ? "zajic" : /bažant/i.test(n) ? "bazant" : "vlk";
   const hlas = (u, co, o = {}) => { const d = DRUHY[(u && u.druh) || "vlk"] || DRUHY.vlk; hraj(d[co], { ...o, rate: (o.rate || 1) * (d.rate || 1) }); };
   let AC = null, MG = null, BASE = "zvuk/boj/"; const BUF = {};
   const hlasitost = () => { const V = (window.Zvuk && window.Zvuk.V) || {}; return (V.on === false ? 0 : V.master ?? .8) * (V.off_boj ? 0 : V.boj ?? .8); };
@@ -127,12 +134,36 @@
     liska: ["Pojď, ty zrzavá potvoro!", "Hej, lišáku! Tady jsem!"],
     sokol: ["Slétni sem, ty pernatej zloději!", "Hej, ptáku! Tady!"],
     havran: ["Pojď sem, ty černej krákoro!", "Hej, ty šibeniční ptáku!"],
-    sova: ["Slétni sem, ty houkalko!", "Hej, ty kulatá hlavo!"] };
+    sova: ["Slétni sem, ty houkalko!", "Hej, ty kulatá hlavo!"],
+    jelen: ["Pojď, ty paroháči!", "Hej, korunáči! Tady jsem!", "Sklop ty větve, jeleně!"],
+    srnec: ["Hej, ty skokane! Ke mně!", "Pojď sem, ty srnčí kůzle!"],
+    muflon: ["Pojď sem, ty kudrnatej berane!", "Hej, ty zatočenej rohu!", "Na mě, ty skalní ovce!"],
+    zajic: ["Hej, ušáku! Tady!", "Pojď, ty utíkavej zajíci!"],
+    bazant: ["Pojď sem, ty pestrej kohoute!", "Hej, pernatá pečínko!"] };
+  // výpravy kraje: lidé podle řemesla – posměšek i odpověď sedí k tomu, kdo to je
+  const NADAVKY_LIDE = [
+    [/pytlák/i, ["Hej, pytláku! Ukradenej zajíc ti tě nespasí!", "Šibenice už má pro tebe smyčku, pytláku!", "Ty bys netrefil ani kozu v chlévě!"], ["Tebe stáhnu jak srnu!", "Pán les nehlídá — já jo!"], "(dál napíná tětivu)"],
+    [/hajn|(?<!vrchní )lovčí/i, ["Hajnej, co nehlídá les, jen kapsu!", "Pojď, ty panskej psíku!", "Jdi radši počítat šišky!"], ["Za tohle tě pověsím na buk!", "V mém lese se štěkat nebude!"], "Les má čas. Já taky."],
+    [/žoldnéř|hejtman/i, ["Za kolik grošů umíráš, žoldáku?", "Prodaná duše, pojď blíž!", "Tvůj hejtman tě prodá za soudek piva!"], ["Za tvou hlavu mi zaplatí dvakrát!", "Platí mi za to, abych tě zabil!"], "Zaplať, a budu tě poslouchat."],
+    [/vykradač|hrobník/i, ["Hrabeš v hrobech, hyeno? Pojď hrabat sem!", "Mrtví tě proklejou, zloději!", "Tobě už jámu nikdo kopat nebude!"], ["Vykopu jámu i pro tebe!", "Další do kostnice!"], "(dál hrabe)"],
+    [/honák/i, ["Hej, voláku! Ztratil jsi stádo?", "Jdi honit krávy, ne mě!", "Smrdíš jak chlív, honáku!"], ["Seřežu tě jak telátko!", "Bič na tebe!"], "(práskne bičem do vzduchu)"],
+    [/hastrman/i, ["Hastrmane falešnej, kde máš zelenej kabát?", "Hrnečky s dušičkama? Spíš s groši!", "Pojď z vody, ty mokrá žábo!"], ["Do bahna s tebou!", "Tvou duši do hrnečku!"], "(jen pleskne vodou)"],
+    [/kameník/i, ["Máš hlavu tvrdší než tvý šutry!", "Kameníku, vytesej si náhrobek!"], ["Rozdrtím tě jak štěrk!", "Kámen na kámen!"], "(dál tluče do kamene)"],
+    [/převozník/i, ["Kolik bereš za převoz do pekla?", "Pojď, ty říční kryso!"], ["Na druhej břeh už nedojdeš!", "Utopím tě u brodu!"], "Převážím jen za groš."],
+    [/rybí|šupina/i, ["Kolik kaprů jsi dneska ukradl, šupino?", "Smrdíš rybinou až sem!", "Pojď, ty rybničná pijavice!"], ["Vykuchám tě jak kapra!", "Do sítě s tebou!"], "(dál zašívá síť)"],
+    [/biřic|vrchní lovčí/i, ["Biřici, kolik ti platí za ohnutá záda?", "Jdi hlídat šatlavu, ne mě!"], ["Ve jménu pána — stůj!", "Půjdeš se mnou do šatlavy!"], "Zákon má čas. Počká na tebe."],
+    [/pašerák|zloděj|výběrčí/i, ["Kolik jsi dneska komu ukradl?", "Pověsí tě se vším, co jsi nakradl!", "Tvý groše smrdí, zloději!"], ["Tvůj měšec bude můj!", "Ještě slovo a máš nůž v žebrech!"], "Mluv si. Mě zajímá jen tvůj měšec."],
+    [/stříbrník|rudn|hledač|havíř/i, ["Hrabeš rudu jak krtek!", "Pojď, ty podzemní myšáku!", "Ze stříbra se nenajíš, hlupáku!"], ["Zasypu tě v šachtě!", "Kdo kope, ten se nebojí!"], "(dál přebírá rudu)"],
+    [/kastelán|žalářník|sklepmistr/i, ["Klíče máš, rozum ne!", "Pán tě drží na řetězu jak psa!", "Vězníky hlídáš, sebe neuhlídáš!"], ["Do hladomorny s tebou!", "Do želez tě dám!"], "Ve sklepě je dost místa i pro tebe."],
+    [/lapk|zbojník|ničema/i, ["Lapko, tvoje kumpány už věšej!", "Pojď blíž, ty lesní vši!"], ["Tebe oberu do košile!", "Kudla tě naučí!"], "Pchá."],
+  ];
+  const lide = (t) => { const n = (t && (t.cele || t.jm)) || ""; return NADAVKY_LIDE.find(([re]) => re.test(n)); };
   const jeZvire = (t) => !!(t && (t.vlk || t.letec));
   const NEVSIMA = { krysa: "(čmuchá dál)", netopyr: "(krouží dál)", kocka: "(olizuje si tlapu)", liska: "(ani neotočí čenich)", sokol: "(ignoruje tě)",
-    havran: "(ignoruje tě)", sova: "(ignoruje tě)", medved: "(ani se neotočí)", kanec: "(rýpe dál)" };
+    havran: "(ignoruje tě)", sova: "(ignoruje tě)", medved: "(ani se neotočí)", kanec: "(rýpe dál)",
+    jelen: "(troubí do lesa)", srnec: "(stříhá ušima)", muflon: "(škrábe kopytem)", zajic: "(hryže dál)", bazant: "(zobe dál)" };
   const LETCI = /netopýr|havran|vrán|sov[ay]?\b|sokol|jestřáb|orel|supí|výr\b/i;   // 1.0-3-118: nepřátelé, kteří létají
-  const CTYRNOZEC = /vlk|vlč|divoč|kanec|medvěd|krys|netopýr|pes\b|psi|lišk|smečk|jelen|rys|kůň|býk|kanc/i;
+  const CTYRNOZEC = /vlk|vlč|divoč|kanec|medvěd|krys|netopýr|pes\b|psi|lišk|smečk|jelen|rys|kůň|býk|kanc|kočk|muflon|srn|zají|bažant/i;   // vlákno A: divoká kočka
   const TEZKY = /žoldnéř|rytíř|zbrojnoš|biřic|strážn|pán|hejtman|kapitán/i;
   // Obrázky nepřátel, které hledí doprava (ven z bojiště) — otočí se, aby hleděly na družinu. Zvěř je kreslená z boku hlavou vlevo.
   const HLEDI_VPRAVO = /zbojník|zbojnik|lapka|uhersk|žoldnéř|zoldner/i;
@@ -140,7 +171,7 @@
   // ------------------------------------------------------------------ scéna ----
   function vytvor(host, opt) {
     // Pavel: na mobilu na výšku je jeviště vyšší a postavy větší (vyplní displej) – výška plátna a zem se mění, šířka zůstává
-    let H = 720, ZEM = 640, PMER = 1, PMER_R = null;
+    let H = 720, ZEM = 640, PMER = 1.35, PMER_R = null;   // Pavel 8. 12.: „souboj permoníků“ – na PC postavy větší vůči pozadí
     const root = document.createElement("div"); root.className = "jev";
     root.innerHTML = `<canvas width="${W}" height="${H}"></canvas><div class="jev-menu"></div>
       <div class="jev-ovl"><button type="button" class="jev-ib" data-zvuk title="Hlasitost boje" aria-label="Hlasitost boje"></button>
@@ -346,13 +377,14 @@
       async proti(u) { u.st.proti = 1; zvuk("tasit"); await napriahni(u, 220, -.1); await sleep(250); u.lean = 0; },
       async provokace(u, t, ok) {
         await tween(200, (p) => { u.sy = 1 + .05 * Math.sin(p * Math.PI * 4); });
-        const nd = jeZvire(t) ? (NADAVKY_ZVIRE[t.druh] || NADAVKY_ZVIRE.vlk) : NADAVKY;
+        const li = !jeZvire(t) && lide(t);
+        const nd = jeZvire(t) ? (NADAVKY_ZVIRE[t.druh] || ["Pojď sem, ty bestie!", "Hej, ty zvíře! Tady jsem!"]) : li ? li[1].concat(NADAVKY.slice(0, 2)) : NADAVKY;
         bublina(u, nd[r(nd.length) - 1], "#f3e7cc", 1900); zvuk("posmech");
         for (let i = 0; i < 3; i++) setTimeout(() => vlna(u.x + smer(u) * 40, hlava(u) + 30, "#f3e7cc66", 80 + i * 40, 3, 600), i * 140);
         await sleep(900);
         if (t) { const zv = jeZvire(t), d = DRUHY[t.druh] || DRUHY.vlk;
-          if (ok) { bublina(t, zv ? d.krik : "Tebe si podám!", "#ff7a5a", 1300); FX.push({ typ: "vztek", t, zivot: 0, max: 1200 }); if (zv) hlas(t, "rev", { vol: .9 }); else zvuk("rev"); }
-          else { bublina(t, zv ? (NEVSIMA[t.druh] || "(nevšímá si tě)") : "Pchá.", "#b59f7a", 1100); if (!zv) zvuk("posmech"); } }
+          if (ok) { bublina(t, zv ? d.krik : li ? li[2][r(li[2].length) - 1] : "Tebe si podám!", "#ff7a5a", 1300); FX.push({ typ: "vztek", t, zivot: 0, max: 1200 }); if (zv) hlas(t, "rev", { vol: .9 }); else zvuk("rev"); }
+          else { bublina(t, zv ? (NEVSIMA[t.druh] || "(nevšímá si tě)") : li ? li[3] : "Pchá.", "#b59f7a", 1100); if (!zv) zvuk("posmech"); } }
         u.sy = 1; await sleep(600);
       },
       async zastraseni(u, t, ok, krit) {   // 1.0-3-127: řev, cíl se přikrčí (nebo uteče)
@@ -426,7 +458,7 @@
         const letec = !x.clovek && LETCI.test(x.name);    // 1.0-3-118 (Pavel: „netopýr by měl létat, ne být u země“)
         if (!u) { u = { id, j: x.j, strana: "n", slot: x.pos ?? POLI - 1, x: slotX(x.pos ?? POLI - 1), yo: 0, lean: 0, alpha: 1, sy: 1, flash: 0, st: {}, mrtvy: false }; U.push(u); }
         const boss = !!x.boss;
-        Object.assign(u, { jm: jmeno(x.name), hp: x.health, max: x.max_health, vlk: zvire || letec, letec, druh: zvire || letec ? druhJmena(x.name) : "", pohled: zvire ? "L" : HLEDI_VPRAVO.test(x.name) ? "R" : "",
+        Object.assign(u, { jm: jmeno(x.name), cele: x.name, hp: x.health, max: x.max_health, vlk: zvire || letec, letec, druh: zvire || letec ? druhJmena(x.name) : "", pohled: zvire ? "L" : HLEDI_VPRAVO.test(x.name) ? "R" : "",
           src: x.obraz || (opt.obrazNepritele ? opt.obrazNepritele(x) : ""), vys: (zvire ? (/medvěd/i.test(x.name) ? (boss ? 320 : 270) : boss ? 200 : 165) : (boss ? 300 : 272)) * mer, tezky: TEZKY.test(x.name), boss,
           zamer: x.intent || "", cil: x.cil || "", znacka: x.znacka, odkryt: x.odkryt, noha: x.noha, nuz: /lapka|zbojník|zloděj|ničema/i.test(x.name) });
         if (!anim) { if (x.pos != null) { u.slot = x.pos; u.x = slotX(x.pos); } u.mrtvy = false; u.alpha = 1; u.lean = 0; u.yo = 0; u.dir = 0; }
@@ -737,7 +769,8 @@
     }
     const podKurzorem = (ev) => {
       const b = cv.getBoundingClientRect(), x = (ev.clientX - b.left) / b.width * W, y = (ev.clientY - b.top) / b.height * H;
-      return U.find((u) => !u.mrtvy && Math.abs(u.x - x) < Math.max(60, u.vys * .3) && y > hlava(u) - 20 && y < ZEM + 20) || null;
+      const z = U.filter((u) => !u.mrtvy && Math.abs(u.x - x) < Math.max(60, u.vys * .3) && y > hlava(u) - 20 && y < ZEM + 20);   // větší postavy se překrývají – vyhrává ta nejblíž kurzoru
+      return z.sort((a, b2) => Math.abs(a.x - x) - Math.abs(b2.x - x))[0] || null;
     };
     cv.addEventListener("pointermove", (ev) => { hover = podKurzorem(ev); const u = ST && najdi("d:" + ST.me); cv.style.cursor = hrac && vybrano && hover && u && platneCile(u, vybrano).includes(hover) ? kurzorAkce(vybrano, u, hover) : ""; });
     // 1.0-3-121 (Pavel): vlastní kurzory — meč na nepřítele zblízka, luk na střelu, rukavice na spojence / sebe
@@ -996,7 +1029,7 @@
         H = h; ZEM = H - 80; cv.height = H;
         // 1.0-3-102: na telefonu na výšku větší postavy · 1.0-3-104 (Pavel: „při krytí se postavy zmenší, při další akci zvětší“):
         // velikost se drží, dokud se výška jeviště nezmění výrazně (otočení telefonu) – změna textů pod jevištěm ji neovlivní
-        if (PMER_R == null || Math.abs(r - PMER_R) > .22) { PMER_R = r; PMER = 1 + Math.min(1.25, (r - .5625) * 2.6); }
+        if (PMER_R == null || Math.abs(r - PMER_R) > .22) { PMER_R = r; PMER = Math.max(1.35, 1 + Math.min(1.25, (r - .5625) * 2.6)); }
         if (ST && !anim) nastav(ST);
         return H;
       },

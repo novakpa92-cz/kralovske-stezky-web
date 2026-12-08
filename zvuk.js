@@ -152,6 +152,39 @@ const Zvuk = (() => {
       return () => { stop(); s.stop(); };
     },
     night(g) { return LOOPS.crickets(g); },
+    // vlákno A (Pavel 8. 12.: „nezapomeň na ambienty“): prostředí výprav podle druhu místa
+    kapky(g) {  // podzemí: kapání vody do louží s ozvěnou a vzdálené dunění skály
+      const s = noise(), lp = filt("lowpass", 160), m = gain(.12); s.connect(lp).connect(m).connect(g); s.start();
+      const stop = timer(() => {
+        const t = now(), f = 900 + R() * 1400;
+        tone(g, { t, f, fEnd: f * .55, type: "sine", a: .002, d: .09, v: .07 });
+        tone(g, { t: t + .18, f: f * .9, fEnd: f * .5, type: "sine", a: .002, d: .12, v: .025 });   // ozvěna
+      }, 500, 2600);
+      return () => { stop(); s.stop(); };
+    },
+    potok(g) {  // tekoucí voda: šum s pomalým vlněním a bublání
+      const s = noise(), b = filt("bandpass", 1100, .5), m = gain(.32); s.connect(b).connect(m).connect(g); s.start();
+      const lfo = ac.createOscillator(), lg = gain(260); lfo.frequency.value = .21; lfo.connect(lg).connect(b.frequency); lfo.start();
+      const stop = timer(() => { const f = 300 + R() * 500; tone(g, { f, fEnd: f * 1.8, type: "sine", a: .004, d: .05, v: .04 }); }, 90, 420);
+      return () => { stop(); s.stop(); lfo.stop(); };
+    },
+    zaby(g) {   // rybník a blata: kuňkání žab a cvrčci
+      const c = LOOPS.crickets(g);
+      const stop = timer(() => {
+        const t = now(), f = 130 + R() * 90, n = 2 + (R() * 3 | 0);
+        for (let i = 0; i < n; i++) tone(g, { t: t + i * .16, f, fEnd: f * .82, type: "square", a: .01, d: .09, v: .035 });
+      }, 700, 2600);
+      return () => { stop(); c(); };
+    },
+    havrani(g) { // ruiny, šibenice, hřbitov: krákání havranů a vítr
+      const w = LOOPS.wind(g, .6);
+      const stop = timer(() => {
+        const t = now(), n = 1 + (R() * 3 | 0);
+        for (let i = 0; i < n; i++) { burst(g, { t: t + i * .32, type: "bandpass", f: 850 + R() * 250, q: 6, a: .01, d: .2, v: .22 });
+          tone(g, { t: t + i * .32, f: 420 + R() * 60, fEnd: 330, type: "sawtooth", a: .01, d: .2, v: .02 }); }
+      }, 3500, 9000);
+      return () => { stop(); w(); };
+    },
     // 1.0-3-75: strašidelný dům — temný bzučivý podkres (rozladěné basy), vrzání prken, vzdálené šepoty a údery
     strasidlo(g) {
       const lp = filt("lowpass", 320, .9), m = gain(.22); lp.connect(m).connect(g);
@@ -168,7 +201,7 @@ const Zvuk = (() => {
       return () => { stop(); os.forEach((o) => o.stop()); lfo.stop(); s.stop(); };
     },
   };
-  const VOL = { strasidlo: .8, field: .6, hens: .6, barn: .6, fire: .7, murmur: .6, wind: .5, rain: .6, birds: .7, crickets: .6, church: .8, forge: .8, water: .7, crowd: .6, forest: .7, night: .6, storm: .9, gale: .7 };
+  const VOL = { kapky: .7, potok: .6, zaby: .6, havrani: .6, strasidlo: .8, field: .6, hens: .6, barn: .6, fire: .7, murmur: .6, wind: .5, rain: .6, birds: .7, crickets: .6, church: .8, forge: .8, water: .7, crowd: .6, forest: .7, night: .6, storm: .9, gale: .7 };
   LOOPS.storm = (g) => { const a = LOOPS.rain(g, 1.6), b = LOOPS.wind(g, .8); return () => { a(); b(); }; };
   LOOPS.gale = (g) => LOOPS.wind(g, 1.6);
 
@@ -180,6 +213,7 @@ const Zvuk = (() => {
     wind: ["prostredi/vitr-stromy"], gale: ["prostredi/vitr-stromy"], wind_winter: ["prostredi/vitr-zima"], birds: ["prostredi/les-ptaci-1", "prostredi/les-ptaci-2"],
     night: ["prostredi/noc-cvrcci"], forest: ["prostredi/les-ptaci-1"], street: ["prostredi/kun-vuz"],
     field: ["prostredi/pole"], hens: ["prostredi/kurnik"], barn: ["prostredi/chlev"],      // r27: statek
+    kapky: ["prostredi/kapky"], potok: ["prostredi/potok"], zaby: ["prostredi/zaby"], havrani: ["prostredi/havrani"],   // výpravy kraje
   };
   const FILE_SFX = {
     kalisek: ["efekty/kalisek-1", "efekty/kalisek-2"], kostky: ["efekty/kostky-stul-1", "efekty/kostky-stul-2"],
@@ -194,6 +228,9 @@ const Zvuk = (() => {
     kokrhani: ["efekty/kohout-kokrhani"], kdakani: ["efekty/kohout-kdakani"],
     pest: ["efekty/pest-1", "efekty/pest-2", "efekty/pest-3", "efekty/pest-4"], "pest-tvrda": ["efekty/pest-tvrda-1", "efekty/pest-tvrda-2"],
     bolest: ["efekty/bolest-1", "efekty/bolest-2"], zaber: ["efekty/zaber-1", "efekty/zaber-2"],
+    // výpravy kraje: hlasy zvěře v lovu
+    "hlas-bazant": ["efekty/bazant"], "hlas-jelen": ["efekty/jelen"], "hlas-muflon": ["efekty/muflon"],
+    "hlas-medved": ["boj/medvedrev-1"], "hlas-vlk": ["boj/vyti"], "hlas-divocak": ["boj/kanecutok-1"], "hlas-liska": ["boj/liska-1"],
     rihnuti: ["efekty/rihnuti-1", "efekty/rihnuti-2"], smich: ["efekty/smich-1", "efekty/smich-2"], nalevani: ["efekty/nalevani"],
   };
   const bufs = new Map();                 // název souboru → AudioBuffer | Promise | null (chyba)
@@ -428,5 +465,7 @@ const Zvuk = (() => {
   addEventListener("focus", () => ztlum(false));
   addEventListener("pagehide", () => ztlum(true));
   const state = () => ({ ctx: mctx, deck: decks[deckIdx] && { src: decks[deckIdx].a.src, paused: decks[deckIdx].a.paused, t: decks[deckIdx].a.currentTime }, loops: [...running.keys()], bufs: [...bufs.entries()].filter(([, b]) => b && !(b instanceof Promise)).map(([k]) => k) });
-  return { scene, sfx, music, set, setBase, V, state };
+  /** Načte zvuk dopředu (bez přehrání), aby zazněl hned napoprvé. */
+  function predem(name) { if (init() && FILE_SFX[name]) FILE_SFX[name].forEach(load); }
+  return { scene, sfx, predem, music, set, setBase, V, state };
 })();
