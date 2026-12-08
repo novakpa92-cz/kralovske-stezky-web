@@ -81,11 +81,13 @@ const Postava = (() => {
   const LEVA = { "Dýka": "dyka", "Rondel": "rondel", "Tesák": "tesak", "Lovecký tesák": "lovecky-tesak", "Krysařův tesák": "krysaruv-tesak" };   // druhá zbraň v levé ruce
 
   const ZBRAN_ALIAS = { "imrovo-valecne-kladivo": "valecne-kladivo" };   // r27-10: legendy kreslené jako běžná zbraň
+  // 1.0-3-132: rezavý / potlučený kus se na postavě kreslí jako dobrý („Rezavý krátký meč“ → „Krátký meč“)
+  const zaklad = (n) => String(n || "").replace(/^(?:Rezav[ýáé]|Potlučen[ýá]|Rozedran[á]) (\S)/, (_m, c) => c.toUpperCase());
   /** Seznam vrstev [{src, filter, cls}] pro postavu z API (me). */
   function layers(me, base) {
     const L = me.looks || {}, fem = L["pohlaví"] === "Žena", sx = fem ? "zena" : "muz";
     const eq = {}, bar = {};
-    (me.equipped || []).forEach((e) => { eq[e.slot] = e.id; bar[e.slot] = e.color || ""; });   // r27-6: barva látky vybraná při nákupu
+    (me.equipped || []).forEach((e) => { eq[e.slot] = zaklad(e.id); bar[e.slot] = e.color || ""; });   // r27-6: barva látky vybraná při nákupu
     const P = (n) => base + "postava/" + n + ".webp";
     // r27-6: nářadí, které hráč nese — lopata a krumpáč křížem na zádech (za tělem), nůž a sekera za opaskem
     const nese = (n) => ((me.inventory || {})[n] || 0) > 0;
@@ -171,6 +173,11 @@ const Postava = (() => {
     if (st) out.push({ src: P("stit-ruka-" + st.replace(/^stit-/, "") + "-" + sx), cls: "stit", erb: me.erbStit || "" });   // r27-6: vlastní erb na štítu   // r27-4: štít vždy navrch přes všechny vrstvy (i plášť, brašnu a vousy)
     out.push(...zaPlastem);                                        // 1.0-2-2 (Pavel): zbraň v pravé ruce jde přes štít (v plášti jen to, co z pláště kouká)
     // 1.0-1-15 (Pavel: vrstvy plynule navazují): za oděvem, zbrojí, pláštěm a pokrývkou hlavy jemný kontaktní stín <díl>-stin.webp
+    // 1.0-3-132: rezavé / potlučené kusy jsou na postavě zašlé (stejná malba, matnější a do hněda)
+    const rez = {}; (me.equipped || []).forEach((e) => { if (zaklad(e.id) !== e.id) rez[e.slot] = true; });
+    const REZ_CLS = { zbroj: "zbroj", helma: "hlava", "helma-nos": "hlava", stit: "štít", zbran: "zbraň" };
+    out.forEach((l) => { const sl = REZ_CLS[(l.cls || "").split(" ")[0]];
+      if (sl && rez[sl] && (!l.filter || l.filter === "none")) l.filter = sl === "štít" ? "brightness(.8) saturate(.75) sepia(.2)" : "sepia(.45) saturate(1.25) brightness(.82) contrast(1.05)"; });
     return out.flatMap((l) => STIN_CLS.has((l.cls || "").split(" ")[0]) && !(l.cls === "helma" && kape) ? [l, { src: l.src.replace(/\.webp$/, "-stin.webp"), cls: "stin" }] : [l]);
   }
 
@@ -451,7 +458,7 @@ const Postava = (() => {
     const L = me.looks || {};
     const kx = STAVBA[L.postava] || 1, ky = VYSKA[L["výška"]] || 1;
     const eq = {};
-    (me.equipped || []).forEach((e) => { eq[e.slot] = e; });
+    (me.equipped || []).forEach((e) => { eq[e.slot] = { ...e, id: zaklad(e.id) }; });   // 1.0-3-132: rezavé jako dobré
     const inHand = eq["zbraň"] && ZBRAN_RUKA[slug(eq["zbraň"].id)];
     const weapon = inHand ? null : eq["zbraň"], shield = eq["štít"] && (STIT[eq["štít"].id] || LEVA[eq["štít"].id] || eq["štít"].id === "Louč") ? null : eq["štít"];   // 1.0-3-14: louč v ruce není štít (dřív rozbitý obrázek vedle postavy)
     const torch = eq["světlo"]?.id === "Louč" && (eq["štít"] || inHand === "luk") ? eq["světlo"] : null;   // r27-4: v ruce, jinak vedle postavy

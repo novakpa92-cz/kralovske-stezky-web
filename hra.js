@@ -844,6 +844,7 @@ async function enterGame() {
 
 const LEVA_RUKA = ["Dýka", "Rondel", "Tesák", "Lovecký tesák", "Krysařův tesák"];        // 1.0-1-6: boj dvěma zbraněmi (game.LEVA_RUKA)
 const PRAVA_S_LEVOU = [...LEVA_RUKA, "Šavle", "Krátký meč", "Sekyrka"];
+LEVA_RUKA.push("Rezavý tesák"); PRAVA_S_LEVOU.push("Rezavý tesák", "Rezavá šavle", "Rezavý krátký meč", "Rezavá sekyrka");   // 1.0-3-132: rezavé jako dobré
 const TAB_OF = { dum: "mesto", snek: "mesto", privydelek: "mesto", lazne_sluzby: "mesto", lazne_posluhy: "mesto", ohniste: "mesto", odmeny: "mesto", kapsa: "mesto", loupez: "mesto", skopek: "mesto", sazky: "mesto", pesti: "mesto", mesto: "mesto", misto: "mesto", lichvar: "mesto", vykresy: "mesto", mincovna: "mesto", obchod: "mesto", hra: "mesto", vyprava: "vyprava", statek: "mesto", panel: "mesto", povoz: "mesto", domov: "mesto", kohouti: "mesto", hraci: "mesto", aukce: "mesto", souboje: "mesto", hrbitov: "mesto", vydaje: "mesto", obyvatele: "mesto", dar: "mesto", poradi: "mesto", kroniky: "mesto", truhla: "mesto", napoje: "mesto", zverinec: "mesto", dilna: "mesto", erb: "mesto", uloziste: "mesto", domy: "mesto", vareni: "mesto", dilnadoma: "mesto", podnik: "mesto", podnikprace: "mesto", podnikuloziste: "mesto", podnikstav: "mesto", zakazkyhracu: "mesto", stavdomu: "mesto", calounik: "mesto", prodejdomu: "mesto", nemoc: "mesto", dul: "mesto", lekce: "mesto", hero: "hero", bag: "hero", more: "more", pet: "hero", denik: "denik", admin: "admin", prirucka: "more", novy: "novy" };
 TAB_OF.darvec = "mesto";   // vlákno D
 TAB_OF.posta = "mesto";    // vlákno D: pošta
@@ -2629,10 +2630,15 @@ VIEWS.dilna = async (view) => {
           <div class="items">${r.enhance.map((i) => `<div class="item">${icon(i.id)}
             <div><div class="nm">${esc(i.name)} ${i.enh ? `<span class="muted">+${i.enh}</span>` : ""} → <b>+${i.next}</b></div><div class="meta">${esc(i.risk ? L([`šance ${100 - i.risk} %`, `${100 - i.risk} % chance`]) : L(["jistě se povede", "sure to succeed"]))}</div></div>
             <div class="acts"><span class="price">${esc(t("coins", i.price))}</span><button class="btn small" data-zus="${esc(i.id)}"${i.price > r.coins ? " disabled" : ""}>${esc(L(["Zušlechtit", "Improve"]))}</button></div></div>`).join("")
-            || (r.can_enhance ? `<div class="empty">${esc(L(["Nic nasazeného, co by šlo zušlechtit.", "Nothing worn to improve."]))}</div>` : "")}</div></div></div>`;
-    loadIcons([...r.repair, ...r.enhance].map((i) => i.id));
+            || (r.can_enhance ? `<div class="empty">${esc(L(["Nic nasazeného, co by šlo zušlechtit.", "Nothing worn to improve."]))}</div>` : "")}</div></div></div>
+      ${(r.renov || []).length ? `<div class="panel rn-panel"><div class="spread"><h3>${esc(L(["Zrenovovat rezavé", "Restore rusty gear"]))}</h3><span class="pill">${r.renov.length}</span></div>
+        <p class="muted small">${esc(L(["Mistr z rezavého nebo potlučeného kusu udělá dobrý – vyklepe, vybrousí a vyleští. Stojí tři čtvrtiny ceny nového.", "The master turns rusty gear into good gear for ¾ of the new price."]))}</p>
+        <div class="items">${r.renov.map((i) => `<div class="item">${icon(i.id)}<div><div class="nm">${esc(i.name)}</div><div class="meta">→ <b>${esc(i.na)}</b></div></div>
+          <div class="acts"><span class="price">${esc(t("coins", i.price))}</span><button class="btn small primary" data-ren="${esc(i.id)}"${i.price > r.coins ? " disabled" : ""}>${esc(L(["Zrenovovat", "Restore"]))}</button></div></div>`).join("")}</div></div>` : ""}`;   // 1.0-3-132
+    loadIcons([...r.repair, ...r.enhance, ...(r.renov || [])].map((i) => i.id));
     const po = (x) => { r = x; Zvuk.sfx("kovadlina"); kresli(); };
     box.querySelectorAll("[data-opr]").forEach((b) => b.onclick = () => { b.disabled = true; call("opravit", { shop, item: b.dataset.opr }).then((x) => { toast(L(["Opraveno za ", "Repaired for "]) + t("coins", x.price)); po(x); }).catch(() => { b.disabled = false; }); });
+    box.querySelectorAll("[data-ren]").forEach((b) => b.onclick = () => { b.disabled = true; call("renovovat", { shop, item: b.dataset.ren }).then((x) => { if (x.me) S.me = x.me, setMe(x.me); po(x); }).catch(() => { b.disabled = false; }); });
     const vse = $("#opr-vse"); if (vse) vse.onclick = () => { vse.disabled = true; call("opravit", { shop, all: true }).then((x) => { toast(L(["Vše opraveno za ", "All repaired for "]) + t("coins", x.price)); po(x); }).catch(() => { vse.disabled = false; }); };
     box.querySelectorAll("[data-zus]").forEach((b) => b.onclick = () => { b.disabled = true; call("zuslechtit", { shop, item: b.dataset.zus }).then((x) => {
       toast(x.povedlo ? L([`Povedlo se: +${x.level}!`, `Success: +${x.level}!`]) : L(["Nepovedlo se, groše propadly.", "Failed, the coins are gone."])); po(x); }).catch(() => { b.disabled = false; }); });

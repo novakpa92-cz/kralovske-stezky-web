@@ -6468,3 +6468,7 @@ html.mobil [data-po=seznam]{font-size:1.4rem;padding:2px 12px}
 .ls-p-hl{display:flex;align-items:center;gap:10px}.ls-p-hl>div{flex:1;display:grid}.ls-p-hl b{font:700 1.05rem var(--serif);color:#f1e2bd}
 .ls-p-hl small{color:#a8936a}.ls-p-hl em{font-style:normal;font-weight:700;color:#e8c46a;font-size:1.1rem}
 .ls-p-sl{display:flex;flex-wrap:wrap;gap:6px}
+
+/* 1.0-3-132: dílna vedle obrazu – Opravit a Zušlechtit pod sebou, když na dva sloupce není místo (dřív se název lámal po písmenech) */
+#dilna .truhla-sloupce{grid-template-columns:repeat(auto-fit,minmax(min(380px,100%),1fr))}
+#dilna .item>div:not(.acts){min-width:0}
