@@ -8161,8 +8161,8 @@ VIEWS.lazne_posluhy = async (view) => {
     const v = d.vysledek;
     box.innerHTML = `${v ? `<div class="pv-vysl"><h3>${esc(v.sluzba)}</h3>${plentaHtml(v.plenta)}<p>${dmdInline(v.text)}</p><p class="pv-odmena"><b>−${v.cena} gr. · ${esc(L(["odpočatost", "rest"]))} +${v.odpocinek}</b></p></div>` : ""}
       <p class="muted small">${esc(L([`Posluhy si můžeš objednat ještě ${d.zbyva}× z ${d.den} na dnešek. Služba tě odpočine (za plentou víc, ale farář to nerad vidí).`, "Book a bath service."]))}</p>
-      ${d.posluhy.length ? `<div class="ls-seznam">${d.posluhy.map((p) => `<div class="ls-p${p.volno ? "" : " plno"}">
-          <div class="ls-p-hl"><span class="pt-inic">${postaInicial(p.jm)}</span><div><b>${esc(p.jm)}</b><small>${esc(L(["úr.", "lvl"]))} ${p.lvl} · ${esc(L([`ještě ${p.zbyva_min >= 60 ? Math.round(p.zbyva_min / 60) + " h" : p.zbyva_min + " min"}`, "left"]))}</small></div><em>${p.cena} gr.</em></div>
+      ${d.posluhy.length ? `<div class="ls-seznam">${d.posluhy.map((p) => `<div class="ls-p${p.volno ? "" : " plno"}${p.npc ? " npc" : ""}">
+          <div class="ls-p-hl"><span class="pt-inic">${postaInicial(p.jm)}</span><div><b>${esc(p.jm)}</b><small>${p.npc ? esc(L(["lazebníkova děvečka", "the barber's maid"])) : `${esc(L(["úr.", "lvl"]))} ${p.lvl} · ${esc(L([`ještě ${p.zbyva_min >= 60 ? Math.round(p.zbyva_min / 60) + " h" : p.zbyva_min + " min"}`, "left"]))}`}</small></div><em>${p.cena} gr.</em></div>
           ${p.volno ? `<div class="ls-p-sl">${p.sluzby.map((x) => `<button class="btn small" data-obj="${esc(p.id)}" data-i="${x.i}"${d.zbyva > 0 ? "" : " disabled"}>${esc(x.n)}</button>`).join("")}</div>`
             : `<p class="muted small">${esc(L(["Na dnešek má plno.", "Fully booked today."]))}</p>`}</div>`).join("")}</div>`
         : `<div class="panel pt-prazdno"><p>${esc(L(["Teď tu žádná posluha nečeká. Zkus to později.", "No bath maid right now."]))}</p></div>`}`;
