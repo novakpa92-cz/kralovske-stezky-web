@@ -6828,3 +6828,18 @@ html.mobil .hrb-h{width:calc(2.6% * var(--s,1))}
 .hrob-zoom .hz-obal .hrob.malovany.vic{width:min(1360px,192vw,calc((100vh - 130px) * 920 / 876))}
 .hrob-zoom .hz-obal .hrob:not(.malovany){max-height:calc(100vh - 220px)}
 .hrob-zoom{place-items:center safe center}
+/* 1.1-5: boj za hradbami */
+.vk-hradby{margin-top:8px;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.vk-hradby p{margin:0;flex:1 1 100%;font-style:italic;color:#d9c9a3}
+.vpad-hradby-konec{margin:0 0 12px;border-color:#8a3b2a}
+.vpad-hradby-konec.ok{border-color:#7a8a3a}
+.vh-useky{display:grid;gap:8px;width:100%}
+.vh-usek{display:grid;grid-template-columns:96px 1fr auto;gap:10px;align-items:center;padding:6px;border:1px solid #5a4630;border-radius:6px;background:rgba(0,0,0,.25)}
+.vh-usek img{width:96px;height:54px;object-fit:cover;border-radius:4px}
+.vh-tx{display:flex;flex-direction:column;gap:2px;min-width:0}
+.vh-tx small{color:#c8b896;font-size:.82em}
+.vh-bar{display:block;height:6px;background:#2b2118;border-radius:3px;overflow:hidden}
+.vh-bar b{display:block;height:100%;background:linear-gradient(90deg,#8a2a1a,#c9502e)}
+.vh-usek.prorazeno{opacity:.7;border-color:#6a7a3a}
+.vh-usek.prorazeno .vh-st{color:#a9c46a}
+@media (max-width:600px){.vh-usek{grid-template-columns:72px 1fr}.vh-usek img{width:72px;height:44px}.vh-usek .btn{grid-column:1/-1}}

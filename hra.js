@@ -5300,9 +5300,9 @@ function mapaObrysy(view, sc, SP, zamceno) {
 const vpadCas = (s) => { s = Math.max(0, s | 0); const d = Math.floor(s / 86400), h2 = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
   return (d ? d + " d " : "") + h2 + " h " + m + " min"; };
 const VPAD_RIM = ["I", "II", "III", "IV", "V", "VI"];
-const VPAD_RADA = [["Odevzdej zbraně a zbroj do zbrojnice", "Hand in weapons and armour"], ["Pobíjej nepřátele na výpravách", "Slay enemies on expeditions"],
-  ["Odevzdej jídlo do sýpky", "Hand in food to the granary"], ["Vracej se živý z výprav", "Return alive from expeditions"],
-  ["Odevzdej léky do špitálu", "Hand in medicine to the hospital"], ["Poraz pány míst", "Defeat lords of places"]];
+const VPAD_RADA = [["Odevzdej zbraně a zbroj do zbrojnice", "Hand in weapons and armour"], ["Pobíjej žoldnéře za hradbami", "Slay mercenaries beyond the walls"],
+  ["Odevzdej jídlo do sýpky", "Hand in food to the granary"], ["Vyhraj výpady do ležení", "Win sorties into the camp"],
+  ["Odevzdej léky do špitálu", "Hand in medicine to the hospital"], ["Poraz setníky na hradbách", "Defeat the captains on the walls"]];
 const VPAD_STUPEN = [["bronz", "bronze"], ["stříbro", "silver"], ["zlato", "gold"]];
 function vpadUkol(V) {   // Pavel 8. 12.: „nikdo nevidí, co má dělat“ – úkol kapitoly přímo na mapě
   if (!V || !V.ukol) return null;
@@ -5362,7 +5362,8 @@ VIEWS.vpad = async (view) => {
     const dar = (it) => `<div class="item">${icon(it.id)}<div><div class="nm">${esc(it.id)} <span class="muted">× ${it.count}</span></div><div class="meta">${esc(t("coins", it.hodnota))}${L([" / kus", " each"])}</div></div>
       <div class="acts">${it.count > 1 ? `<label class="mnoz"><input type="range" min="1" max="${it.count}" value="1" data-mn><b>×1</b></label>` : ""}
       <button class="btn small" data-odevzdat="${V.dary_druh}" data-item="${esc(it.id)}"${V.bezi ? "" : " disabled"}>${esc(L(["Odevzdat", "Give"]))}</button></div></div>`;
-    box.innerHTML = `<div class="vpad">
+    const HB = r.hradby;
+    box.innerHTML = `${HB && HB.konec ? `<div class="panel vpad-hradby-konec ${HB.konec.vyhra ? "ok" : ""}">⚔️ ${esc(HB.konec.text)}</div>` : ""}<div class="vpad">
       <section class="panel vpad-stav"><div class="vpad-odpocet"><small>${esc(V.bezi ? L(["Hora padne za", "The town falls in"]) : L(["Hora padla", "The town has fallen"]))}</small><b>${esc(V.bezi ? vpadCas(V.zbyva_s) : "")}</b></div>
         <div class="vpad-zasluhy"><b>${V.body}</b><span>/ ${V.max} ${esc(L(["bodů", "points"]))}</span></div>
         <p class="vpad-vyh">${esc(L(["Nová postava začne s: ", "Your new character starts with: "]))}<em>${esc(V.vyhoda)}</em></p>
@@ -5379,7 +5380,12 @@ VIEWS.vpad = async (view) => {
             : `<p class="vk-ukol"><b>${esc(k.ukol)}</b> – ${esc(k.popis)}</p>${stupne(k)}`}
           ${k.stav === "bezi" && V.dary_druh ? `<div class="vk-dary"><h4>${esc(V.dary_druh === "sypka" ? L(["Odevzdat do sýpky", "Give to the granary"]) : V.dary_druh === "spital" ? L(["Odevzdat do špitálu", "Give to the hospital"]) : L(["Odevzdat do zbrojnice", "Give to the armoury"]))}</h4>
             <div class="items">${V.dary.length ? V.dary.map(dar).join("") : `<div class="empty">${esc(V.dary_druh === "sypka" ? L(["U sebe nemáš jídlo, pití ani suroviny.", "Nothing to give."]) : V.dary_druh === "spital" ? L(["U sebe nemáš léky, masti, odvary, obvazy ani byliny.", "No remedies to give."]) : L(["U sebe nemáš volnou zbraň, zbroj, přilbu ani štít za 20 gr. a víc (nasazené se nepočítají).", "No spare arms."]))}</div>`}</div></div>` : ""}
-          ${k.stav === "bezi" && !V.dary_druh ? `<button class="btn small" data-go2="vyprava">${esc(L(["Na výpravu za hradby", "Out beyond the walls"]))} →</button>` : ""}</div>`).join("")}
+          ${k.stav === "bezi" && !V.dary_druh && HB && HB.druh ? `<div class="vk-hradby"><p>${esc(HB.popis)}</p>${HB.muze ? "" : `<small class="muted">${esc(HB.proc)}</small>`}
+            <div class="vh-useky">${(HB.useky || []).map((u) => `<div class="vh-usek${u.prorazeno ? " prorazeno" : ""}"><img src="${IMG_BASE}${u.obr}-m.webp" alt="" loading="lazy" onerror="this.style.visibility='hidden'">
+              <div class="vh-tx"><b>${esc(u.jm)}</b><small>${esc(u.popis)}</small>
+                <i class="vh-bar" title="${esc(L(["Síla obléhatelů", "Besiegers' strength"]))}"><b style="width:${Math.round(100 * u.sila / Math.max(1, u.max))}%"></b></i>
+                <small class="vh-st">${esc(u.prorazeno ? L(["✓ Proraženo – úsek je volný do konce kapitoly", "✓ Broken through"]) : L([`Obléhatelé: ${u.sila}/${u.max} · bránilo ${u.obranci} · tvých ${u.moje}`, `Besiegers ${u.sila}/${u.max}`]))}</small></div>
+              ${u.prorazeno ? "" : `<button class="btn small primary" data-hradby="${u.id}"${HB.muze ? "" : " disabled"}>⚔️ ${esc(L(["Do boje", "Fight"]))}</button>`}</div>`).join("")}</div></div>` : ""}</div>`).join("")}
         <div class="vk zold"><div class="vk-hl"><span class="vk-c">✦</span><span class="vk-n"><b>${esc(V.zold.ukol)}</b><small>${esc(L(["po celý vpád", "throughout the raid"]))}</small></span><span class="vk-body">${"★".repeat(V.zold.stupen)}${"☆".repeat(3 - V.zold.stupen)}</span></div>
           <p class="vk-ukol">${esc(V.zold.popis)}</p>${stupne({ ...V.zold, jednotka: "gr." })}
           ${V.bezi && V.zold.stupen < 3 ? `<div class="row vu-zold"><input type="number" id="vpad-zold" min="1" value="${Math.max(1, (V.zold.stupne.find((s) => s > V.zold.ma) || 1) - V.zold.ma)}"><button class="btn small primary" data-zold>${esc(L(["Dát na žold", "Give"]))}</button></div>` : ""}</div></section>
@@ -5393,6 +5399,8 @@ VIEWS.vpad = async (view) => {
     const zb = box.querySelector("[data-zold]"); if (zb) zb.onclick = () => { zb.disabled = true;
       call("vpad_odevzdat", { ukol: "zold", count: Number($("#vpad-zold").value || 0) }).then(hotovo).catch(() => { zb.disabled = false; }); };
     box.querySelectorAll("[data-go2]").forEach((b) => b.onclick = () => go(b.dataset.go2));
+    box.querySelectorAll("[data-hradby]").forEach((hb) => hb.onclick = () => { hb.disabled = true;   // 1.1-5: boj za hradbami na úseku obléhání
+      call("vpad_boj", { usek: hb.dataset.hradby }).then((x) => { if (x.me) setMe(x.me); Zvuk.sfx("odrazeno"); go("vyprava"); }).catch(() => { hb.disabled = false; }); });
     box.querySelectorAll("[data-vyhl]").forEach((b) => b.onclick = () => { const k = V.kapitoly[+b.dataset.vyhl]; vpadVyhlaska(k.titul, k.text, k.i); });
     if (K && V.kap > V.videl) vpadVyhlaska(K.titul, K.text, K.i, () => call("vpad_videl", { i: K.i }).then((x) => { setMe(x.me); r.vpad.videl = K.i; }).catch(() => {}));
   };
@@ -9810,6 +9818,7 @@ function drawRaid(view) {
     raidLoad().then((x) => { RAID.st = { ...(x || st), _docteno: true }; }).catch(() => {}).finally(() => { RAID.dociti = false; if (S.tab === "vyprava") drawRaid($("#view")); });
   }
   if (!m && st.kampan_zpet) { RAID.st = null; go("kampan"); return; }      // 1.0-3-33: boj z dobrodružství skončil
+  if (!m && st.vpad_zpet) { RAID.st = null; go("vpad"); return; }      // 1.1-5: boj za hradbami skončil
   if (!m && st.loupez_zpet) { RAID.st = null; go("loupez/" + st.loupez_zpet); return; }   // 1.0-3-41: souboj s biřicem skončil
   if (!m) { drawRaidSetup(view, st); return; }
   view.classList.remove("rozdel");   // 1.0-2-6: příprava výpravy dává na PC rozložení „obraz vlevo“ — rozjetá výprava ho mít nesmí (byla úzká vpravo, dokud se neobnovila stránka)
