@@ -6798,3 +6798,28 @@ html.mobil .psv-rytir { width: 80px; }
 .ucp-i.plus{color:#f2f7e6;background:radial-gradient(circle at 40% 30%,#7fa344,#3f5a1a);border-color:#c8dca0}
 .ucp-i.minus{color:#fbe9e4;background:radial-gradient(circle at 40% 30%,#c4503c,#7a1f14);border-color:#e8b0a4}
 .vysv .rk-velke.plus{color:#3f5a1a}.vysv .rk-velke.minus{color:#7a1f14}
+/* 1.1-3 (Pavel 9. 12.): hřbitov jako obraz s hrobečky */
+.hrb-hlava h2{margin:0 0 2px}
+.hrb-hlava p{margin:0 0 10px}
+.hrb-mapa-obal{margin:6px 0 10px}
+.hrb-lista{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between;margin:0 0 8px}
+.hrb-pocet{font-style:italic;color:#d9c9a3}
+.hrb-zoom{display:flex;gap:6px}
+.hrb-mapa-okno{position:relative;overflow:auto;border:1px solid #6b4f2a;border-radius:10px;box-shadow:0 10px 30px #000a;max-height:calc(100vh - 210px);scrollbar-width:none;background:#1c1409}
+.hrb-mapa-okno::-webkit-scrollbar{display:none}
+.hrb-mapa{position:relative;isolation:isolate;width:calc(min(100%, (100vh - 250px) * 1.5) * var(--zoom,1));margin:0 auto;aspect-ratio:3/2;user-select:none;-webkit-user-select:none}
+.hrb-bg{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
+.hrb-h{position:absolute;width:calc(2.35% * var(--s,1));padding:0;margin:0;border:0;background:none;cursor:var(--k-klik);transform:translate(-50%,-100%);transform-origin:50% 100%;
+  filter:drop-shadow(1px 2px 1.5px #0009);transition:transform .15s ease,filter .15s ease}
+.hrb-h::before{content:"";position:absolute;left:8%;right:8%;bottom:-2%;height:18%;border-radius:50%;background:radial-gradient(#0007,#0000 70%);z-index:-1}
+.hrb-h img{display:block;width:100%;height:auto;pointer-events:none}
+.hrb-h:hover,.hrb-h:focus-visible{transform:translate(-50%,-100%) scale(1.35);filter:drop-shadow(0 0 4px #ffe6a3) drop-shadow(1px 2px 2px #000a);outline:none;z-index:10000!important}
+.hrb-h.oz::after{content:"";position:absolute;left:50%;top:-8%;width:22%;aspect-ratio:1;transform:translateX(-50%);border-radius:50%;background:radial-gradient(#ffdc8a,#ffb34700 70%);animation:hrbSvit 2.4s ease-in-out infinite;pointer-events:none}
+@keyframes hrbSvit{50%{opacity:.35}}
+.hrob-zoom .hz-obal{display:flex;flex-direction:column;align-items:center;gap:12px;cursor:default}
+.hrob-zoom .hz-obal .hrob-ucta{background:#1a120bd9;border:1px solid #6b4f2a;border-radius:10px;padding:10px 14px;max-width:min(520px,92vw)}
+html.mobil .hrb-mapa-okno{max-height:none}
+html.mobil .hrb-mapa{width:calc(100% * var(--zoom,1))}
+html.mobil .hrb-h{width:calc(2.6% * var(--s,1))}
+.hrob-zoom{overflow:auto}
+.hrob-zoom .hz-obal .hrob{max-height:min(78vh,760px)}
