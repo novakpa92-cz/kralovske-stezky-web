@@ -4854,13 +4854,14 @@ const PLACES = {
   chram: { img: "mesto-chram", n: ["Chrám svaté Barbory", "Church of St Barbara"], say: ["Kněz: „Pokoj s tebou. Modlit se můžeš jednou za den.“", "Priest: \"Peace be with you. You may pray once a day.\""],
     scena: { dir: "scena/chram/", okraj: [0, 8], noc: true, body: [   // 1.0-3-98: chrám jako přirozený obraz s interakcí
       { id: "knez", n: ["Kněz u oltáře", "Priest at the altar"], x: 41.146, y: 17.09, w: 13.997, h: 34.375, say: ["Kněz: „Pokoj s tebou. Modlit se můžeš jednou za den.“", "Priest: \"Peace be with you. You may pray once a day.\""], vol: ["go:misto/chram-pozehnani"] },
-      { id: "lecitel", n: ["Bratr ranhojič", "Brother healer"], x: 5.664, y: 28.613, w: 14.388, h: 23.828, say: ["„Posaď se, rány ti ošetřím a pomodlíme se.“", "\"Sit, I'll tend your wounds and we'll pray.\""], vol: ["act:pray:uzdraveni"] },
+      { id: "lecitel", n: ["Bratr ranhojič", "Brother healer"], x: 5.664, y: 28.613, w: 14.388, h: 23.828, say: ["„Posaď se, rány ti ošetřím a pomodlíme se.“", "\"Sit, I'll tend your wounds and we'll pray.\""], vol: ["act:pray:uzdraveni", "act:spital:"] },
       { id: "pokladnice", n: ["Pokladnice a dary", "Offering chest"], x: 0.0, y: 53.711, w: 32.161, h: 33.887, say: ["Okovaná truhla, svíce a dary věřících.", "An iron-bound chest, candles and the gifts of the faithful."], vol: ["go:dar/chram"] },
       { id: "svatba", n: ["Svatební kaple", "Wedding chapel"], x: 79.036, y: 5.664, w: 20.964, h: 72.461, say: ["Ministrant zdobí kapli věnci. Před Pannou Marií se tu berou.", "An acolyte dresses the chapel with wreaths."], vol: ["panel:svatba"] },
     ] },
     opts: [
       { go: "misto/chram-pozehnani", ic: "🙏", obr: "domov/nahled-chram-pozehnani", n: ["Požehnání", "Blessings"], d: ["1× denně · +1 útok, obrana nebo zkoušky na příští výpravu", "Once a day · +1 attack, defence or checks next expedition"] },
       { act: "pray:uzdraveni", ic: "❤️", obr: "domov/nahled-chram-uzdraveni", n: ["Uzdravení", "Healing"], d: ["+25 % životů hned", "+25% health now"] },
+      { act: "spital:", ic: "🕯️", obr: "domov/nahled-chram-uzdraveni", n: ["Špitál – noční ošetření", "Hospital – night care"], d: ["V noci 22–4, když má apatykář zavřeno · všechny životy, dražší", "At night 22–4 · full health, pricier"], when: (m) => (m.hour >= 22 || m.hour < 4) },   // Pavel 9. 12.
       { go: "dar/chram", ic: "🎁", obr: "domov/nahled-chram-cennosti", n: ["Dar kostelu", "Gift to the church"], d: ["Groše, šperky, cennosti a svaté obrázky", "Coins, jewellery, valuables, holy pictures"] },   // vlákno D: jedno tlačítko, uvnitř záložky
       { panel: "svatba", ic: "💍", obr: "domov/nahled-chram-snatek", n: ["Sňatek", "Wedding"], d: ["Muž a žena před oltářem, oba musí souhlasit", "A man and a woman, both must agree"] },   // r27-37
     ] },
@@ -5451,7 +5452,7 @@ VIEWS.mesto = (view) => {
   }
   view.querySelectorAll(".prvni-den [data-go], .co-ted [data-go], .mp-panel [data-go]").forEach((b) => b.onclick = () => { Zvuk.sfx("klik"); go(b.dataset.go === "brana" ? "misto/brana" : b.dataset.go); });   // 1.0-3-57 · 1.0-3-99
   view.querySelectorAll("[data-napoveda]").forEach((b) => b.onclick = () => napovedaObrazovky(b.dataset.napoveda));
-  view.querySelectorAll("[data-vyhlaska]").forEach((b) => b.onclick = () => { Zvuk.sfx("klik"); const ev = S.me.event; if (ev) toast(`**${noEmoji(ev.title)}** – ${noEmoji(String(ev.text || "")).replace(/\n+/g, " ")}`); });
+  view.querySelectorAll("[data-vyhlaska]").forEach((b) => b.onclick = () => { Zvuk.sfx("klik"); const ev = S.me.event; if (ev) vpadVyhlaska(noEmoji(ev.title), noEmoji(String(ev.text || "")).replace(/\*\*/g, "").replace(/\n+/g, "\n\n"), null); });   // Pavel 9. 12.: lístek (toast) je jen pro chyby – vyhláška v okně
   view.querySelectorAll(".stavba-pruh").forEach((sp) => sp.onclick = () => { Zvuk.sfx("klik"); stavbaOkno(); });
   view.querySelectorAll("[data-tyden-prepni]").forEach((b) => b.onclick = () => { Zvuk.sfx("klik"); store.set("tydenSbal", store.get("tydenSbal") === "ne" ? "ano" : "ne"); render(); });
   if (!jeMobil()) {   // 1.0-3-59: pravý sloupec nikdy delší než mapa — zbytek (kronika) se posouvá uvnitř
@@ -5773,6 +5774,12 @@ VIEWS.misto = (view) => {
     koren.querySelectorAll("[data-act]").forEach((b) => b.onclick = () => {
       const [op, key] = b.dataset.act.split(":");
       if (op === "pray") Zvuk.sfx("zvon"), call("pray", { key }).then((r) => toast((r.morning ? "🔔 " : "🙏 ") + r.text)).catch(() => {});
+      if (op === "spital") call("spital", {}).then((r) => {   // Pavel 9. 12.: noční ošetření ve špitále u svatého Ducha
+        if (!r.otevreno) return potvrdOkno({ nadpis: L(["Špitál u svatého Ducha", "Hospital"]), text: esc(L(["Ve dne špitál raněné z ulice nebere – jdi k apatykáři. Ošetřuje se v noci od 22 do 4.", "Night care only, 22–4."])), ano: L(["Rozumím", "OK"]) });
+        if (!r.cena) return potvrdOkno({ nadpis: L(["Špitál u svatého Ducha", "Hospital"]), text: esc(L(["Jsi zdráv – špitálníci nemají co ošetřit.", "You're healthy."])), ano: L(["Rozumím", "OK"]) });
+        return potvrdOkno({ nadpis: L(["Noční ošetření ve špitále", "Night care"]), text: esc(L([`Bratři ti ošetří rány${r.prochlad ? " a zaženou prochladnutí" : ""} a vrátí všechny životy (chybí ${r.chybi}). Stojí to ${r.cena} gr. – víc než u apatykáře, ale ten teď spí.`, `Full heal for ${r.cena} gr.`])), ano: L([`Ošetřit · ${r.cena} gr.`, `Heal · ${r.cena} gr.`]) })
+          .then((ok) => ok && call("spital_lecit", {}).then((x) => { Zvuk.sfx("mince"); if (x.me) setMe(x.me); render(); }));
+      }).catch(() => {});
     });
   };
   navaz(view);
