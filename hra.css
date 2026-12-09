@@ -5885,12 +5885,6 @@ html.mobil .topbar .who{flex-wrap:wrap}
 .ve-meste-kron:hover{border-color:#c9a25a}.ve-meste-kron span:first-child{flex:1}.ve-meste-kron small{color:#a58e66;font-weight:400}
 .kroniky .zebricky{margin:0 0 14px}
 /* 1.0-3-99: účinky v Přehledu */
-.ucp{display:flex;flex-direction:column;gap:5px;margin:2px 0 8px}
-.ucp-r{display:grid;grid-template-columns:minmax(110px,170px) 1fr;gap:2px 10px;padding:6px 10px;border:1px solid #b8924a;border-left-width:4px;border-radius:4px;background:#f6ead0;color:#2b1d10}
-.ucp-r.postih{border-left-color:#a8362a;background:#f6e2d4}.ucp-r.bonus{border-left-color:#5a7a2a}
-.ucp-r b{font-family:var(--serif)}.ucp-r.postih b{color:#7a1f14}.ucp-r.bonus b{color:#3f5a1a}
-.ucp-r span{font-size:.9rem}.ucp-r small{grid-column:2;color:#6b4a22;font-style:italic;font-size:.8rem}
-html.mobil .ucp-r{grid-template-columns:1fr}html.mobil .ucp-r small{grid-column:1}
 /* 1.0-3-99: 4 záložky postavy a [?] */
 .pp-pas{display:flex;align-items:stretch}
 .pp-pas .pp-napoveda{flex:0 0 auto!important;width:auto!important;padding:0 12px!important;margin-left:8px;border:1px solid #8a6a3c!important;border-radius:3px;background:#1a120a!important;color:#e0b965!important;font:700 .85rem var(--serif)!important}
@@ -6797,3 +6791,10 @@ html.mobil .psv-rytir { width: 80px; }
   .rs .rs-item:has(.rs-kolik) .rs-kolik{flex:1;width:auto;min-width:0}
 }
 .rs .rs-item .nm{hyphens:auto;-webkit-hyphens:auto;overflow-wrap:break-word}
+
+/* 1.1-1 (Pavel): účinky jako ikony v řádku nadpisu – nezabírají místo */
+.ucp-hl{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.ucp-ik{display:flex;flex-wrap:wrap;gap:5px}
+.ucp-i{width:24px;height:24px;border-radius:50%;display:inline-grid;place-items:center;padding:0;font:700 17px/1 var(--serif);cursor:var(--k-klik);border:2px solid;box-shadow:0 1px 2px #0004}
+.ucp-i.plus{color:#f2f7e6;background:radial-gradient(circle at 40% 30%,#7fa344,#3f5a1a);border-color:#c8dca0}
+.ucp-i.minus{color:#fbe9e4;background:radial-gradient(circle at 40% 30%,#c4503c,#7a1f14);border-color:#e8b0a4}
+.vysv .rk-velke.plus{color:#3f5a1a}.vysv .rk-velke.minus{color:#7a1f14}

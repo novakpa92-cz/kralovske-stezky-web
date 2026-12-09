@@ -365,6 +365,8 @@ if (typeof Postava === "undefined") {
   document.head.appendChild(sc);
 }
 const icon = (id, lvl) => `<img class="icon malovana${vzacnost(id, lvl)}" alt="" data-item="${esc(id)}" src="${IMG_BASE}predmety/ikony/${slugPredmetu(id)}.webp">`;
+/** 1.1-1 (Pavel): rámeček podle zušlechtění TOHOTO kusu, ne podle jména – dva palcáty +1 a +3 mají každý svůj. */
+const iconKus = (i) => icon(i.id, i && i.kus != null ? Number(i.enh) || 0 : undefined);
 function ikonaZaloha(img) {
   img.onerror = null; img.classList.remove("malovana"); img.dataset.zaloha = "1";
   const s = S.icons[img.dataset.item];
@@ -1911,11 +1913,13 @@ function sadyHtml(m, eq, dl, icon) {
     <small class="sada-pozn">${esc(L(["V boji: Vyměnit zbraň = celý tah.", "In combat: swapping costs a turn."]))}</small></div>`;
 }
 // 1.0-3-99 (návrh hráčů): účinky v Přehledu — co přesně dělají, odkud jsou a čím se zbavíš / jak dlouho platí
+/** 1.1-1 (Pavel): účinky jen jako malé ikony (zelené +, červené −), aby nebraly místo; popis po najetí a po kliknutí v okně. */
+let UCP = [];
 function ucinkyPrehled(U) {
   if (!U.length) return "";
-  const r = (x) => `<div class="ucp-r ${x.kind}"><b>${esc(x.name)}</b><span>${esc(noEmoji(x.text))}</span>${x.src ? `<small>${esc(noEmoji(x.src))}</small>` : ""}</div>`;
-  const po = U.filter((x) => x.kind === "postih"), bo = U.filter((x) => x.kind !== "postih");
-  return `<div class="sb-sekce"><small>${esc(L(["Účinky", "Effects"]))}</small></div><div class="ucp">${po.map(r).join("")}${bo.map(r).join("")}</div>`;
+  UCP = [...U.filter((x) => x.kind === "postih"), ...U.filter((x) => x.kind !== "postih")];
+  const tip = (x) => noEmoji(x.name + " – " + x.text + (x.src ? " (" + x.src + ")" : ""));
+  return `<div class="sb-sekce ucp-hl"><small>${esc(L(["Účinky", "Effects"]))}</small><div class="ucp-ik">${UCP.map((x, i) => `<button type="button" class="ucp-i ${x.kind === "postih" ? "minus" : "plus"}" data-vysv="uc:${i}" title="${esc(tip(x))}" aria-label="${esc(tip(x))}">${x.kind === "postih" ? "−" : "+"}</button>`).join("")}</div></div>`;
 }
 VIEWS.bag = (view) => {
   const m = S.me, N = m.nosim || { pockets: [], backpack: [], belt: [], pockets_max: 5, backpack_max: 0, belt_max: 2 };
@@ -1933,7 +1937,7 @@ VIEWS.bag = (view) => {
   const jeVyb = (k, i) => V && V.k === k && (k === "eq" ? V.e.slot === i : V.x === (N[k] || [])[i]);
   const dl = (id, k, i, { q, wear, enh, prazdne, lbl, kus } = {}) => {
     const w = wear == null ? "" : `<i class="pn-stav ${wear <= 30 ? "zle" : wear <= 60 ? "stredni" : "dobre"}"><b style="width:${Math.max(0, wear)}%"></b></i>`;
-    return id ? `<button type="button" class="pn-dl${jeVyb(k, i) ? " vyb" : ""}${k !== "eq" && ((row[id] || {}).lvl || 1) > m.level ? " nad-ur" : ""}"${kusAttr({ kus })} data-pk="${k}" data-pi="${esc(String(i))}" data-pid="${esc(id)}"${tipVeci(k === "eq" ? (m.equipped.find((e) => e.id === id) || row[id] || { id }) : (row[id] || { id }))}>${icon(id)}${q > 1 ? `<span class="pn-q">${q}</span>` : ""}${enh ? `<span class="pn-enh">+${enh}</span>` : ""}${w}</button>`
+    return id ? `<button type="button" class="pn-dl${jeVyb(k, i) ? " vyb" : ""}${k !== "eq" && ((row[id] || {}).lvl || 1) > m.level ? " nad-ur" : ""}"${kusAttr({ kus })} data-pk="${k}" data-pi="${esc(String(i))}" data-pid="${esc(id)}"${tipVeci(k === "eq" ? (m.equipped.find((e) => e.id === id) || row[id] || { id }) : (row[id] || { id }))}>${icon(id, enh != null ? Number(enh) || 0 : undefined)}${q > 1 ? `<span class="pn-q">${q}</span>` : ""}${enh ? `<span class="pn-enh">+${enh}</span>` : ""}${w}</button>`
       : `<span class="pn-dl prazdne">${lbl ? `<small>${esc(lbl)}</small>` : ""}</span>`;
   };
   const eqDl = ([sl, jm]) => {
@@ -1982,7 +1986,7 @@ VIEWS.bag = (view) => {
     }
     const nas = V.k !== "eq" && it.equip && eq[it.slot] && eq[it.slot].id !== id ? eq[it.slot] : null;   // porovnání s tím, co máš na sobě
     const kde = { eq: L(["Máš na sobě", "Equipped"]), belt: L(["Na opasku", "On the belt"]), pockets: L(["V kapsách", "In pockets"]), backpack: L(["V batohu", "In the backpack"]) }[V.k];
-    detail = `<div class="pn-det-kus"${V.x && kusNeb(V.x) != null ? kusAttr({ kus: kusNeb(V.x) }) : ""}><div class="pn-det-hl">${icon(id)}<div><div class="nm">${esc(it.name)}${(() => { const j = (V.x && V.x.jmeno) || (V.k === "eq" && eq[it.slot] && eq[it.slot].jmeno); return j ? ` <span class="kus-jmeno">„${esc(j)}“</span>` : ""; })()}${q > 1 ? ` <span class="muted">× ${q}</span>` : ""}${it.enh ? ` <span class="muted">+${it.enh}${q > 1 && it.enh_kusy && it.enh_kusy.length < q ? L([` (zušlechtěno ${it.enh_kusy.length} z ${q})`, ` (${it.enh_kusy.length} of ${q} improved)`]) : ""}</span>` : ""}${barvaStitek(barva, hx)}</div>
+    detail = `<div class="pn-det-kus"${V.x && kusNeb(V.x) != null ? kusAttr({ kus: kusNeb(V.x) }) : ""}><div class="pn-det-hl">${icon(id, V.k === "eq" ? Number(V.e.enh) || 0 : V.x && V.x[5] != null ? Number(V.x[5]) || 0 : undefined)}<div><div class="nm">${esc(it.name)}${(() => { const j = (V.x && V.x.jmeno) || (V.k === "eq" && eq[it.slot] && eq[it.slot].jmeno); return j ? ` <span class="kus-jmeno">„${esc(j)}“</span>` : ""; })()}${q > 1 ? ` <span class="muted">× ${q}</span>` : ""}${it.enh ? ` <span class="muted">+${it.enh}${q > 1 && it.enh_kusy && it.enh_kusy.length < q ? L([` (zušlechtěno ${it.enh_kusy.length} z ${q})`, ` (${it.enh_kusy.length} of ${q} improved)`]) : ""}</span>` : ""}${barvaStitek(barva, hx)}</div>
         <div class="meta">${esc([it.slot_name, kde, it.merchant_name ? t("sell_to", it.merchant_name) : ""].filter(Boolean).join(" · "))}</div>${it.fx ? `<div class="meta"><b class="fx">${esc(it.fx)}</b></div>` : ""}</div></div>
       ${it.popis ? `<p class="pn-popis">${esc(it.popis)}</p>` : ""}
       ${it.k_cemu && it.k_cemu !== it.slot && it.k_cemu !== it.fx ? `<p class="pn-kcemu"><b>${esc(L(["K čemu je: ", "Use: "]))}</b>${esc(it.k_cemu)}</p>` : ""}
@@ -2321,7 +2325,7 @@ VIEWS.truhla = async (view) => {
   let T; try { T = (await call("truhla", {}, true)).truhla; } catch { return; }
   const C = T.chest;
   // r27-35: u víc kusů posuvník — kolik přesunout (výchozí vše)
-  const vec = (i, act, lbl, off) => `<div class="item"${kusAttr(i)}>${icon(i.id)}<div><div class="nm">${esc(i.name)}${kusTag(i)}${i.count > 1 ? ` <span class="muted">× ${i.count}</span>` : ""}</div>
+  const vec = (i, act, lbl, off) => `<div class="item"${kusAttr(i)}>${iconKus(i)}<div><div class="nm">${esc(i.name)}${kusTag(i)}${i.count > 1 ? ` <span class="muted">× ${i.count}</span>` : ""}</div>
       ${i.count > 1 && !off ? `<label class="kolik"><input type="range" min="1" max="${i.count}" value="${i.count}" data-kolik><b>${i.count}</b></label>` : ""}</div>
     <div class="acts"><button class="btn small${act === "take" ? " primary" : ""}" data-tr="${act}" data-v="${esc(i.id)}"${off ? " disabled" : ""}>${esc(lbl)}</button></div></div>`;
   const plno = C && C.used >= C.slots;
@@ -2707,7 +2711,7 @@ VIEWS.dilna = async (view) => {
       ${r.repair.length > 1 ? `<button class="btn primary" id="opr-vse"${r.repair_all > r.coins ? " disabled" : ""}>${esc(L(["Opravit vše", "Repair all"]))} · ${esc(t("coins", r.repair_all))}</button>` : ""}</div>
       <div class="grid g2 truhla-sloupce" style="align-items:start">
         <div class="panel"><div class="spread"><h3>${esc(L(["Opravit", "Repair"]))}</h3><span class="pill">${r.repair.length}</span></div>
-          <div class="items">${r.repair.length ? r.repair.map((i) => `<div class="item"${kusAttr(i)}>${icon(i.id)}
+          <div class="items">${r.repair.length ? r.repair.map((i) => `<div class="item"${kusAttr(i)}>${iconKus(i)}
             <div><div class="nm">${esc(i.name)}${i.equipped ? `<span class="tag ok">${esc(L(["nasazené", "worn"]))}</span>` : ""}${i.wear <= 0 ? `<span class="tag zle" title="${esc(L(["Rozbitá věc — oprava stojí trojnásobek její ceny.", "Broken — repair costs 3× the price."]))}">${esc(L(["3× cena", "3× price"]))}</span>` : ""}</div>${opotrebeni(i)}</div>
             <div class="acts"><span class="price">${esc(t("coins", i.price))}</span><button class="btn small primary" data-opr="${esc(i.id)}"${i.price > r.coins ? " disabled" : ""}>${esc(L(["Opravit", "Repair"]))}</button></div></div>`).join("")
             : `<div class="empty">${esc(L(["Nic opotřebeného, co by tu spravili.", "Nothing worn that they fix here."]))}</div>`}</div></div>
@@ -7453,7 +7457,7 @@ VIEWS.uloziste = async (view) => {
   if (!S.me.house) { go("mesto"); return; }
   let U; try { U = (await call("uloziste", {}, true)).uloziste; } catch { return; }
   if (S.tab !== "uloziste") return;
-  const vec = (i, act, lbl) => `<div class="item"${kusAttr(i)}>${icon(i.id)}<div><div class="nm">${esc(i.name)}${kusTag(i)}${i.count > 1 ? ` <span class="muted">× ${i.count}</span>` : ""}</div>
+  const vec = (i, act, lbl) => `<div class="item"${kusAttr(i)}>${iconKus(i)}<div><div class="nm">${esc(i.name)}${kusTag(i)}${i.count > 1 ? ` <span class="muted">× ${i.count}</span>` : ""}</div>
       ${i.count > 1 ? `<label class="kolik"><input type="range" min="1" max="${i.count}" value="${i.count}" data-kolik><b>${i.count}</b></label>` : ""}
       ${act === "vezmi_doma" && U.kusy.length > 1 ? `<div class="ul-presun"><small class="muted">${esc(L(["Přenést do:", "Move to:"]))}</small>${U.kusy.filter((x) => x !== K).map((x) => `<button class="ul-pres" data-pres="${esc(x.klic)}" data-v="${esc(i.id)}">${esc(x.name)}</button>`).join("")}</div>` : ""}</div>
     <div class="acts"><button class="btn small${act === "vezmi_doma" ? " primary" : ""}" data-ul="${act}" data-v="${esc(i.id)}">${esc(lbl)}</button></div></div>`;   // 1.0-3-87: přenášecí tlačítka pod názvem, ať název nezmáčknou
@@ -8155,7 +8159,7 @@ VIEWS.podnikuloziste = async (view) => {
   if (!S.me.business) { go("mesto"); return; }
   let P; try { P = (await call("podnik", {}, true)).podnik; } catch { return; }
   if (S.tab !== "podnikuloziste") return;
-  const vec = (i, act, lbl) => `<div class="item"${kusAttr(i)}>${icon(i.id)}<div><div class="nm">${esc(i.name)}${kusTag(i)}${i.count > 1 ? ` <span class="muted">× ${i.count}</span>` : ""}</div>
+  const vec = (i, act, lbl) => `<div class="item"${kusAttr(i)}>${iconKus(i)}<div><div class="nm">${esc(i.name)}${kusTag(i)}${i.count > 1 ? ` <span class="muted">× ${i.count}</span>` : ""}</div>
       ${i.count > 1 ? `<label class="kolik"><input type="range" min="1" max="${i.count}" value="${i.count}" data-kolik><b>${i.count}</b></label>` : ""}</div>
     <div class="acts">${act === "podnik_vezmi" && i.jmenovat ? `<button class="btn small" data-pojm="${esc(i.id)}" data-kus="${esc(i.kus || "")}" data-jm="${esc(i.jmeno || "")}" title="${esc(L(["Pojmenovat výrobek", "Name the item"]))}">✎</button>` : ""}<button class="btn small${act === "podnik_vezmi" ? " primary" : ""}" data-pu="${act}" data-v="${esc(i.id)}">${esc(lbl)}</button></div></div>`;
   const truhla = { kovar: "Okovaná truhla", lovci: "Truhla", apatykar: "Truhla", lapka: "Truhla", sedlak: "Truhla" }[BIZT()] || "Truhla";
@@ -8813,7 +8817,7 @@ VIEWS.obchod = async (view) => {
         return `<button class="kup-vyber${barvi === i.id ? " on" : ""}" data-barvit="${esc(i.id)}"><i${hx ? ` style="--b:${hx}"` : ` class="prirodni"`}></i>${esc(L(["Barva: ", "Colour: "]) + c)}${hx ? ` <b>+${(i.dye_fees || {})[c] || 0} gr.</b>` : ""} <span>${barvi === i.id ? "▴" : "▾ " + esc(L(["vybrat barvu", "choose"]))}</span></button>
         ${barvi === i.id ? `<div class="kup-barva">${Object.entries(i.colors).sort(([a], [b]) => ((i.dye_fees || {})[a] || 0) - ((i.dye_fees || {})[b] || 0)).map(([cc, h2]) =>
           `<button class="kb${cc === c ? " on" : ""}" data-zvol="${esc(i.id)}" data-barva="${esc(cc)}" title="${esc(cc)}"><i${h2 ? ` style="--b:${h2}"` : ` class="prirodni"`}></i><small>${esc(cc)}</small><em>${(i.dye_fees || {})[cc] ? "+" + i.dye_fees[cc] + " gr." : L(["zdarma", "free"])}</em></button>`).join("")}</div>` : ""}`; })() : ""}</div>`; };
-  const prodat = (i) => `<div class="item${i.sell ? "" : " nechce"}"${kusAttr(i)}>${obTip(i, icon(i.id))}
+  const prodat = (i) => `<div class="item${i.sell ? "" : " nechce"}"${kusAttr(i)}>${obTip(i, iconKus(i))}
       <div><div class="nm">${esc(i.name)}${kusTag(i)}${i.count > 1 ? ` <span class="muted">× ${i.count}</span>` : ""}${i.kus == null ? barvaStitek(i.color, i.hex) : ""}${i.sell && i.best ? `<span class="tag ok">${esc(L(["nejlepší výkup", "best price"]))}</span>` : ""}</div>
       <div class="meta">${esc(i.sell ? (i.best_shop ? L(["víc dá ", "more at "]) + i.best_shop + " (" + t("coins", i.best_price) + ")" : i.slot_name) : L(["tohle nevykupuje", "won't buy this"]))}</div>${opotrebeni(i)}</div>
       <div class="acts">${i.sell ? `${mnoz(i.count, i.sell)}<span class="price" data-cena-txt>${esc(t("coins", i.sell))}</span>
@@ -10257,6 +10261,8 @@ function vysvetli(k, m, P) {
       <li>${esc(L(["Hlad či žízeň 100, nebo odpočatost 0 = ztrácíš životy.", "At 100 hunger/thirst or 0 rest you lose health."]))}</li>
       <li>${esc(L(["Odpočatost od 80, hlad i žízeň do 20 = plný sil, +1 k útoku a zkouškám.", "Well rested and fed = +1."]))}</li>
       <li>${esc(L(["Přejedení a přepití dá postih, dokud za pár hodin neopadne.", "Overeating gives a penalty for a few hours."]))}</li></ul>`; }
+  else if (k.startsWith("uc:")) { const x = UCP[+k.slice(3)]; if (!x) return;   // 1.1-1: účinek z ikony
+    h1 = noEmoji(x.name); obsah = `<p class="rk-velke ${x.kind === "postih" ? "minus" : "plus"}">${esc(noEmoji(x.text))}</p>${x.src ? `<p class="muted">${esc(noEmoji(x.src))}</p>` : ""}`; }
   else if (k === "boj") { return vysvetli("mec", m, P); }
   else if (k === "vl" || k.startsWith("vl:")) { const a = k.slice(3); const s = (m.stats || []).find((x) => x.id === a);
     h1 = a ? a : L(["Vlastnosti", "Attributes"]);

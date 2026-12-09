@@ -216,27 +216,48 @@
     const vlna = (x, y, barva, rr = 160, sirka = 10, max = 600) => FX.push({ typ: "vlna", x, y, r: rr, barva, sirka, zivot: 0, max });
     const seknuti = (t, barva, vel = 1) => FX.push({ typ: "sek", x: t.x, y: stred(t) - 20, r: 95 * vel, smer: -smer(t), barva, sirka: 14 * vel, zivot: 0, max: 380 });
     const kousnuti = (t) => FX.push({ typ: "drapy", x: t.x, y: stred(t) - 10, zivot: 0, max: 600 });
+    // 1.1-0 (Pavel: „ať má všechno pěkný propracovaný efekt“): smrštění a natažení postavy, stopa duchů, dopad s pérováním
+    const zpetE = (t) => { const k = 1.7; return 1 + (k + 1) * Math.pow(t - 1, 3) + k * Math.pow(t - 1, 2); };
+    function stopa(u, modry = false) {   // duch = snímek postavy v daném okamžiku (poloha, náklon, smrštění)
+      const ted = performance.now(); if (ted - (u.stopaT || 0) < 30) return; u.stopaT = ted;
+      FX.push({ typ: "duch2", u, x: u.x, yo: u.yo, lean: u.lean, sx: u.sx, sy: u.sy, modry, zivot: 0, max: 320 });
+    }
+    async function pruzina(u, sila = 1, ms = 260) {   // dopad: přikrčit a vypružit
+      await tween(ms, (p) => { const k = Math.sin(p * Math.PI) * (1 - p * .4); u.sy = 1 - .1 * sila * k; u.sx = 1 + .08 * sila * k; }); u.sy = 1; u.sx = 1;
+    }
     async function presun(u, slot, ms = 420, skok = 0) {
       if (slot == null || slot === u.slot) return;
-      const x0 = u.x, x1 = slotX(slot); u.slot = slot; ZDROJ = u; zvuk(u.vlk ? "tlapy" : u.tezky ? "krokTezky" : "krok");
-      let kr = 0; await tween(ms, (p) => { const e = ease(p); u.x = x0 + (x1 - x0) * e; if (p - kr > .25 && !skok) { kr = p; prach(u.x, 3); } u.yo = -Math.sin(p * Math.PI) * (skok || 14); u.lean = skok ? 0 : .08 * Math.sign(x1 - x0) * Math.sin(p * Math.PI); });
-      u.lean = 0; u.yo = 0; u.x = slotX(u.slot); prach(u.x, 6);
+      const x0 = u.x, x1 = slotX(slot), kam = Math.sign(x1 - x0); u.slot = slot; ZDROJ = u; zvuk(u.vlk ? "tlapy" : u.tezky ? "krokTezky" : "krok");
+      if (skok > 40) await tween(150, (p) => { u.sy = 1 - .12 * ease(p); u.sx = 1 + .08 * ease(p); });   // odraz
+      let kr = 0; await tween(ms, (p) => { const e = ease(p); u.x = x0 + (x1 - x0) * e; if (p - kr > .25 && !skok) { kr = p; prach(u.x, 3); }
+        u.yo = -Math.sin(p * Math.PI) * (skok || 14);
+        if (skok > 40) { u.sy = .9 + .22 * Math.sin(p * Math.PI) ; u.sx = 1.06 - .14 * Math.sin(p * Math.PI); u.lean = .18 * kam * Math.cos(p * Math.PI); stopa(u); }
+        else { u.lean = .1 * kam * Math.sin(p * Math.PI); u.sy = 1 + .03 * Math.sin(p * Math.PI * 4); } });
+      u.lean = 0; u.yo = 0; u.x = slotX(u.slot); prach(u.x, skok > 40 ? 14 : 6);
+      await pruzina(u, skok > 40 ? 1.3 : .5, skok > 40 ? 260 : 160);
     }
-    const napriahni = (u, ms = 220, uhel = -.18) => tween(ms, (p) => { u.lean = uhel * smer(u) * ease(p); });
-    async function vypadK(u, t, dx = 40, ms = 120) { const x0 = u.x; await tween(ms, (p) => { u.x = x0 + dx * smer(u) * ease(p); u.lean = .22 * smer(u) * ease(p); }); return x0; }
-    async function zpet(u, x0, ms = 260) { const x1 = u.x; await tween(ms, (p) => { u.x = x1 + (x0 - x1) * ease(p); u.lean *= .8; }); u.lean = 0; u.x = slotX(u.slot); }
+    const napriahni = (u, ms = 220, uhel = -.18) => { const k = Math.abs(uhel) / .18, x0 = slotX(u.slot);
+      return tween(ms, (p) => { const e = ease(p); u.lean = uhel * smer(u) * e; u.sy = 1 - .07 * k * e; u.sx = 1 + .05 * k * e; u.x = x0 - smer(u) * 12 * k * e; }); };
+    async function vypadK(u, t, dx = 40, ms = 120) { const x0 = slotX(u.slot), xs = u.x, sy0 = u.sy, sx0 = u.sx;
+      await tween(ms, (p) => { const e = ease(p); u.x = xs + (x0 + dx * smer(u) - xs) * e; u.lean = .24 * smer(u) * e; u.sy = sy0 + (1.07 - sy0) * e; u.sx = sx0 + (.93 - sx0) * e; stopa(u); }); return x0; }
+    async function zpet(u, x0, ms = 260) { const x1 = u.x, l0 = u.lean, sy0 = u.sy, sx0 = u.sx;
+      await tween(ms, (p) => { const e = ease(p), z = zpetE(p); u.x = x1 + (x0 - x1) * e; u.lean = l0 * (1 - e); u.sy = sy0 + (1 - sy0) * z; u.sx = sx0 + (1 - sx0) * z; });
+      u.lean = 0; u.sy = 1; u.sx = 1; u.x = slotX(u.slot); }
+    const ikona = (u, k, barva = "#f3e7cc", text = "", pozadi = "#1a120bd8") => FX.push({ typ: "ikona", u, k, barva, pozadi, text, zivot: 0, max: text ? 1700 : 1100 });
     function krev(t, sila = 1) {
       const zbroj = t.tezky, x = t.x, y = stred(t) - 10;
       for (let i = 0; i < (zbroj ? 10 : 14) * sila; i++) { const a = -Math.PI / 2 + (Math.random() - .5) * 2.4, v = 3 + Math.random() * 5;
         cast(zbroj ? { x, y, vx: Math.cos(a) * v * -smer(t), vy: Math.sin(a) * v, g: .3, barva: "#ffd27a", typ: "jiskra", vel: 2.5, max: 380 }
           : { x, y, vx: Math.cos(a) * v * -smer(t) * .7, vy: Math.sin(a) * v, g: .35, barva: Math.random() < .5 ? "#8e1a14" : "#b8261c", typ: "krev", vel: 2.5 + Math.random() * 3, max: 900 }); }
     }
-    function zasazen(t, sila = 1) {
-      t.flash = 1; const x0 = slotX(t.slot);
-      tween(260, (p) => { t.x = x0 - smer(t) * 18 * sila * Math.sin(p * Math.PI); t.lean = -.1 * smer(t) * Math.sin(p * Math.PI); }).then(() => { t.x = slotX(t.slot); t.lean = 0; });
+    function zasazen(t, sila = 1) {   // bílý záblesk, zmáčknutí, odhození a vypružení zpět
+      t.flash = 1; const x0 = slotX(t.slot), skok = sila >= 1.8 && !t.letec;
+      tween(300 + 80 * sila, (p) => { const k = Math.sin(p * Math.PI) * (1 - p * .35); t.x = x0 - smer(t) * 22 * sila * k; t.lean = -.13 * Math.min(1.6, sila) * smer(t) * k;
+        t.sx = 1 - .09 * Math.min(2, sila) * k; t.sy = 1 + .05 * Math.min(2, sila) * k; if (skok) t.yo = -Math.sin(p * Math.PI) * 18 * sila; })
+        .then(() => { t.x = slotX(t.slot); t.lean = 0; t.sx = 1; t.sy = 1; t.yo = 0; if (skok) prach(t.x, 10); });
     }
     async function strela(u, t, o) {
-      const x0 = u.x + smer(u) * 50, y0 = ZEM - u.vys * .62, x1 = t.x - smer(u) * (o.vedle ? -170 : 10), y1 = o.vedle ? ZEM - 6 : stred(t) - 10;
+      const x0 = u.x + smer(u) * 50, y0 = ZEM - u.vys * .62, x1 = t.x - smer(u) * (o.vedle ? -170 : 10), y1 = o.vedle ? ZEM - 6 : stred(t) - 10 + (o.dy || 0);
       const d = Math.abs(x1 - x0), oblouk = o.plocha ? d * .03 : d * .22, ms = o.plocha ? 160 + d * .25 : 330 + d * .45;
       const s = { typ: o.typ || "sip", x: x0, y: y0, uhel: 0, barva: o.barva || "#e2b54a", stopa: [], zivot: 0, max: 1e9, zare: o.zare };
       FX.push(s); zvuk(o.typ === "nuz" ? "hod" : "sip");
@@ -264,7 +285,10 @@
     }
     async function padni(u) {
       u.mrtvy = true; ZDROJ_CIL = u; zvuk("smrt"); zvuk("pad"); prach(u.x, 20);
-      await tween(600, (p) => { u.lean = smer(u) * -1.45 * easeIn(p); u.yo = p * 10; if (u.strana === "n") u.alpha = 1 - p * .4; });
+      await tween(180, (p) => { u.sy = 1 - .06 * Math.sin(p * Math.PI); u.lean = .08 * smer(u) * Math.sin(p * Math.PI); });   // zavrávorá
+      await tween(600, (p) => { u.lean = smer(u) * -1.45 * easeIn(p); u.yo = p * 10; u.sx = 1; if (u.strana === "n") u.alpha = 1 - p * .4; });
+      prach(u.x - smer(u) * u.vys * .6, 18); cam.shake = Math.max(cam.shake, 7);
+      await tween(220, (p) => { u.lean = smer(u) * -(1.45 - .07 * Math.sin(p * Math.PI)); });
       if (u.strana === "n") tween(900, (p) => { u.alpha = .6 * (1 - p); });
     }
 
@@ -272,19 +296,21 @@
     const ANIM = {
       async utok(u, t, v) {
         const vlk = u.vlk; await napriahni(u, 180); zvuk("svist"); const x0 = await vypadK(u, t, 50);
-        if (v.vys !== "vedle") { vlk ? kousnuti(t) : seknuti(t, "#f6f1e4", 1); zvuk(vlk ? "uder" : t.tezky ? "kov" : "zasah"); vybuch(t.x, stred(t), 12, vlk ? "#c23b2a" : "#ffe9b0"); zasazen(t); }
+        if (v.vys !== "vedle") { vlk ? kousnuti(t) : seknuti(t, "#f6f1e4", 1); zvuk(vlk ? "uder" : t.tezky ? "kov" : "zasah"); vybuch(t.x, stred(t), 12, vlk ? "#c23b2a" : "#ffe9b0"); vlna(t.x, stred(t) - 10, "#fff6e0", 70, 4, 300); cam.shake = Math.max(cam.shake, 6); zasazen(t); }
         else { zvuk("vedle"); FX.push({ typ: "sek", x: t.x + smer(u) * 40, y: stred(t) - 40, r: 80, smer: -smer(t), barva: "#ffffff55", sirka: 6, zivot: 0, max: 300 }); }
         await vysledek(u, t, v); await zpet(u, x0);
       },
       async silny(u, t, v) {
         for (let i = 0; i < 16; i++) cast({ x: u.x + (Math.random() - .5) * 180, y: stred(u) + (Math.random() - .5) * 180, cil: u, typ: "jiskra", barva: "#ff9a3c", vel: 3, max: 420 });
-        await napriahni(u, 420, -.32); zvuk("tezky"); const x0 = await vypadK(u, t, 70, 110);
+        ikona(u, "silny", "#ff9a3c", "Silný úder"); u.zare = 1; await napriahni(u, 420, -.32); zvuk("tezky"); const x0 = await vypadK(u, t, 70, 110); u.zare = 0;
         if (v.vys !== "vedle") { FX.push({ typ: "sek", x: t.x, y: stred(t) - 30, r: 150, smer: -smer(t), barva: "#ffb35c", sirka: 26, zivot: 0, max: 460, shora: true });
-          vlna(t.x, ZEM - 4, "#ffcf8a", 220, 12, 650); prach(t.x, 26); cam.shake = 18; zvuk("kameni"); vybuch(t.x, stred(t), 26, "#ffb35c", 1.5); zasazen(t, 2); zvuk("uder"); }
+          vlna(t.x, ZEM - 4, "#ffcf8a", 220, 12, 650); prach(t.x, 26); cam.shake = 18; zvuk("kameni"); vybuch(t.x, stred(t), 26, "#ffb35c", 1.5); zasazen(t, 2); zvuk("uder");
+          ZMRAZ = performance.now() + 130; cam.zoom = Math.max(cam.zoom, 1.06); cam.zx = t.x; cam.zy = stred(t); FX.push({ typ: "praskliny", x: t.x - smer(u) * 30, y: ZEM - 6, zivot: 0, max: 900 }); }
         else { zvuk("vedle"); prach(t.x - smer(u) * 60, 18); cam.shake = 6; }
         await vysledek(u, t, v); await zpet(u, x0, 380);
       },
       async vypad(u, t, v) {
+        ikona(u, "vypad", "#ffe0a0", "Výpad");
         for (let i = 0; i < 6; i++) FX.push({ typ: "duch", u, x: u.x, zivot: -i * 40, max: 320 });
         const x0 = await vypadK(u, t, 60, 90);
         FX.push({ typ: "bodnuti", x: u.x + smer(u) * 60, y: stred(t) - 20, d: 200 * smer(u), zivot: 0, max: 300 });
@@ -292,23 +318,27 @@
         await vysledek(u, t, v); await zpet(u, x0, 200); u.lean = 0;
       },
       async vystrel(u, t, v, druh = "vystrel") {
-        await tween(320, (p) => { u.lean = -.06 * smer(u) * ease(p); });
+        await tween(340, (p) => { const e = ease(p); u.lean = -.08 * smer(u) * e; u.sy = 1 - .05 * e; u.sx = 1 + .04 * e; });
         if (!u.nuz) { FX.push({ typ: "napnuti", u, zivot: 0, max: 320 }); zvuk("tetiva"); }
+        { const x0 = slotX(u.slot); vlna(u.x + smer(u) * 50, ZEM - u.vys * .62, "#fff4c8", 44, 3, 260);
+          tween(240, (p) => { const k = Math.sin(p * Math.PI); u.x = x0 - smer(u) * 12 * k; u.lean = -.08 * smer(u) * (1 - p) + .06 * smer(u) * k; u.sy = .95 + .05 * p + .03 * k; u.sx = 1.04 - .04 * p; })
+            .then(() => { u.x = slotX(u.slot); u.sx = 1; u.sy = 1; }); }
         await strela(u, t, { typ: u.nuz || druh === "nuz" ? "nuz" : "sip", vedle: v.vys === "vedle", barva: druh === "mirena" ? "#ff6a4a" : "#e2b54a", plocha: druh === "mirena" });
         u.lean = 0;
         if (v.vys !== "vedle") { zvuk("sipTelo"); vybuch(t.x, stred(t) - 10, 8, "#e2b54a", .8); FX.push({ typ: "trci", t, zivot: 0, max: 1600, dy: Math.random() * 40 }); zasazen(t, .7); } else zvuk("vedle");
         await vysledek(u, t, v);
       },
-      async mirena(u, t, v) { FX.push({ typ: "hledi", t, zivot: 0, max: 700, barva: "#ff6a4a" }); await sleep(650); await ANIM.vystrel(u, t, v, "mirena"); },
+      async mirena(u, t, v) { ikona(u, "mirena", "#ff6a4a", "Mířená střela"); FX.push({ typ: "hledi", t, zivot: 0, max: 700, barva: "#ff6a4a" }); await sleep(650); await ANIM.vystrel(u, t, v, "mirena"); },
       async hrubost(u, t, v) {
         zvuk("ohen"); for (let i = 0; i < 30; i++) cast({ x: u.x + (Math.random() - .5) * 70, y: ZEM - Math.random() * u.vys, vx: 0, vy: -1.5 - Math.random() * 2, barva: Math.random() < .5 ? "#ff5a1f" : "#ffc23c", typ: "plamen", vel: 6 + Math.random() * 8, max: 700 });
-        await napriahni(u, 500, -.35); zvuk("tezky"); const x0 = await vypadK(u, t, 70, 100);
+        u.zare = 1; await napriahni(u, 500, -.35); zvuk("tezky"); const x0 = await vypadK(u, t, 70, 100); u.zare = 0;
         if (v.vys !== "vedle") { FX.push({ typ: "sek", x: t.x, y: stred(t) - 30, r: 150, smer: -smer(t), barva: "#ff4a1f", sirka: 30, zivot: 0, max: 520, shora: true });
           FX.push({ typ: "praskliny", x: t.x - smer(u) * 20, y: stred(t), zivot: 0, max: 900 }); vybuch(t.x, stred(t), 30, "#ff7a2c", 1.6); cam.shake = 20; zasazen(t, 2.2); zvuk("kov"); zvuk("uder"); } else zvuk("vedle");
         await vysledek(u, t, v); await zpet(u, x0, 380);
       },
       async trefa(u, t, v) {
-        FX.push({ typ: "hledi", t, zivot: 0, max: 900, barva: "#ffd75e", dvoji: true }); await sleep(800);
+        FX.push({ typ: "hledi", t, zivot: 0, max: 900, barva: "#ffd75e", dvoji: true }); ikona(u, "trefa", "#ffd75e", "Přesná trefa");
+        await tween(800, (p) => { const e = ease(p); u.lean = -.08 * smer(u) * e; u.sy = 1 - .05 * e; cam.zoom = 1 + .06 * e; cam.zx = (u.x + t.x) / 2; cam.zy = stred(t); });
         FX.push({ typ: "napnuti", u, zivot: 0, max: 320 }); zvuk("tetiva");
         await strela(u, t, { typ: "sip", vedle: v.vys === "vedle", barva: "#ffe27a", plocha: true, zare: true });
         if (v.vys !== "vedle") { vlna(t.x, stred(t) - 10, "#ffe27a", 90, 6, 500); vybuch(t.x, stred(t) - 10, 16, "#ffe27a"); zasazen(t); zvuk("zasah"); FX.push({ typ: "trci", t, zivot: 0, max: 1600, dy: 10 }); }
@@ -321,19 +351,131 @@
         await vysledek(u, t, v);
       },
       async zaloha(u, t, v) {
+        ikona(u, "zaloha", "#c79aff", "Ze zálohy");
         zvuk("stin"); await tween(300, (p) => { u.alpha = 1 - p * .9; u.tmavy = p; });
         for (let i = 0; i < 20; i++) cast({ x: u.x + (Math.random() - .5) * 60, y: ZEM - Math.random() * u.vys, vx: (Math.random() - .5), vy: -1, barva: "#3a2550", typ: "mrak", vel: 16, max: 700, a: .7 });
-        await tween(220, (p) => { u.alpha = .1 + p * .9; });
+        const x0 = slotX(u.slot), za = t.x + Math.sign(t.x - x0 || 1) * 95, d0 = u.dir; u.x = za; u.dir = -Math.sign(t.x - x0 || 1);   // vynoří se za zády cíle
+        for (let i = 0; i < 14; i++) cast({ x: za + (Math.random() - .5) * 50, y: ZEM - Math.random() * u.vys, vx: (Math.random() - .5), vy: -1, barva: "#3a2550", typ: "mrak", vel: 14, max: 600, a: .7 });
+        await tween(200, (p) => { u.alpha = .1 + p * .9; u.tmavy = 1 - p * .6; u.lean = .2 * smer(u) * p; });
         FX.push({ typ: "krizem", x: t.x, y: stred(t) - 20, zivot: 0, max: 500 });
-        if (v.vys !== "vedle") { zvuk("zasah"); setTimeout(() => zvuk("zasah"), 120); vybuch(t.x, stred(t), 18, "#b07ae0"); zasazen(t, 1.4); } else zvuk("vedle");
-        await vysledek(u, t, v); u.tmavy = 0; u.alpha = 1;
+        if (v.vys !== "vedle") { zvuk("zasah"); setTimeout(() => zvuk("zasah"), 120); vybuch(t.x, stred(t), 18, "#b07ae0"); t.flash = 1; ZMRAZ = performance.now() + 110; krev(t, 1.3);
+          tween(300, (p) => { const k = Math.sin(p * Math.PI); t.x = slotX(t.slot) + smer(u) * 20 * k; t.sy = 1 - .06 * k; }).then(() => { t.x = slotX(t.slot); t.sy = 1; }); } else zvuk("vedle");
+        await vysledek(u, t, v);
+        await tween(200, (p) => { u.alpha = 1 - p * .9; u.tmavy = .4 + p * .6; }); u.x = x0; u.dir = d0; u.lean = 0;
+        await tween(220, (p) => { u.alpha = .1 + p * .9; u.tmavy = 1 - p; }); u.tmavy = 0; u.alpha = 1;
       },
+      async rozmach(u, t, v) {   // Široký rozmach: obouruční zbraň opíše velký oblouk přes cíl i jeho sousedy
+        ikona(u, "silny", "#ffd27a", "Široký rozmach"); u.zare = 1; u.zareB = "#ffd27a";
+        await tween(460, (p) => { const e = ease(p); u.lean = -.34 * smer(u) * e; u.sy = 1 - .1 * e; u.sx = 1 + .08 * e; u.x = slotX(u.slot) - smer(u) * 18 * e; });
+        zvuk("tezky"); const x0 = await vypadK(u, t, 66, 140); u.zare = 0; u.zareB = null;
+        const vedle = U.filter((n) => n.strana !== u.strana && !n.mrtvy && n !== t && Math.abs(n.slot - t.slot) <= 1);
+        const xs = [t, ...vedle].map((n) => n.x), xa = Math.min(...xs), xb = Math.max(...xs);
+        FX.push({ typ: "rozmach", x: (xa + xb) / 2, y: stred(t) - 20, w: (xb - xa) / 2 + 150, smer: smer(u), zivot: 0, max: 520 });
+        if (v.vys !== "vedle") { ZMRAZ = performance.now() + 140; cam.shake = 16; zvuk(t.tezky ? "kov" : "zasah"); zvuk("uder"); vybuch(t.x, stred(t), 18, "#ffe9b0", 1.3); zasazen(t, 1.6);
+          vedle.forEach((n, i) => setTimeout(() => { zvuk("zasah"); vybuch(n.x, stred(n), 10, "#ffe9b0"); krev(n, .7); zasazen(n, 1); }, 70 + i * 70)); }
+        else { zvuk("vedle"); prach(t.x, 14); }
+        await vysledek(u, t, v); await zpet(u, x0, 400);
+      },
+      async boure(u, t, v) {   // Bouře úderů: tři rychlé seky střídavě, poslední zlatý
+        ikona(u, "utok", "#ffd75e", "Bouře úderů"); await napriahni(u, 200, -.22); const x0 = slotX(u.slot); zvuk("svist");
+        for (let i = 0; i < 3; i++) {
+          await vypadK(u, t, 44 + i * 14, 80);
+          FX.push({ typ: "sek", x: t.x, y: stred(t) - 40 + i * 24, r: 100 + i * 14, smer: (i % 2 ? 1 : -1) * -smer(t), barva: i === 2 ? "#ffd75e" : "#f6f1e4", sirka: 16 + i * 5, zivot: 0, max: 320 });
+          if (v.vys !== "vedle" || i < 2) { zvuk(t.tezky ? "kov" : "zasah"); vybuch(t.x, stred(t) - 30 + i * 20, 8, "#ffe9b0"); if (v.vys !== "vedle") { zasazen(t, .6 + i * .35); krev(t, .5); } cam.shake = Math.max(cam.shake, 5 + i * 4); }
+          if (i === 2 && v.vys !== "vedle") { ZMRAZ = performance.now() + 120; vlna(t.x, stred(t), "#ffd75e", 120, 6, 420); }
+          await tween(90, (p) => { u.lean = .24 * smer(u) * (1 - p * .7); u.sx = .93 + .07 * p; });
+        }
+        if (v.vys === "vedle") zvuk("vedle");
+        await vysledek(u, t, v); await zpet(u, x0, 320);
+      },
+      async tisic(u, t, v) {   // Tisíc ran: smršť bodnutí, postava se rozmaže
+        ikona(u, "vypad", "#ffd75e", "Tisíc ran"); const x0 = slotX(u.slot); await napriahni(u, 160, -.14); await vypadK(u, t, 70, 90);
+        for (let i = 0; i < 7; i++) {
+          stopa(u); FX.push({ typ: "bodnuti", x: u.x + smer(u) * 50, y: stred(t) - 70 + Math.random() * 100, d: (170 + Math.random() * 70) * smer(u), zivot: 0, max: 220 }); zvuk(i % 2 ? "svist" : "zasah");
+          if (v.vys !== "vedle") { t.flash = .9; vybuch(t.x, stred(t) - 40 + Math.random() * 70, 5, "#ffe0a0"); }
+          await tween(65, (p) => { u.x = x0 + (70 + (i % 2 ? 14 : -4)) * smer(u); u.sx = i % 2 ? .93 : 1.02; u.lean = (i % 2 ? .26 : .16) * smer(u); });
+        }
+        if (v.vys !== "vedle") { zasazen(t, 1.5); krev(t, 1.2); vlna(t.x, stred(t), "#ffe0a0", 120, 6, 420); cam.shake = 12; ZMRAZ = performance.now() + 100; } else zvuk("vedle");
+        await vysledek(u, t, v); await zpet(u, x0, 260);
+      },
+      async rozbit(u, t, v) {   // Rozbít zbroj: těžký úder, odlétají střepy plechu
+        ikona(u, "silny", "#c9d2dc", "Rozbít štít"); u.zare = 1; u.zareB = "#c9d2dc"; await napriahni(u, 420, -.32); zvuk("tezky"); const x0 = await vypadK(u, t, 72, 110); u.zare = 0; u.zareB = null;
+        if (v.vys !== "vedle") { FX.push({ typ: "sek", x: t.x, y: stred(t) - 30, r: 150, smer: -smer(t), barva: "#e6eef6", sirka: 26, zivot: 0, max: 460, shora: true });
+          zvuk("kov"); zvuk("uder"); ZMRAZ = performance.now() + 140; cam.shake = 16; zasazen(t, 1.8);
+          for (let i = 0; i < 22; i++) { const a = -Math.PI / 2 + (Math.random() - .5) * 2.6, w = 4 + Math.random() * 7;
+            cast({ x: t.x, y: stred(t) - 20, vx: Math.cos(a) * w * smer(u), vy: Math.sin(a) * w, g: .35, barva: Math.random() < .5 ? "#b9c2cc" : "#8a939c", typ: "list", vel: 5 + Math.random() * 6, rot: Math.random() * 6, vr: (Math.random() - .5) * .6, max: 900 }); }
+          vybuch(t.x, stred(t) - 10, 20, "#ffe9b0", 1.2); FX.push({ typ: "praskliny", x: t.x, y: stred(t) - 10, zivot: 0, max: 900 }); }
+        else { zvuk("vedle"); prach(t.x - smer(u) * 60, 16); cam.shake = 6; }
+        await vysledek(u, t, v); await zpet(u, x0, 380);
+      },
+      async drtivyH(u, t, v) {   // Drtivý úder hrdiny: skok a dopad do země, rázová vlna
+        ikona(u, "silny", "#ff9a3c", "Drtivý úder"); u.zare = 1; await napriahni(u, 320, -.26); const x0 = slotX(u.slot), xs = u.x, xc = t.x - smer(u) * 120;
+        zvuk("svist"); await tween(400, (p) => { u.x = xs + (xc - xs) * p; u.yo = -Math.sin(p * Math.PI) * 130; u.lean = (-.26 + .62 * p) * smer(u); u.sy = .92 + .16 * Math.sin(p * Math.PI); u.sx = 1.05 - .1 * Math.sin(p * Math.PI); stopa(u); });
+        u.yo = 0; u.zare = 0; zvuk("tezky");
+        if (v.vys !== "vedle") { ZMRAZ = performance.now() + 170; FX.push({ typ: "sek", x: t.x, y: stred(t) - 30, r: 170, smer: -smer(t), barva: "#ff8a3c", sirka: 32, zivot: 0, max: 520, shora: true });
+          FX.push({ typ: "praskliny", x: (u.x + t.x) / 2, y: ZEM - 4, zivot: 0, max: 1100 }); vlna(t.x, ZEM - 4, "#ffcf8a", 300, 14, 800); vlna(u.x, ZEM - 4, "#ffcf8a", 200, 10, 600);
+          prach(t.x, 34); prach(u.x, 20); cam.shake = 24; cam.zoom = 1.08; cam.zx = t.x; cam.zy = stred(t); BLESK = .6; zasazen(t, 2.4); zvuk("uder"); zvuk("kameni"); }
+        else { prach(u.x, 26); cam.shake = 12; zvuk("kameni"); vlna(u.x, ZEM - 4, "#ffcf8a", 180, 8, 600); }
+        await pruzina(u, 1.4, 240); await vysledek(u, t, v); await zpet(u, x0, 420);
+      },
+      async vicesip(u, t, v, n = 2, barva = "#e2b54a", ik = "vystrel") {   // dvojitý / trojitý výstřel
+        ikona(u, ik, barva, n > 2 ? "Trojí výstřel" : "Dvojitý výstřel");
+        await tween(300, (p) => { const e = ease(p); u.lean = -.08 * smer(u) * e; u.sy = 1 - .05 * e; u.sx = 1 + .04 * e; });
+        const ps = []; const x0 = slotX(u.slot);
+        for (let i = 0; i < n; i++) ps.push(sleep(i * 130).then(() => {
+          FX.push({ typ: "napnuti", u, zivot: 0, max: 200 }); zvuk("tetiva"); vlna(u.x + smer(u) * 50, ZEM - u.vys * .62, barva, 40, 3, 240);
+          tween(120, (p) => { u.x = x0 - smer(u) * 10 * Math.sin(p * Math.PI); });
+          return strela(u, t, { typ: "sip", vedle: v.vys === "vedle", barva, dy: (i - (n - 1) / 2) * 26, zare: n > 2 }).then(() => {
+            if (v.vys !== "vedle") { zvuk("sipTelo"); FX.push({ typ: "trci", t, zivot: 0, max: 1600, dy: (i - (n - 1) / 2) * 26 }); zasazen(t, .55); vybuch(t.x, stred(t) - 10, 6, barva, .7); } }); }));
+        await Promise.all(ps); u.x = x0; u.lean = 0; u.sx = 1; u.sy = 1; if (v.vys === "vedle") zvuk("vedle");
+        await vysledek(u, t, v);
+      },
+      async dvojity(u, t, v) { return ANIM.vicesip(u, t, v, 2, "#e2b54a"); },
+      async troji(u, t, v) { return ANIM.vicesip(u, t, v, 3, "#ffd27a"); },
+      async dest(u, t, v) {   // Déšť šípů: salva do nebe, šípy padají kolem cíle
+        ikona(u, "vystrel", "#e2b54a", "Déšť šípů");
+        await tween(320, (p) => { const e = ease(p); u.lean = -.22 * smer(u) * e; u.sy = 1 - .05 * e; });
+        for (let i = 0; i < 6; i++) { cast({ x: u.x + smer(u) * 40, y: ZEM - u.vys * .8, vx: smer(u) * (1.5 + Math.random() * 2), vy: -15 - Math.random() * 4, g: 0, barva: "#e2b54a", typ: "jiskra", vel: 3, max: 520 }); }
+        zvuk("tetiva"); zvuk("sip"); vlna(u.x + smer(u) * 30, ZEM - u.vys * .85, "#fff4c8", 50, 3, 300);
+        await tween(500, (p) => { u.lean = -.22 * smer(u) * (1 - ease(p)); u.sy = .95 + .05 * p; }); u.lean = 0; u.sy = 1;
+        const pad = [];
+        for (let i = 0; i < 11; i++) pad.push(sleep(i * 60).then(() => {
+          const x = t.x + (Math.random() - .5) * 190, y1 = i % 3 === 0 && v.vys !== "vedle" ? stred(t) - 30 + Math.random() * 40 : ZEM - 4 - Math.random() * 10;
+          const s = { typ: "sip", x: x - smer(u) * 60, y: -40, uhel: Math.PI / 2 - .3 * smer(u), barva: "#e2b54a", stopa: [], zivot: 0, max: 1e9 }; FX.push(s);
+          return tween(240, (p) => { s.x = x - smer(u) * 60 * (1 - p); s.y = -40 + (y1 + 40) * p; s.stopa.push([s.x, s.y]); if (s.stopa.length > 8) s.stopa.shift(); })
+            .then(() => { s.trci = true; s.zivot = 0; s.max = 1400; s.stopa = []; if (y1 > ZEM - 20) prach(x, 3); zvuk(i % 3 ? "sipVedle" : "sipTelo"); });
+        }));
+        await Promise.all(pad);
+        if (v.vys !== "vedle") { zasazen(t, 1.2); krev(t, 1); cam.shake = 8; }
+        await vysledek(u, t, v);
+      },
+      async sipka(u, t, v) {   // otrávená šipka: zelená stopa a mráček jedu
+        await ANIM.vystrel(u, t, { ...v, hpPo: null, dmg: 0, vys: v.vys === "vedle" ? "vedle" : "klouz", k: 0 }, "sipka").catch(() => {});
+        if (v.vys !== "vedle") { for (let i = 0; i < 18; i++) cast({ x: t.x + (Math.random() - .5) * 60, y: stred(t) - 20 + (Math.random() - .5) * 60, vx: (Math.random() - .5) * 1.2, vy: -.6 - Math.random(), barva: "#7fe07a", typ: "mrak", vel: 10 + Math.random() * 12, max: 1100, a: .6 });
+          FX.push({ typ: "vlna", x: t.x, y: stred(t) - 10, r: 90, barva: "#7fe07a", sirka: 5, zivot: 0, max: 600 }); t.tmavy = 0; }
+        await vysledek(u, t, { ...v, k: 0 });
+      },
+      async srdce(u, t, v, barva, ik, text) {   // Šíp do srdce / Smrtící střela: zaměření, zpomalení, rudý zásah
+        FX.push({ typ: "hledi", t, zivot: 0, max: 1000, barva, dvoji: true }); ikona(u, ik, barva, text);
+        await tween(850, (p) => { const e = ease(p); u.lean = -.09 * smer(u) * e; u.sy = 1 - .06 * e; u.sx = 1 + .04 * e; cam.zoom = 1 + .1 * e; cam.zx = (u.x + t.x) / 2; cam.zy = stred(t); u.zare = e; u.zareB = barva; });
+        FX.push({ typ: "napnuti", u, zivot: 0, max: 320 }); zvuk("tetiva"); u.zare = 0; u.zareB = null;
+        tween(260, (p) => { const k = Math.sin(p * Math.PI); u.x = slotX(u.slot) - smer(u) * 14 * k; u.sy = .94 + .06 * p; u.sx = 1.04 - .04 * p; u.lean = -.09 * smer(u) * (1 - p); }).then(() => { u.x = slotX(u.slot); u.lean = 0; u.sx = 1; u.sy = 1; });
+        await strela(u, t, { typ: "sip", vedle: v.vys === "vedle", barva, plocha: true, zare: true });
+        if (v.vys !== "vedle") { ZMRAZ = performance.now() + 220; BLESK = .9; cam.shake = 16; cam.zoom = 1.14; cam.zx = t.x; cam.zy = stred(t) - 10;
+          for (let i = 0; i < 3; i++) setTimeout(() => vlna(t.x, stred(t) - 10, barva, 80 + i * 50, 7 - i * 2, 520), i * 90);
+          krev(t, 2); vybuch(t.x, stred(t) - 10, 22, barva, 1.3); zasazen(t, 1.3); zvuk("sipTelo"); zvuk("uder"); FX.push({ typ: "trci", t, zivot: 0, max: 1800, dy: 0 }); }
+        else zvuk("vedle");
+        await vysledek(u, t, v);
+      },
+      async sipsrdce(u, t, v) { return ANIM.srdce(u, t, v, "#ff4a4a", "trefa", "Šíp do srdce"); },
+      async smrtici(u, t, v) { return ANIM.srdce(u, t, v, "#c79aff", "trefa", "Smrtící šíp"); },
       async trik(u, t) {
         zvuk("pisek"); await vypadK(u, t, 20, 120);
         for (let i = 0; i < 40; i++) cast({ x: u.x + smer(u) * 40, y: stred(u) - 20, vx: smer(u) * (6 + Math.random() * 8), vy: (Math.random() - .7) * 2, g: .04, barva: "#d9c08a", typ: "zrnko", vel: 2.5, max: 600 + Math.random() * 300 });
         await sleep(450); bublina(t, "Oči! Nevidím!", "#d9c08a", 1400); u.x = slotX(u.slot); u.lean = 0; await sleep(300);
       },
       async kouzlo(u, t, barva = "#c79aff") {
+        u.zare = 1; u.zareB = barva; tween(900, (p) => { const k = Math.sin(p * Math.PI); u.sy = 1 + .06 * k; u.yo = -10 * k; }).then(() => { u.sy = 1; u.yo = 0; u.zare = 0; u.zareB = null; });
         zvuk("stin"); for (let i = 0; i < 3; i++) setTimeout(() => vlna(u.x, stred(u), barva, 110 + i * 50, 5, 700), i * 130);
         for (let i = 0; i < 18; i++) cast({ x: u.x + (Math.random() - .5) * 80, y: ZEM - Math.random() * u.vys, vx: 0, vy: -1.4, barva, typ: "jiskra", vel: 3, max: 800 });
         if (t && t !== u) { await sleep(300); vybuch(t.x, stred(t), 16, barva); vlna(t.x, stred(t), barva, 90, 5, 500); }
@@ -364,42 +506,51 @@
         await sleep(700);
       },
       async obvaz(u, t, kolik) {
-        t = t || u; zvuk("latka"); FX.push({ typ: "obvaz", t, zivot: 0, max: 900 });
+        t = t || u; zvuk("latka"); FX.push({ typ: "obvaz", t, zivot: 0, max: 900 }); tween(500, (p) => { const k = Math.sin(p * Math.PI); t.sy = 1 - .05 * k; u.lean = .08 * smer(u) * k; }).then(() => { t.sy = 1; u.lean = 0; });
         for (let i = 0; i < 10; i++) cast({ x: t.x + (Math.random() - .5) * 60, y: stred(t), vx: 0, vy: -1.4, barva: "#ffffff", typ: "kriz", vel: 6, max: 800 });
         if (kolik) cislo(t, "+" + kolik, "#8fe07f"); await sleep(700);
       },
-      async kryti(u) { zvuk("stit"); u.st.kryti = 1; await tween(250, (p) => { u.sy = 1 - .06 * ease(p); }); await sleep(250); },
+      async kryti(u) { zvuk("stit"); u.st.kryti = 1; ikona(u, "kryti", "#cfe6ff", "Krytí"); FX.push({ typ: "stit", u, zivot: 0, max: 1000 });
+        await tween(260, (p) => { const e = ease(p); u.sy = 1 - .08 * e; u.sx = 1 + .06 * e; u.lean = -.05 * smer(u) * e; }); prach(u.x, 6); await sleep(260); u.lean = 0; },
       async uhyb(u) {
-        u.st.uhyb = 1; zvuk("uhyb");
-        for (let i = 0; i < 4; i++) FX.push({ typ: "duch", u, x: u.x - smer(u) * i * 14, zivot: -i * 60, max: 500, modry: true });
-        await tween(260, (p) => { u.lean = -.15 * smer(u) * Math.sin(p * Math.PI); u.x = slotX(u.slot) - smer(u) * 30 * Math.sin(p * Math.PI); }); await sleep(200);
+        u.st.uhyb = 1; zvuk("uhyb"); ikona(u, "uhyb", "#9fd0ff", "Úhyb"); const x0 = slotX(u.slot);
+        await tween(110, (p) => { u.sy = 1 - .1 * ease(p); u.sx = 1 + .07 * ease(p); });
+        await tween(320, (p) => { const k = Math.sin(p * Math.PI); u.x = x0 - smer(u) * 52 * k; u.yo = -30 * k; u.lean = -.2 * smer(u) * k; u.sy = .9 + .14 * k; u.sx = 1.07 - .12 * k; stopa(u, true); });
+        u.x = x0; u.yo = 0; u.lean = 0; prach(u.x, 8); await pruzina(u, .8, 200);
       },
-      async proti(u) { u.st.proti = 1; zvuk("tasit"); await napriahni(u, 220, -.1); await sleep(250); u.lean = 0; },
+      async proti(u) { u.st.proti = 1; zvuk("tasit"); ikona(u, "proti", "#ffd75e", "Protiútok"); await napriahni(u, 240, -.12);
+        FX.push({ typ: "lesk", x: u.x + smer(u) * 45, y: ZEM - u.vys * .8, zivot: 0, max: 650 }); await sleep(320); await zpet(u, slotX(u.slot), 220); },
       async provokace(u, t, ok) {
-        await tween(200, (p) => { u.sy = 1 + .05 * Math.sin(p * Math.PI * 4); });
+        ikona(u, "provokace", "#f3e7cc", "Provokace"); { const x0 = slotX(u.slot);   // dvakrát kývne „pojď sem“ a poskočí
+          await tween(560, (p) => { const k = Math.max(0, Math.sin(p * Math.PI * 2)); u.lean = .12 * smer(u) * k; u.x = x0 + smer(u) * 12 * k; u.sx = 1 - .04 * k; u.sy = 1 + .05 * Math.abs(Math.sin(p * Math.PI * 4)); u.yo = -9 * Math.abs(Math.sin(p * Math.PI * 2)); });
+          u.lean = 0; u.yo = 0; u.x = x0; u.sx = 1; }
         const li = !jeZvire(t) && lide(t);
         const nd = jeZvire(t) ? (NADAVKY_ZVIRE[t.druh] || ["Pojď sem, ty bestie!", "Hej, ty zvíře! Tady jsem!"]) : li ? li[1].concat(NADAVKY.slice(0, 2)) : NADAVKY;
         bublina(u, nd[r(nd.length) - 1], "#f3e7cc", 1900); zvuk("posmech");
         for (let i = 0; i < 3; i++) setTimeout(() => vlna(u.x + smer(u) * 40, hlava(u) + 30, "#f3e7cc66", 80 + i * 40, 3, 600), i * 140);
         await sleep(900);
         if (t) { const zv = jeZvire(t), d = DRUHY[t.druh] || DRUHY.vlk;
-          if (ok) { bublina(t, zv ? d.krik : li ? li[2][r(li[2].length) - 1] : "Tebe si podám!", "#ff7a5a", 1300); FX.push({ typ: "vztek", t, zivot: 0, max: 1200 }); if (zv) hlas(t, "rev", { vol: .9 }); else zvuk("rev"); }
+          if (ok) { bublina(t, zv ? d.krik : li ? li[2][r(li[2].length) - 1] : "Tebe si podám!", "#ff7a5a", 1300); FX.push({ typ: "vztek", t, zivot: 0, max: 1200 }); if (zv) hlas(t, "rev", { vol: .9 }); else zvuk("rev");
+            t.flash = .5; const tx = slotX(t.slot); tween(560, (p) => { t.x = tx + (Math.random() - .5) * 9 * (1 - p); t.sy = 1 + .05 * Math.sin(p * Math.PI); t.lean = .06 * smer(t) * Math.sin(p * Math.PI); }).then(() => { t.x = slotX(t.slot); t.sy = 1; t.lean = 0; }); }
           else { bublina(t, zv ? (NEVSIMA[t.druh] || "(nevšímá si tě)") : li ? li[3] : "Pchá.", "#b59f7a", 1100); if (!zv) zvuk("posmech"); } }
         u.sy = 1; await sleep(600);
       },
       async zastraseni(u, t, ok, krit) {   // 1.0-3-127: řev, cíl se přikrčí (nebo uteče)
-        await tween(180, (p) => { u.sy = 1 + .08 * Math.sin(p * Math.PI); u.lean = .12 * smer(u) * Math.sin(p * Math.PI); });
+        ikona(u, "zastraseni", "#ffcf6a", "Zastrašení");
+        await tween(260, (p) => { const e = ease(p); u.sy = 1 + .1 * e; u.sx = 1 + .07 * e; u.lean = .1 * smer(u) * e; u.yo = -6 * e; });
+        cam.shake = Math.max(cam.shake, 8); vlna(u.x, ZEM - 4, "#ffcf6a", 220, 8, 650);
         bublina(u, ["Táhni, nebo tě rozsekám!", "Uteč, dokud můžeš!", "Ještě krok a je po tobě!", "Vrrrraaa!"][r(4) - 1], "#ffcf6a", 1700); zvuk("rev");
         for (let i = 0; i < 4; i++) setTimeout(() => vlna(u.x + smer(u) * 40, hlava(u) + 30, "#ffcf6a88", 90 + i * 50, 4, 650), i * 120);
         await sleep(800);
         if (t) { const zv = jeZvire(t);
           if (ok) { bublina(t, krit ? (zv ? "(prchá)" : "Pryč odsud!") : (zv ? "(couvá)" : "No… no tak…"), krit ? "#ff7a5a" : "#cfe6ff", 1200);
-            await tween(260, (p) => { t.sy = 1 - .08 * Math.sin(p * Math.PI); }); }
+            const tx = slotX(t.slot); await tween(560, (p) => { const k = Math.sin(p * Math.PI); t.sy = 1 - .09 * k; t.sx = 1 + .05 * k; t.x = tx - smer(t) * (krit ? 30 : 14) * k + (Math.random() - .5) * 8 * (1 - p); }); t.x = tx; t.sx = 1; }
           else bublina(t, zv ? (NEVSIMA[t.druh] || "(nevšímá si tě)") : "Mě nevyděsíš.", "#b59f7a", 1100); }
-        u.sy = 1; u.lean = 0; if (t) t.sy = 1; await sleep(500);
+        await tween(200, (p) => { u.sy = 1.1 - .1 * ease(p); u.sx = 1.07 - .07 * ease(p); u.yo = -6 * (1 - ease(p)); u.lean *= .8; });
+        u.sy = 1; u.sx = 1; u.yo = 0; u.lean = 0; if (t) t.sy = 1; await sleep(400);
       },
       async odpocinek(u) {
-        u.st.odpociva = 1; zvuk("dech"); await tween(350, (p) => { u.sy = 1 - .1 * ease(p); });
+        u.st.odpociva = 1; zvuk("dech"); ikona(u, "odpocinek", "#cfe6ff", "Oddech"); await tween(700, (p) => { u.sy = 1 - .1 * ease(p) + .03 * Math.sin(p * Math.PI * 3); u.sx = 1 + .04 * ease(p); });
         for (let i = 0; i < 5; i++) setTimeout(() => cast({ x: u.x + smer(u) * 20, y: hlava(u) + 40, vx: smer(u) * 1.2, vy: -.6, barva: "#cfe6ff", typ: "mrak", vel: 10, max: 900, a: .6 }), i * 160);
         await sleep(500); for (let i = 0; i < 3; i++) setTimeout(() => cast({ x: u.x - 30 + i * 30, y: ZEM + 26, vx: 0, vy: -2, barva: "#ffd75e", typ: "jiskra", vel: 4, max: 600 }), i * 120);
         await sleep(400);
@@ -411,13 +562,15 @@
         await sleep(500);
       },
       async drtivy(u, t, v) {
-        bublina(u, u.vlk ? "SKOK!" : "DRTIVÝ ÚDER!", "#ff5a3c", 900); await napriahni(u, 500, -.3); zvuk("tezky");
-        const x0 = u.x; if (u.vlk) await tween(260, (p) => { u.yo = -Math.sin(p * Math.PI) * 80; u.x = x0 + (t.x - x0) * .45 * p; }); else await vypadK(u, t, 70, 110);
+        ikona(u, "drtivy", "#ff6a4a", u.vlk ? "Skok" : "Drtivý úder"); u.zare = 1; await napriahni(u, 500, -.3); u.zare = 0; zvuk("tezky");
+        const x0 = u.x; if (u.vlk) await tween(260, (p) => { u.yo = -Math.sin(p * Math.PI) * 80; u.x = x0 + (t.x - x0) * .45 * p; u.sy = .92 + .16 * Math.sin(p * Math.PI); stopa(u); }); else await vypadK(u, t, 70, 110);
         if (v.vys !== "vedle") { if (u.vlk) kousnuti(t); FX.push({ typ: "sek", x: t.x, y: stred(t) - 30, r: 160, smer: -smer(t), barva: "#ff3c2c", sirka: 30, zivot: 0, max: 520, shora: true }); vlna(t.x, ZEM - 4, "#ff8a6a", 260, 14, 700); prach(t.x, 30); cam.shake = 22; zasazen(t, 2.3); zvuk("uder"); zvuk("kameni"); }
         else { zvuk("vedle"); prach(t.x, 20); cam.shake = 8; }
         await vysledek(u, t, v); await zpet(u, x0, 380); u.yo = 0;
       },
       async rev(u) {
+        await tween(240, (p) => { const e = ease(p); u.sy = 1 + .1 * e; u.sx = 1 + .06 * e; u.lean = .12 * smer(u) * e; });
+        setTimeout(() => tween(300, (p) => { u.sy = 1.1 - .1 * ease(p); u.sx = 1.06 - .06 * ease(p); u.lean = .12 * smer(u) * (1 - ease(p)); }).then(() => { u.sy = 1; u.sx = 1; u.lean = 0; }), 900);
         bublina(u, u.druh ? (DRUHY[u.druh] || DRUHY.vlk).krik : "ZA ÚTOK!", "#ff5a3c", 1200); zvuk(u.druh ? "vyti" : "rev");
         for (let i = 0; i < 4; i++) setTimeout(() => vlna(u.x, hlava(u) + 40, "#ff5a3c", 200 + i * 120, 8, 800), i * 150);
         cam.shake = 10; await sleep(500);
@@ -427,8 +580,8 @@
       async obchvat(u, slot) {
         bublina(u, "obchází…", "#b59f7a", 900); zvuk("vlkUtok"); zvuk("tlapy");
         const x0 = u.x, x1 = slotX(slot); u.slot = slot;
-        await tween(800, (p) => { u.x = x0 + (x1 - x0) * p; u.yo = -Math.sin(p * Math.PI) * 190; });
-        u.yo = 0; u.x = x1; prach(u.x, 18); cam.shake = 6; await sleep(300);
+        await tween(800, (p) => { u.x = x0 + (x1 - x0) * p; u.yo = -Math.sin(p * Math.PI) * 190; u.sy = .92 + .14 * Math.sin(p * Math.PI); stopa(u); });
+        u.yo = 0; u.x = x1; prach(u.x, 18); cam.shake = 6; await pruzina(u, 1.3, 260); await sleep(100);
       },
     };
     for (const k of Object.keys(ANIM)) { const f = ANIM[k]; ANIM[k] = (u, t, ...a) => { ZDROJ = u; if (t && t !== u && t.x != null) { u.dir = Math.sign(t.x - u.x) || 1; if (u.strana !== t.strana) t.dir = -u.dir; } return f(u, t, ...a); }; }
@@ -441,12 +594,13 @@
       const e = m.enemy || {}, jev = m.jev || { poli: 9, h: {}, e: {} };
       POLI = jev.poli || 9; const mer = (POLI > 9 ? .84 : 1) * (opt.meritko || 1) * PMER;
       kolo = e.round || 1;
+      if (!UVOD) { UVOD = true; if (kolo <= 1 && m.phase !== "over") titul("Souboj", String(e.name || "").split(" — ")[0] || "Nepřítel před vámi", "souboj"); }
       const zive = new Set();
       (m.members || []).forEach((x) => {
         const id = "d:" + x.id; zive.add(id);
         let u = najdi(id);
         const slot = jev.h[x.id];
-        if (!u) { u = { id, uid: x.id, strana: "d", slot: slot ?? 0, x: slotX(slot ?? 0), yo: 0, lean: 0, alpha: 1, sy: 1, flash: 0, st: {}, mrtvy: false }; U.push(u); }
+        if (!u) { u = { id, uid: x.id, strana: "d", slot: slot ?? 0, x: slotX(slot ?? 0), yo: 0, lean: 0, alpha: 1, sy: 1, sx: 1, zare: 0, flash: 0, st: {}, mrtvy: false }; U.push(u); }
         Object.assign(u, { jm: String(x.name || "").split(" ")[0], hp: x.health, max: x.max_health, vyd: x.stamina ? x.stamina[0] : 0, vydMax: x.stamina ? x.stamina[1] : 0,
           zena: !!(x.postava && x.postava.looks && x.postava.looks["pohlaví"] === "Žena"), vys: 280 * mer, tezky: x.origin === "kovar", puvod: x.origin });
         if (!anim) { if (slot != null) { u.slot = slot; u.x = slotX(slot); } u.mrtvy = x.health <= 0; u.lean = u.mrtvy ? -1.45 * smer(u) : 0; u.yo = u.mrtvy ? 10 : 0; u.alpha = 1; u.dir = 0; }
@@ -456,17 +610,17 @@
         let u = najdi(id);
         const zvire = !x.clovek && CTYRNOZEC.test(x.name) && !/krysař|medvědář|vlkodlak/i.test(x.name);   // 1.0-3-118: Krysař je člověk
         const letec = !x.clovek && LETCI.test(x.name);    // 1.0-3-118 (Pavel: „netopýr by měl létat, ne být u země“)
-        if (!u) { u = { id, j: x.j, strana: "n", slot: x.pos ?? POLI - 1, x: slotX(x.pos ?? POLI - 1), yo: 0, lean: 0, alpha: 1, sy: 1, flash: 0, st: {}, mrtvy: false }; U.push(u); }
+        if (!u) { u = { id, j: x.j, strana: "n", slot: x.pos ?? POLI - 1, x: slotX(x.pos ?? POLI - 1), yo: 0, lean: 0, alpha: 1, sy: 1, sx: 1, zare: 0, flash: 0, st: {}, mrtvy: false }; U.push(u); }
         const boss = !!x.boss;
         Object.assign(u, { jm: jmeno(x.name), cele: x.name, hp: x.health, max: x.max_health, vlk: zvire || letec, letec, druh: zvire || letec ? druhJmena(x.name) : "", pohled: zvire ? "L" : HLEDI_VPRAVO.test(x.name) ? "R" : "",
           src: x.obraz || (opt.obrazNepritele ? opt.obrazNepritele(x) : ""), vys: (zvire ? (/medvěd/i.test(x.name) ? (boss ? 320 : 270) : boss ? 200 : 165) : (boss ? 300 : 272)) * mer, tezky: TEZKY.test(x.name), boss,
-          zamer: x.intent || "", cil: x.cil || "", znacka: x.znacka, odkryt: x.odkryt, noha: x.noha, nuz: /lapka|zbojník|zloděj|ničema/i.test(x.name) });
+          zamer: x.intent || "", cil: x.cil || "", vyd: x.vyd ?? 0, vydMax: x.vyd_max || 0, znacka: x.znacka, odkryt: x.odkryt, noha: x.noha, nuz: /lapka|zbojník|zloděj|ničema/i.test(x.name) });
         if (!anim) { if (x.pos != null) { u.slot = x.pos; u.x = slotX(x.pos); } u.mrtvy = false; u.alpha = 1; u.lean = 0; u.yo = 0; u.dir = 0; }
       });
       (m.pety || []).forEach((x) => {                                // 1.0-3-76: mazlíčci na jevišti
         const id = "m:" + x.uid; zive.add(id);
         let u = najdi(id);
-        if (!u) { u = { id, uid: x.uid, strana: "d", pet: true, slot: x.pos, x: slotX(x.pos), yo: 0, lean: 0, alpha: 1, sy: 1, flash: 0, st: {}, mrtvy: false }; U.push(u); }
+        if (!u) { u = { id, uid: x.uid, strana: "d", pet: true, slot: x.pos, x: slotX(x.pos), yo: 0, lean: 0, alpha: 1, sy: 1, sx: 1, zare: 0, flash: 0, st: {}, mrtvy: false }; U.push(u); }
         Object.assign(u, { jm: x.jm, hp: x.hp, max: x.max, vys: (x.vys || 120) * mer, vlk: !x.letec, druh: druhJmena(x.kind || ""), letec: !!x.letec, pohled: "L",
           src: opt.obrazMazlicka ? opt.obrazMazlicka(x.kind, x.stage) : "", vyd: 0, vydMax: 0 });
         if (!anim) { u.slot = x.pos; u.x = slotX(x.pos); u.mrtvy = false; u.alpha = 1; u.lean = 0; u.yo = 0; u.dir = 0; }
@@ -489,9 +643,9 @@
 
     // ---------------- přehrání kroků ze serveru ----------------
     const vysOf = (d, dmg) => (d && d.crit && d.ok ? "krit" : d && d.ok ? "zasah" : dmg > 0 ? "klouz" : "vedle");
-    const HERO_ANIM = { attack: "utok", heavy: "silny", quick: "vypad", counter: "utok", "ab:hrubost": "hrubost", "ab:drtivy": "silny", "ab:rozbit": "silny", "ab:boure": "utok",
-      "ab:zaloha": "zaloha", "ab:podriznout": "zaloha", "ab:tisic": "vypad", "ab:trefa": "trefa", "ab:noha": "noha", "ab:smrtici": "trefa", "ab:sipsrdce": "trefa",
-      "ab:dvojity": "vystrel", "ab:troji": "vystrel", "ab:dest": "vystrel", "ab:sipka": "vystrel" };
+    const HERO_ANIM = { attack: "utok", heavy: "silny", quick: "vypad", counter: "utok", "ab:hrubost": "hrubost", "ab:rozmach": "rozmach", "ab:drtivy": "drtivyH", "ab:rozbit": "rozbit", "ab:boure": "boure",
+      "ab:zaloha": "zaloha", "ab:podriznout": "zaloha", "ab:tisic": "tisic", "ab:trefa": "trefa", "ab:noha": "noha", "ab:smrtici": "smrtici", "ab:sipsrdce": "sipsrdce",
+      "ab:dvojity": "dvojity", "ab:troji": "troji", "ab:dest": "dest", "ab:sipka": "sipka" };
     async function prehrajKrok(ev) {
       if (ev.t === "move") {
         const u = najdi("d:" + ev.uid); if (!u) return;
@@ -533,7 +687,7 @@
           const dmg = Math.max(0, (ev.e_before || 0) - (ev.e_after || 0));
           const v = { vys: vysOf(d, dmg), dmg, k: d.roll, mod: d.mod, cil: d.vs, hpPo: ev.padl ? 0 : ev.e_after };
           let k = HERO_ANIM[akce] || "utok";
-          if (ev.strel && !HERO_ANIM[akce]?.match(/trefa|noha|vystrel/)) k = akce === "heavy" ? "mirena" : "vystrel";
+          if (ev.strel && !HERO_ANIM[akce]?.match(/trefa|noha|vystrel|dvojity|troji|dest|sipka|sipsrdce|smrtici/)) k = akce === "heavy" ? "mirena" : "vystrel";
           await ANIM[k](u, t, v);
           return;
         }
@@ -582,7 +736,30 @@
       seq = a.seq; anim = true; hrac = false; vybrano = null; kresliMenu();
       try { for (const ev of a.ev) { if (!zivy) break; await prehrajKrok(ev); await sleep(220); } }
       catch (err) { console.warn("Jeviště: krok animace", err); }
+      // 1.1-0 (Pavel): po posledním tahu nápis Vítězství / Prohra
+      const nep = U.filter((u) => u.strana === "n"), druz = U.filter((u) => u.strana === "d" && !u.pet);
+      if (zivy && !TITUL && nep.length && nep.every((u) => u.mrtvy)) { titul("Vítězství", "Bojiště patří vám", "vyhra"); await sleep(2300); }
+      else if (zivy && !TITUL && druz.length && druz.every((u) => u.mrtvy)) { titul("Prohra", "Tentokrát to nevyšlo", "prohra"); await sleep(2300); }
       anim = false;
+    }
+    let TITUL = null, UVOD = false;
+    function titul(t, m, druh = "souboj") {   // velký nápis přes bojovou scénu (Souboj / Vítězství / Prohra)
+      TITUL = { t, m, druh, zivot: 0, max: druh === "souboj" ? 2000 : 2600 };
+      if (druh === "vyhra") { BLESK = .7; zvuk("tasit"); U.filter((u) => u.strana === "d" && !u.mrtvy).forEach((u) => tween(800, (p) => { u.yo = -Math.abs(Math.sin(p * Math.PI * 2)) * 16; }).then(() => { u.yo = 0; })); }
+      if (druh === "souboj") zvuk("tasit");
+    }
+    function kresliTitul(dt) {
+      if (!TITUL) return; TITUL.zivot += dt; const p = TITUL.zivot / TITUL.max; if (p >= 1) { TITUL = null; return; }
+      const a = p < .12 ? p / .12 : p > .8 ? (1 - p) / .2 : 1, S = Math.min(UIS, 1.8), k = p < .12 ? zpetE(p / .12) : 1, y = H * .3;
+      c.save(); c.globalAlpha = a;
+      if (TITUL.druh === "prohra") { c.fillStyle = `rgba(0,0,0,${.45 * a})`; c.fillRect(0, 0, W, H); }
+      const g = c.createLinearGradient(0, y - 80 * S, 0, y + 70 * S); g.addColorStop(0, "#0000"); g.addColorStop(.25, "#000a"); g.addColorStop(.75, "#000a"); g.addColorStop(1, "#0000");
+      c.fillStyle = g; c.fillRect(0, y - 80 * S, W, 150 * S);
+      c.textAlign = "center"; c.shadowColor = "#000"; c.shadowBlur = 12;
+      c.font = `800 ${64 * S * k}px 'EB Garamond', Georgia, serif`; c.fillStyle = TITUL.druh === "prohra" ? "#c9463a" : "#e2b54a";
+      c.fillText(TITUL.t.toUpperCase(), W / 2, y + 10 * S);
+      c.font = `italic 600 ${24 * S}px 'EB Garamond', Georgia, serif`; c.fillStyle = "#f3e7cc"; c.fillText(TITUL.m, W / 2, y + 48 * S);
+      c.restore();
     }
 
     // ---------------- ovládání ----------------
@@ -612,9 +789,9 @@
       const ceny = ja.ceny || {}, strel = ja.strel, z = [];
       z.push({ k: strel ? "vystrel" : "utok", akce: "attack", jm: strel ? "Výstřel" : "Útok", sk: "utok", tr: strel ? "p" : "u", cena: 0, cil: "nepr", kroky: 1,
         pop: strel ? "Střela přes celou bojovou scénu, zdarma. Na nepřítele hned vedle tebe s nevýhodou (hod 2× k20, platí horší)." : `Úder zblízka, zdarma. Dosah ${ja.dosah} ${ja.dosah > 1 ? "pole (ratiště)" : "pole – jen soused"}; když je cesta volná, k nepříteli dojdeš o pole.` });
-      z.push({ k: strel ? "mirena" : "silny", akce: "heavy", jm: strel ? "Mířená" : "Silný", sk: "utok", tr: strel ? "p" : "u", cena: ceny.heavy ?? 2, cil: "nepr", kroky: 1,
+      z.push({ k: strel ? "mirena" : "silny", akce: "heavy", jm: strel ? "Mířená" : "Silný", sk: "utok", tr: strel ? "p" : "u", cena: ceny.heavy ?? 3, cil: "nepr", kroky: 1,
         pop: strel ? "Mířená střela: přesnější, o kostku zranění víc." : "−2 k zásahu, ale o kostku zranění víc. Těžký nápřah, otřese zemí." });
-      z.push({ k: "vypad", akce: "quick", jm: "Výpad", sk: "utok", tr: strel ? "p" : "u", cena: ceny.quick ?? 1, cil: "nepr", kroky: strel ? 0 : 2,
+      z.push({ k: "vypad", akce: "quick", jm: "Výpad", sk: "utok", tr: strel ? "p" : "u", cena: ceny.quick ?? 2, cil: "nepr", kroky: strel ? 0 : 2,
         pop: strel ? "Rychlá střela: +2 k zásahu, slabší rána." : "Rozběhne se až o 2 pole k nepříteli a bodne: +2 k zásahu, −2 zranění." });
       (ja.schop || []).forEach((a) => z.push({ k: a.k, akce: "ab-" + a.k, jm: a.jm, sk: a.cil === "nepr" ? "spec" : "podpora", tr: "k", cena: a.cena, cil: a.cil === "nepr" ? "nepr" : "ja", kroky: a.strela || a.cil !== "nepr" ? 0 : 1,
         pop: `${a.pop} (zbývá ${a.zbyva}× v boji)`, nejde: a.nejde ? (a.zbyva <= 0 ? "Už vyčerpáno." : "Málo výdrže.") : null }));
@@ -808,8 +985,11 @@
       const im = obr(u);
       if (!im) { c.save(); c.globalAlpha = .35 * u.alpha; c.fillStyle = "#000"; c.beginPath(); c.ellipse(u.x, ZEM - u.vys * .45, u.vys * .16, u.vys * .45, 0, 0, 7); c.fill(); c.restore(); return; }
       const [iw, ih] = rozmer(im), h = u.vys, w = iw / ih * h;
-      c.save(); c.globalAlpha = u.alpha; c.translate(u.x, ZEM + u.yo - (u.letec ? 150 + Math.sin(performance.now() / 300 + u.slot) * 8 : 0)); c.rotate(u.lean); c.scale(prevrat(u) ? -1 : 1, u.sy);
-      if (u.flash > 0 || u.tmavy) c.filter = u.tmavy ? `brightness(${1 - u.tmavy * .85}) saturate(.3)` : `sepia(${u.flash}) saturate(${1 + u.flash * 4}) hue-rotate(${-30 * u.flash}deg) brightness(${1 + u.flash * .5})`;
+      const ted = performance.now(), dech = u.mrtvy ? 0 : Math.sin(ted / 520 + u.slot * 1.7) * .012;   // klidové dýchání
+      c.save(); c.globalAlpha = u.alpha; c.translate(u.x, ZEM + u.yo - (u.letec ? 150 + Math.sin(ted / 300 + u.slot) * 8 : 0)); c.rotate(u.lean + (u.mrtvy ? 0 : Math.sin(ted / 900 + u.slot) * .01));
+      c.scale((prevrat(u) ? -1 : 1) * (u.sx ?? 1) * (1 - dech * .5), u.sy * (1 + dech));
+      if (u.flash > 0 || u.tmavy) c.filter = u.tmavy ? `brightness(${1 - u.tmavy * .85}) saturate(.3)` : u.flash > .45 ? `brightness(${1 + u.flash * 2.2}) saturate(${1 - u.flash * .7})` : `sepia(${u.flash * 1.6}) saturate(${1 + u.flash * 6}) hue-rotate(${-30 * u.flash}deg) brightness(${1 + u.flash})`;
+      else if (u.zare > 0) c.filter = `drop-shadow(0 0 ${14 + Math.sin(ted / 90) * 5}px ${u.zareB || "#ffb347"}) brightness(1.12)`;
       c.drawImage(im, -w / 2, -h, w, h);
       c.restore();
     }
@@ -833,27 +1013,36 @@
       if (!malo) {
         c.font = "700 11px 'EB Garamond', Georgia, serif"; c.fillText(`${u.hp}/${u.max}`, u.x, y + 10.5);
         c.font = "600 15px 'EB Garamond', Georgia, serif"; c.fillText(u.jm, u.x, y + 30); c.shadowBlur = 0;
-        if (u.strana === "d" && u.vydMax) for (let i = 0; i < u.vydMax; i++) { c.beginPath(); c.arc(u.x - (u.vydMax - 1) * 6 + i * 12, y + 42, 4, 0, 7); c.fillStyle = i < u.vyd ? "#ffd75e" : "#4a3a22"; c.fill(); }
+        if (u.vydMax) for (let i = 0; i < u.vydMax; i++) { c.beginPath(); c.arc(u.x - (u.vydMax - 1) * 6 + i * 12, y + 42, 4, 0, 7); c.fillStyle = i < u.vyd ? "#ffd75e" : "#4a3a22"; c.fill(); }
       } else {
         c.font = `700 ${14 * S}px 'EB Garamond', Georgia, serif`; c.fillText(`${u.hp}`, u.x, y + bh + 15 * S);
-        if (u.strana === "d") { c.fillStyle = "#ffd75e"; c.fillText(`⚡${u.vyd}`, u.x, y + bh + 30 * S); }
+        if (u.vydMax) { c.fillStyle = "#ffd75e"; c.fillText(`⚡${u.vyd}`, u.x, y + bh + 30 * S); }
         c.shadowBlur = 0;
       }
-      const ik = [["kryti", u.st.kryti, "#e2b54a"], ["uhyb", u.st.uhyb, "#8fc6ff"], ["proti", u.st.proti, "#8fc6ff"], ["odpocinek", u.st.odpociva, "#cfe6ff"],
-        ["zpomalen", u.noha, "#8fc6ff"], ["odkryt", u.odkryt, "#ff6a5a"], ["znacka", u.znacka, "#ffd75e"]].filter((x) => x[1]);
-      const iv = 22 * Math.min(S, 1.8); ik.forEach(([k, , b], i) => kresliIk(k, u.x + (i - (ik.length - 1) / 2) * iv * 1.6, ZEM - u.vys * u.sy - 14 * S + u.yo, iv, b, "#1a120bd8"));
+      // 1.1-0 (Pavel: „ikonky jsou malé a lidi jim nerozumí“): stav nad postavou jako čitelný štítek s ikonou a slovem
+      const ik = [["kryti", u.st.kryti, "#e2b54a", "Kryje se"], ["uhyb", u.st.uhyb, "#8fc6ff", "Uhýbá"], ["proti", u.st.proti, "#8fc6ff", "Čeká na protiútok"], ["odpocinek", u.st.odpociva, "#cfe6ff", "Odpočívá"],
+        ["zpomalen", u.noha, "#8fc6ff", "Zpomalený"], ["odkryt", u.odkryt, "#ff6a5a", "Odkrytý"], ["znacka", u.znacka, "#ffd75e", "Označený"],
+        ["odpocinek", u.strana === "n" && u.vydMax && u.vyd <= 0, "#cfe6ff", "Bez dechu"]].filter((x) => x[1]);
+      if (!anim || u.strana === "d") ik.forEach(([k, , b, text], i) => stitek(k, text, b, u.x, ZEM - u.vys * u.sy + u.yo - 22 * Math.min(S, 2) - i * 34 * Math.min(S, 2), "#1a120be0"));
       if (u.st.kryti) { c.save(); c.globalAlpha = .28 + .08 * Math.sin(performance.now() / 200); c.strokeStyle = "#e2b54a"; c.lineWidth = 6;
         const sd = smer(u); c.beginPath(); c.ellipse(u.x + sd * 50, ZEM - u.vys * .5, 34, u.vys * .5, 0, sd > 0 ? -1.4 : Math.PI - 1.4, sd > 0 ? 1.4 : Math.PI + 1.4); c.stroke(); c.restore(); }
       if (u.strana === "n" && u.zamer && ZAMER[u.zamer] && !anim) {
-        const [zk0, txt0] = ZAMER[u.zamer], zk = u.vlk && zk0 === "utok" ? "kousnuti" : zk0;
-        const text = UIS > 1.15 ? "" : (u.vlk && u.zamer === "attack" ? "Kousne" : txt0) + (u.cil && !["guard", "roar"].includes(u.zamer) ? " → " + u.cil : "");
-        const iv2 = 18 * UIS; c.font = `600 ${15 * UIS}px 'EB Garamond', Georgia, serif`;
-        const tw = c.measureText(text).width + iv2 + (text ? 22 : 12), by = hlava(u) - 30 * UIS - (POLI > 9 && u.slot % 2 ? 34 * UIS : 0), hroz = u.zamer === "crush";   // sousední záměry nad sebou, ať se nepřekrývají
-        c.fillStyle = "#1a120bd8"; c.strokeStyle = hroz ? "#ff5a3c" : "#7a3a30"; c.lineWidth = 2;
-        c.beginPath(); c.roundRect(u.x - tw / 2, by - 20 * UIS, tw, 28 * UIS, 8); c.fill(); c.stroke();
-        kresliIk(zk, u.x - tw / 2 + 6 + iv2 / 2, by - 6 * UIS, iv2, hroz ? "#ff6a4a" : "#f3e7cc");
-        c.textAlign = "left"; c.fillStyle = "#f3e7cc"; c.fillText(text, u.x - tw / 2 + iv2 + 12, by); c.textAlign = "center";
+        const [zk0, txt0] = ZAMER[u.zamer], zk = u.vlk && zk0 === "utok" ? "kousnuti" : zk0, hroz = u.zamer === "crush" || u.zamer === "heavy" || u.zamer === "break";
+        const text = "Chystá: " + (u.vlk && u.zamer === "attack" ? "kousnutí" : txt0.toLowerCase()) + (u.cil && !["guard", "roar"].includes(u.zamer) ? " → " + u.cil : "");
+        const by = hlava(u) - 24 * Math.min(UIS, 2) - ik.length * 34 * Math.min(UIS, 2);
+        stitek(zk, text, hroz ? "#ff7a5a" : "#f3e7cc", u.x, by, "#2a0f0ae8", hroz ? "#ff5a3c" : "#a0483a");
       }
+    }
+    let STITKY = [];
+    function stitek(k, text, barva, x, y, pozadi = "#1a120be0", ramecek = "#7a5a32") {   // ikona + slovo v rámečku, dost velké i na telefonu
+      const S = Math.min(UIS, 2.2), iv = 22 * S, pad = 8 * S; c.save();
+      c.font = `700 ${17 * S}px 'EB Garamond', Georgia, serif`; const tw = c.measureText(text).width + iv + pad * 3, h = 30 * S;
+      const bx = Math.max(6, Math.min(W - tw - 6, x - tw / 2));
+      for (let n = 0; n < 8 && STITKY.some((r) => bx < r[0] + r[2] + 4 && bx + tw + 4 > r[0] && y - h < r[1] + 4 && y + 4 > r[1] - r[3]); n++) y -= h + 6;   // štítky se nepřekrývají
+      STITKY.push([bx, y, tw, h]);
+      c.fillStyle = pozadi; c.strokeStyle = ramecek; c.lineWidth = 2; c.beginPath(); c.roundRect(bx, y - h, tw, h, 8 * S); c.fill(); c.stroke();
+      kresliIk(k, bx + pad + iv / 2, y - h / 2, iv, barva);
+      c.textAlign = "left"; c.fillStyle = barva; c.shadowColor = "#000"; c.shadowBlur = 3; c.fillText(text, bx + pad * 2 + iv, y - h / 2 + 6 * S); c.restore();
     }
     function kresliZem() {
       const u = hrac && ST ? najdi("d:" + ST.me) : null, a = vybrano, cile = u && a ? platneCile(u, a) : [];
@@ -909,6 +1098,23 @@
           case "duch": { const u = f.u, im = obr(u); if (!im) break; const [iw, ih] = rozmer(im), h = u.vys, w = iw / ih * h;
             if (prevrat(u)) { c.translate(f.x * 2, 0); c.scale(-1, 1); }
             c.globalAlpha = .35 * (1 - p); c.filter = f.modry ? "sepia(1) hue-rotate(170deg) saturate(3) brightness(1.3)" : "brightness(2) saturate(0)"; c.drawImage(im, f.x - w / 2, ZEM - h, w, h); break; }
+          case "duch2": { const u = f.u, im = obr(u); if (!im) break; const [iw, ih] = rozmer(im), h = u.vys, w = iw / ih * h;
+            c.globalAlpha = .3 * (1 - p) * u.alpha; c.translate(f.x, ZEM + f.yo); c.rotate(f.lean); c.scale((prevrat(u) ? -1 : 1) * f.sx, f.sy);
+            c.filter = f.modry ? "sepia(1) hue-rotate(170deg) saturate(3) brightness(1.4)" : "sepia(1) saturate(2) brightness(1.7)"; c.drawImage(im, -w / 2, -h, w, h); break; }
+          case "ikona": { const u = f.u, k = p < .15 ? zpetE(p / .15) : 1, S = Math.min(UIS, 2.2), vel = 46 * S * k, yy = hlava(u) - 70 * S - p * 20;
+            c.globalAlpha = p > .8 ? (1 - p) / .2 : 1; kresliIk(f.k, u.x, yy, vel, f.barva, f.pozadi);
+            if (f.text) { c.font = `800 ${24 * S * k}px 'EB Garamond', Georgia, serif`; c.textAlign = "center"; c.lineJoin = "round"; c.lineWidth = 7 * S; c.strokeStyle = "#140c06";
+              const tx = Math.max(110 * S, Math.min(W - 110 * S, u.x)); c.strokeText(f.text.toUpperCase(), tx, yy + vel * .5 + 26 * S); c.fillStyle = f.barva; c.fillText(f.text.toUpperCase(), tx, yy + vel * .5 + 26 * S); }
+            break; }
+          case "stit": { const u = f.u, k = ease(Math.min(1, p * 3)), x = u.x + smer(u) * 58, y = stred(u) - 20;
+            c.globalAlpha = (p > .6 ? (1 - p) / .4 : 1) * .85; c.strokeStyle = "#9fd0ff"; c.shadowColor = "#4f86c6"; c.shadowBlur = 22; c.lineCap = "round";
+            for (let j = 0; j < 3; j++) { c.lineWidth = 7 - j * 2; c.beginPath(); c.ellipse(x + smer(u) * j * 9, y, (20 + j * 6) * k, (86 + j * 12) * k, 0, smer(u) > 0 ? -1.3 : Math.PI - 1.3, smer(u) > 0 ? 1.3 : Math.PI + 1.3); c.stroke(); } break; }
+          case "rozmach": { const k = ease(Math.min(1, p * 2.4)); c.globalAlpha = 1 - easeIn(p); c.lineCap = "round"; c.shadowColor = "#ffcf7a"; c.shadowBlur = 26;
+            c.translate(f.x, f.y); c.scale(f.smer, 1);
+            for (let j = 0; j < 3; j++) { c.beginPath(); c.lineWidth = (30 - j * 9); c.strokeStyle = j ? "#ffcf7a" : "#fffbe8";
+              c.ellipse(0, 0, f.w - j * 10, 70 - j * 6, 0, Math.PI * .95, Math.PI * .95 + Math.PI * 1.1 * k); c.stroke(); } break; }
+          case "lesk": { const k = Math.sin(p * Math.PI), r = 26 * k; c.globalAlpha = k; c.fillStyle = "#fffbe8"; c.shadowColor = "#ffd75e"; c.shadowBlur = 18; c.translate(f.x, f.y); c.rotate(p * 1.5);
+            c.beginPath(); for (let j = 0; j < 8; j++) { const a = j * Math.PI / 4, rr = j % 2 ? r * .22 : r; c.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); } c.closePath(); c.fill(); break; }
           case "praskliny": { c.globalAlpha = 1 - p; c.strokeStyle = "#ffd2a0"; c.lineWidth = 3; c.shadowColor = "#ff6a1f"; c.shadowBlur = 12;
             for (let j = 0; j < 7; j++) { const a = j / 7 * 6.28 + .3; let x = f.x, y = f.y; c.beginPath(); c.moveTo(x, y); for (let q = 0; q < 4; q++) { x += Math.cos(a + (q % 2 ? .4 : -.4)) * 18 * Math.min(1, p * 5); y += Math.sin(a + (q % 2 ? .4 : -.4)) * 18 * Math.min(1, p * 5); c.lineTo(x, y); } c.stroke(); } break; }
           case "okovy": { const t = f.t; if (t.mrtvy) break; c.globalAlpha = p > .7 ? (1 - p) / .3 : 1; c.strokeStyle = "#8fc6ff"; c.lineWidth = 4; c.shadowColor = "#4f86c6"; c.shadowBlur = 12;
@@ -994,7 +1200,7 @@
       const dt = Math.min(50, t - posl); posl = t; const sk = root.clientWidth / W || 1; UIS = Math.max(1, Math.min(2.8, .8 / sk)); ZEM = H - (UIS > 1.15 ? Math.round(54 * UIS + 12) : 80);   // 1.0-3-102: na telefonu se životy a výdrž pod postavou vejdou (dřív uříznuté)
       if (t < ZMRAZ) TW.forEach((w) => { w.t0 += dt; });
       for (let i = TW.length - 1; i >= 0; i--) { const w = TW[i], p = Math.min(1, (t - w.t0) / w.d); w.fn(p); if (p >= 1) { TW.splice(i, 1); w.ok(); } }
-      U.forEach((u) => { u.flash = Math.max(0, u.flash - dt / 200); if (!u.mrtvy && !TW.length) u.sy += ((u.st.odpociva ? .9 : u.st.kryti ? .95 : 1) + Math.sin(t / 600 + u.slot) * .006 - u.sy) * .1; });
+      U.forEach((u) => { u.flash = Math.max(0, u.flash - dt / 200); if (!u.mrtvy && !TW.length) { u.sy += ((u.st.odpociva ? .9 : u.st.kryti ? .95 : 1) - u.sy) * .1; u.sx += ((u.st.kryti ? 1.03 : 1) - (u.sx ?? 1)) * .1; } });
       c.save();
       if (cam.shake > .3) { c.translate((Math.random() - .5) * cam.shake, (Math.random() - .5) * cam.shake); cam.shake *= .88; }
       if (cam.zoom > 1.001) { c.translate(cam.zx, cam.zy); c.scale(cam.zoom, cam.zoom); c.translate(-cam.zx, -cam.zy); cam.zoom += (1 - cam.zoom) * .06; }
@@ -1005,10 +1211,11 @@
       const naTahu = tah >= 0 ? poradi[tah] : null;
       [...U].sort((a, b) => (a.mrtvy ? -1 : 0) - (b.mrtvy ? -1 : 0) || (naTahu === a ? 1 : 0) - (naTahu === b ? 1 : 0)).forEach((u) => {
         if (u.alpha > .02) { c.save(); c.globalAlpha = .35 * u.alpha; c.fillStyle = "#000"; c.beginPath(); c.ellipse(u.x, ZEM + 2, u.vys * .2 * (1 + u.yo / 300), 10 * (1 + u.yo / 300), 0, 0, 7); c.fill(); c.restore(); kresliFigura(u); } });
-      U.forEach(kresliStavy);
+      STITKY = []; U.forEach(kresliStavy);
       kresliFX(dt);
       c.restore(); c.save();
       if (BLESK > .02) { c.fillStyle = `rgba(255,246,220,${BLESK * .35})`; c.fillRect(0, 0, W, H); BLESK *= .85; }
+      kresliTitul(dt);
       kresliIniciativu();
       c.restore();
       if (hrac && !TW.length && menuEl.childElementCount) { const u = najdi("d:" + ST.me); if (u && (Math.abs((+menuEl.dataset.x || 0) - u.x) > 1 || Math.abs((+menuEl.dataset.p || 0) - PASKA) > 2)) kresliMenu(); }
