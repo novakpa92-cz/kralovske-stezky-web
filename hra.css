@@ -6843,3 +6843,30 @@ html.mobil .hrb-h{width:calc(2.6% * var(--s,1))}
 .vh-usek.prorazeno{opacity:.7;border-color:#6a7a3a}
 .vh-usek.prorazeno .vh-st{color:#a9c46a}
 @media (max-width:600px){.vh-usek{grid-template-columns:72px 1fr}.vh-usek img{width:72px;height:44px}.vh-usek .btn{grid-column:1/-1}}
+/* Pavel 9. 12.: oznámení (vzkazy s nadpisem) na pergamenu se svitky a pečetí – jako vyhláška */
+.vzk-obal .rekap.vzk-svitek{position:relative;overflow:visible;width:min(520px,92vw);padding:30px 34px 34px;border:0;border-radius:2px;color:#2e1d0e;
+  background:var(--pergamen-img) center/480px,radial-gradient(ellipse at 50% 50%,#f4e4bd 0%,#ead3a0 60%,#d8b779 100%);
+  box-shadow:0 14px 34px #000c,inset 0 0 34px #8a5a2255}
+.vzk-obal .rekap.vzk-svitek::before,.vzk-obal .rekap.vzk-svitek::after{content:"";position:absolute;left:-10px;right:-10px;height:20px;border-radius:10px;
+  background:linear-gradient(#8a5f2c,#e9d09a 40%,#c99a5a 60%,#6e4a20);box-shadow:0 3px 6px #0008}
+.vzk-obal .rekap.vzk-svitek::before{top:-10px}.vzk-obal .rekap.vzk-svitek::after{bottom:-10px}
+.vzk-svitek h2{margin:0 0 10px;text-align:center;font:700 1.25rem/1.25 var(--stitek,serif);color:#5a1a0c}
+.vzk-svitek .vzk-text{font:1.02rem/1.55 var(--serif);color:#2e1d0e;text-align:center}
+.vzk-svitek .vzk-text p{margin:0 0 .5em}
+.vzk-pecet{position:absolute;right:-16px;bottom:-22px;width:64px;height:64px;background:var(--pecet-img) center/contain no-repeat;filter:drop-shadow(0 3px 5px #000a);z-index:2}
+/* Pavel 9. 12.: „Opravit a zušlechtit“ výrazněji – kovaný štítek s kovadlinou a kladivem */
+.btn.btn-dilna{display:inline-flex;align-items:center;gap:10px;padding:9px 20px 9px 14px;font:700 1.05rem var(--stitek,serif);letter-spacing:.04em;color:#2a1708;
+  background:linear-gradient(#f3d98f,#d6a84e 45%,#b07d2e 55%,#d9ae5a);border:1px solid #6b4a1c;border-radius:4px;
+  box-shadow:inset 0 1px 0 #fff3c4,inset 0 -2px 0 #7a5420,0 0 0 2px #2a1a0c,0 0 0 3px #8a6a34,0 4px 10px #000a;text-shadow:0 1px 0 #f6e3a8;transition:transform .12s,filter .12s,box-shadow .12s}
+.btn.btn-dilna .bd-ik{width:22px;height:22px;color:#3a2210;filter:drop-shadow(0 1px 0 #f6e3a8)}
+.btn.btn-dilna:hover{filter:brightness(1.08);transform:translateY(-1px);box-shadow:inset 0 1px 0 #fff3c4,inset 0 -2px 0 #7a5420,0 0 0 2px #2a1a0c,0 0 0 3px #c89a4a,0 0 14px #e2b54a88,0 6px 12px #000a}
+.btn.btn-dilna:active{transform:translateY(1px);filter:brightness(.96)}
+/* Pavel 9. 12.: záložky karty postavy výrazněji, ve stylu kovaného tlačítka dílny */
+html:not(.mobil) .pp-pas{gap:8px;padding:6px;border:1px solid #6b4a1c;border-radius:5px;background:linear-gradient(#21160d,#140d07);box-shadow:inset 0 1px 0 #3a2a18,0 0 0 1px #2a1a0c,0 4px 14px #000a}
+html:not(.mobil) .pp-pas button{border:1px solid #5a3f1e;border-radius:4px;padding:10px 18px;color:#e2c98e;font:700 13px Cinzel,serif;letter-spacing:.1em;
+  background:linear-gradient(#3a2817,#24180d);box-shadow:inset 0 1px 0 #5a4228,inset 0 -2px 0 #120b05,0 2px 4px #0008;text-shadow:0 1px 1px #000;transition:transform .12s,filter .12s,box-shadow .12s}
+html:not(.mobil) .pp-pas button:last-child{border-right:1px solid #5a3f1e}
+html:not(.mobil) .pp-pas button:nth-last-child(2){border-left:1px solid #5a3f1e;margin-left:10px}
+html:not(.mobil) .pp-pas button:hover{color:#fff1c8;background:linear-gradient(#4a331d,#2c1d10);box-shadow:inset 0 1px 0 #6a5030,inset 0 -2px 0 #120b05,0 0 0 1px #c89a4a,0 0 12px #e2b54a55;transform:translateY(-1px)}
+html:not(.mobil) .pp-pas button.on{color:#2a1708;border-color:#6b4a1c;background:linear-gradient(#f3d98f,#d6a84e 45%,#b07d2e 55%,#d9ae5a);
+  box-shadow:inset 0 1px 0 #fff3c4,inset 0 -2px 0 #7a5420,0 0 0 1px #2a1a0c,0 0 0 2px #8a6a34,0 3px 8px #000a;text-shadow:0 1px 0 #f6e3a8}

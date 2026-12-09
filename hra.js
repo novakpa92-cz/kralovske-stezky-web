@@ -607,7 +607,7 @@ async function vyzvyNacti() {
     if (r.vyprava) vypravaTab(r.vyprava);   // 1.0-3-65
     if (r.zmena && r.zmena !== VYZ.zmena) {   // 1.0-3-14: správce změnil postavu (groše, předmět…) → načíst profil bez obnovení stránky
       const prvni = VYZ.zmena == null; VYZ.zmena = r.zmena;
-      if (!prvni) { await call("me", {}, true).catch(() => {}); if (!document.querySelector(".rekap-obal, .vmodal input:focus, input:focus, textarea:focus")) render(); }
+      if (!prvni) { await call("me", {}, true).catch(() => {}); if (!document.querySelector(".rekap-obal, .vmodal input:focus, input:focus, textarea:focus")) renderNaMiste(); }   // Pavel 9. 12.: seznam v obchodě neskočí na začátek
     } else if (VYZ.zmena == null) VYZ.zmena = r.zmena || 0;
   } catch { return; }
   vyzvyKresli();
@@ -656,10 +656,11 @@ function vzkazyUkaz(seznam) {
 }
 function vzkazOkno() {
   if (!VZK.fronta.length || document.querySelector(".vzk-obal")) return;
+  if (JEV.dohrava) { setTimeout(vzkazOkno, 600); return; }   // 1.1-8: okno počká, až se dohraje konec boje
   const v = VZK.fronta.shift();
   const o = document.createElement("div");
   o.className = "rekap-obal vysv-obal vzk-obal";
-  o.innerHTML = `<div class="rekap vyp-pergamen vysv"><h2>${esc(v.nadpis)}</h2>
+  o.innerHTML = `<div class="rekap vyp-pergamen vysv vzk-svitek"><i class="vzk-pecet" aria-hidden="true"></i><h2>${esc(v.nadpis)}</h2>
     <div class="vzk-text">${String(v.text).split("\n").map((r) => `<p>${dmdInline(r)}</p>`).join("")}</div>
     <div class="row" style="justify-content:center;margin-top:12px;gap:8px;flex-wrap:wrap">${(v.volby || []).length
       ? v.volby.map((x, i) => `<button class="btn${i ? "" : " primary"}" data-vzk-volba="${i}">${esc(x.t)}</button>`).join("")
@@ -8684,8 +8685,10 @@ function vejdiObchod(sel = ".obchod-sloupce .items") {
   if (!view || document.documentElement.classList.contains("mobil") || innerWidth < 1100) return;
   const lists = [...view.querySelectorAll(sel)].filter((x) => x.offsetParent);
   if (!lists.length) return;
+  const drz = lists.map((l) => l.scrollTop);                // Pavel 9. 12.: „při scrollování v obchodech se občas vrací na začátek“ – přeměření posun nesmaže
   lists.forEach((l) => { l.style.maxHeight = ""; l.style.height = ""; });
   const run = () => {
+    const drz2 = lists.map((l, i) => l.scrollTop || drz[i] || 0);
     // 1.0-3-121 (Pavel: „proč scrollo, vždyť je tam místa dost“): každé měření znovu od plné výšky — dřív se seznam
     //   zkrátil při prvním měření (obraz ještě nenačtený, jiná výška okna) a už nikdy nenarostl zpátky
     if (!pevne) lists.forEach((l) => { l.style.maxHeight = ""; l.style.overflowY = ""; });
@@ -8705,6 +8708,7 @@ function vejdiObchod(sel = ".obchod-sloupce .items") {
       }
     }
     view.scrollTop = 0;
+    lists.forEach((l, i) => { if (drz2[i] && l.scrollTop !== drz2[i]) l.scrollTop = drz2[i]; });
   };
   requestAnimationFrame(run); setTimeout(run, 300); setTimeout(run, 900); setTimeout(run, 2000);
   document.fonts?.ready.then(run);
@@ -8935,7 +8939,7 @@ VIEWS.obchod = async (view) => {
         <b>${esc(data.vztah.jm + (data.vztah.zap ? " 🔒" : ""))}</b><span class="li-body ob-hodn ${esc(data.vztah.st)}" data-hodn="${esc(L(["Vztah ", "Attitude "]) + ((data.vztah.b || 0) > 0 ? "+" : "") + (data.vztah.b || 0) + L([" (od −100 do +100)", " (−100 to +100)"]))}"><i style="left:50%;width:${Math.abs(data.vztah.b || 0) / 2}%;${(data.vztah.b || 0) < 0 ? "transform:translateX(-100%)" : ""}"></i></span><em>${esc(data.vztah.txt)}</em>${data.vztah.souper ? `<em class="ob-souper">⚔️ ${esc(data.vztah.souper)}</em>` : ""}${data.vztah.dalsi && !data.vztah.zap ? `<em class="dim">${esc(L([`do stupně ${data.vztah.dalsi.jm} chybí ${data.vztah.dalsi.chybi}`, `${data.vztah.dalsi.chybi} to ${data.vztah.dalsi.jm}`]))}</em>` : ""}</div>` : ""}
       ${drobnaHtml(data.vztah && data.vztah.drobna)}
       ${data.smuggler && data.tip_cena ? `<div class="row ps-tip"><button class="btn danger" id="pstip" title="${esc(L(["Pašerák prozradí nejplnější cizí truhlu — ve vloupání v hostinci bude označená ⭐", "The smuggler names the fullest chest in town"]))}">${esc(L(["🕵️ Tip na plnou truhlu · ", "🕵️ Tip on a full chest · "]) + t("coins", data.tip_cena))}</button></div>` : ""}
-      <div class="row">${shopId === "Písař" && ((S.me.level || 1) >= 4 || (S.me.posta || {}).zasilky) ? `<button class="btn${(S.me.posta || {}).neprecteno || (S.me.posta || {}).zasilky ? " primary" : ""}" id="posta-sh" title="${esc(L(["Dopisy, zásilky a nabídky hráčům", "Letters and parcels"]))}">${esc(L(["Pošta", "Post"]))}${(S.me.posta || {}).neprecteno || (S.me.posta || {}).zasilky ? ` (${S.me.posta.neprecteno || S.me.posta.zasilky})` : ""}</button>` : ""}${DILNA[shopId] !== undefined ? `<button class="btn" id="oprava" title="${esc(L(["Opotřebená výbava zpět na 100 %, zušlechtění nasazené", "Worn gear back to 100 %, improve what you wear"]))}">${esc(L(["Opravit a zušlechtit", "Repair and improve"]))}</button>` : ""}
+      <div class="row">${shopId === "Písař" && ((S.me.level || 1) >= 4 || (S.me.posta || {}).zasilky) ? `<button class="btn${(S.me.posta || {}).neprecteno || (S.me.posta || {}).zasilky ? " primary" : ""}" id="posta-sh" title="${esc(L(["Dopisy, zásilky a nabídky hráčům", "Letters and parcels"]))}">${esc(L(["Pošta", "Post"]))}${(S.me.posta || {}).neprecteno || (S.me.posta || {}).zasilky ? ` (${S.me.posta.neprecteno || S.me.posta.zasilky})` : ""}</button>` : ""}${DILNA[shopId] !== undefined ? `<button class="btn btn-dilna" id="oprava" title="${esc(L(["Opotřebená výbava zpět na 100 %, zušlechtění nasazené", "Worn gear back to 100 %, improve what you wear"]))}"><svg class="bd-ik" viewBox="0 0 32 32" aria-hidden="true"><path d="M4 12h17c0 3-2 5-6 5v3h3l2 5H8l2-5h3v-3c-5 0-9-2-9-5z" fill="currentColor"/><path d="M22 4l6 6-3 3-6-6z" fill="currentColor"/><path d="M20 9l-7 7" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg><span>${esc(L(["Opravit a zušlechtit", "Repair and improve"]))}</span></button>` : ""}
       <input class="search" id="shop-q" type="search" placeholder="${esc(t("search"))}"></div></div>
     ${krajPanel(data.kraj)}
     <div class="obchod-prepinac${data.prebarvit || data.lecba ? " tri" : ""}" role="tablist">
@@ -9816,6 +9820,11 @@ function drawRaid(view) {
     }
   }
   if (JEV.dohrava) return;
+  if (!m && st.vpad_zpet && JEV.scena && st.vpad_anim && st.vpad_anim.seq !== JEV.scena.seq()) {   // 1.1-8 (Pavel): boj za hradbami – dohrát poslední tah s nápisem Vítězství / Prohra
+    const sc0 = JEV.scena; JEV.dohrava = true;
+    sc0.prehraj(st.vpad_anim).then(() => new Promise((ok) => setTimeout(ok, 900))).finally(() => { JEV.dohrava = false; jevKonec(); RAID.st = null; go("vpad"); });
+    return;
+  }
   const sc = raidScene(m);
   if (!m || m.phase !== "combat") jevKonec();
   if (!m || !m.stret) stretKonec();
@@ -12373,7 +12382,7 @@ VIEWS.kraj = async (view) => {
     }
     const vol = (b.moznosti || []).map((m) => `<button class="kr-zp${m.lze ? "" : " zamceno"}" data-zp="${m.zpusob}" ${m.lze ? "" : `data-proc="${esc(m.proc)}"`}>
         <span class="kr-ik">${KR_IK[m.zpusob] || "🚶"}</span><span class="kr-zt"><b>${esc(L(m.n))}</b><small>${krCas(m.sekund)} · ${m.cena ? m.cena + " gr." : m.vlastni ? esc(L(m.zpusob === "kun" ? ["vlastní kůň", "own horse"] : ["vlastní povoz", "own cart"])) : esc(L(["zdarma", "free"]))}${m.zpusob === "karavana" ? " · " + esc(L(["vyjíždí každé 2 min", "leaves every 2 min"])) : ""}${m.zpusob === "kun" && m.cena ? " · " + esc(L(["půjčený", "hired"])) : ""}</small></span></button>`).join("");
-    const lupBox = S.me.lup ? `<p class="kr-lup">💰 ${esc(L([`Neseš kradený lup (${S.me.lup.grose} gr). Vyprat ho jde jen ve skrýši na výpravě – nikdy na začátku, až v druhé polovině cesty. Na cestách tě může kdokoli přepadnout a může tě dohnat biřic.`, "You carry stolen loot – launder it deep into an expedition."]))}</p>` : "";
+    const lupBox = S.me.lup ? `<p class="kr-lup">💰 ${esc(L([`Neseš kradený lup (${S.me.lup.grose} gr${Object.keys(S.me.lup.veci || {}).length ? " a " + Object.entries(S.me.lup.veci).map(([n, q]) => q > 1 ? n + " ×" + q : n).join(", ") : ""}). Vyprat ho jde jen u mlynáře na ${S.me.lup.mlyn} v Suchdolských lesích – za čtvrtinu hodnoty (${S.me.lup.cena_prani} gr). Na cestách tě může kdokoli přepadnout a může tě dohnat biřic.`, "You carry stolen loot – launder it deep into an expedition."]))}</p>` : "";
     box.innerHTML = `${lupBox}<div class="msc-hl"><div><b>${esc(b.n)}</b><small>${esc(b.druh)} · ${esc(L(["úroveň", "level"]))} ${b.od}–${b.do}${b.chranene ? " · " + esc(L(["chráněné sídlo", "protected"])) : ""}</small></div></div>
       <div class="kr-info"><p>${esc(b.d)}</p>
         ${b.doporuceno && !b.tady ? `<p class="kr-dop">✓ ${esc(L(["Pro tvou úroveň vhodné.", "Suits your level."]))}</p>` : ""}

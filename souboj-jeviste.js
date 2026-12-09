@@ -54,7 +54,10 @@
     dech: ["dech"], zatka: ["zatka"], latka: ["latka-1", "latka-2"], tasit: ["tasit"], retez: ["retez"], praska: ["drevo-praska"], vrzani: ["vrzani"], stin: ["stin"],
     muzbol: ["muzbol-1", "muzbol-2", "muzbol-3", "muzbol-4", "muzbol-5"], zenabol: ["zenabol-1", "zenabol-2"], vlkbol: ["vlkbol-1", "vlkbol-2", "vlkbol-3", "vlkbol-4"],
     muzsmrt: ["muzsmrt"], zenasmrt: ["zenasmrt"], vlksmrt: ["vlksmrt"], piti: ["piti"], sklo2: ["sklo2"], listi: ["listi"], stitdrevo: ["stitdrevo-1", "stitdrevo-2"],
-    roh: ["roh"], ohen2: ["ohen"], uhyb: ["uhyb-1", "uhyb-2"], vitez: ["vitez"], pisek2: ["pisek"] };
+    roh: ["roh"], ohen2: ["ohen"], uhyb: ["uhyb-1", "uhyb-2"], vitez: ["vitez"], pisek2: ["pisek"],
+    // 1.1-8 (Pavel: „nahraď umělé zvuky skutečnými, krytí ať je bouchání do štítu“): nahrávky Kenney RPG Audio a Impact Sounds (CC0)
+    chuze: ["chuze-1", "chuze-2", "chuze-3", "chuze-4"], chuzetezka: ["chuzetezka-1", "chuzetezka-2"], stitbuch: ["stitbuch-1", "stitbuch-2", "stitbuch-3"],
+    stitzasah: ["stitzasah-1", "stitzasah-2", "stitzasah-3", "stitzasah-4"], plech: ["plech-1", "plech-2", "plech-3", "plech-4"], rana: ["rana-1", "rana-2", "rana-3", "rana-4"] };
   // 1.0-3-79 (Pavel: „kanec štěká a vrčí jak pes“): každé zvíře má svůj hlas – útok, bolest, smrt, bojový pokřik
   const ZVSADY = { kanecutok: 5, kanecbol: 4, kanecsmrt: 1, medvedutok: 3, medvedbol: 2, medvedsmrt: 1, medvedrev: 1, krysa: 4, krysabol: 1, netopyr: 3,
     pesutok: 4, kocka: 4, kockasmrt: 1, liska: 4, sokol: 4, havran: 3, sova: 3, sovakrik: 1, jelen: 1, muflon: 1, bazant: 1 };
@@ -103,19 +106,19 @@
     if (ZDROJ && ZDROJ.druh && VLK_ZVUK[druh]) druh = VLK_ZVUK[druh];
     ({ bolest: () => { const t = ZDROJ_CIL; if (t && t.druh) hlas(t, "bol", { vol: .75 }); else hraj(t && t.zena ? "zenabol" : "muzbol", { vol: .75 }); },
       smrt: () => { const t = ZDROJ_CIL; if (t && t.druh) hlas(t, "smrt", { vol: .85 }); else hraj(t && t.zena ? "zenasmrt" : "muzsmrt", { vol: .85 }); },
-      piti: () => hraj("piti"), sklo: () => hraj("sklo2", { vol: .7 }), listi: () => hraj("listi", { vol: .7 }), stitdrevo: () => hraj("stitdrevo"),
+      piti: () => hraj("piti"), sklo: () => hraj("sklo2", { vol: .7 }), listi: () => hraj("listi", { vol: .7 }), stitdrevo: () => { hraj("stitzasah"); hraj("stitdrevo", { vol: .4 }); },
       roh: () => hraj("roh", { vol: .9 }), ohen: () => hraj("ohen2"), uhyb: () => hraj("uhyb"), tasit: () => hraj("tasit", { vol: .8 }), vitez: () => hraj("vitez", { vol: .8 }),
       pisek: () => { hraj("pisek2"); hraj("vedle", { vol: .4 }); },
       svist: () => hraj("svih"), tezky: () => hraj("svih", { rate: .72, vol: 1 }), zasah: () => { hraj("rez", { vol: .7 }); hraj("uder", { za: 20 }); },
-      kov: () => { hraj("kov"); hraj("plat", { vol: .4 }); }, uder: () => { hraj("tezky"); hraj("zem", { za: 40, vol: .9 }); }, vedle: () => hraj("vedle", { vol: .6 }),
+      kov: () => { hraj("kov"); hraj("plech", { vol: .55, za: 15 }); }, uder: () => { hraj("rana"); hraj("tezky", { vol: .6 }); hraj("zem", { za: 40, vol: .7 }); }, vedle: () => hraj("vedle", { vol: .6 }),
       tetiva: () => hraj("tetiva"), sipTelo: () => hraj("sipTelo"), sipVedle: () => hraj("sipDrevo"),
       hod: () => hraj("nuz"), vrcet: () => (ZDROJ && ZDROJ.druh && ZDROJ.druh !== "vlk" ? hlas(ZDROJ, "utok", { vol: .7 }) : hraj("vrceni", { vol: .9 })), vyti: () => hlas(ZDROJ, "rev", { vol: .9 }), rev: () => hraj("rev", { vol: 1 }),
       posmech: () => hraj("smich"), pad: () => { hraj("pad"); hraj("kuze", { za: 120 }); },
-      krok: () => hraj("krok", { vol: .8 }), krokTezky: () => { hraj("rytir"); hraj("krok", { vol: .35 }); },
+      krok: () => hraj("chuze", { vol: .85 }), krokTezky: () => hraj("chuzetezka", { vol: .9 }),
       tlapy: () => { if (ZDROJ && ZDROJ.letec) { hraj("latka", { vol: .6, rate: 1.6 }); return; } hraj("tlapy", { vol: .9 }); if (Math.random() < .5) hraj("funeni", { vol: .5, za: 150 }); },
       vlkUtok: () => hlas(ZDROJ, "utok"), cvak: () => hraj("cvak", { vol: .9 }), zem: () => hraj("zem"),
       kousnuti: () => { hraj("cvak"); hraj("trhani", { za: 40, vol: .7 }); }, kousnutiTezke: () => { hraj("cvak"); hraj("trhani", { za: 30 }); hraj("zem", { za: 60, vol: .6 }); },
-      stit: () => hraj("stit"), dech: () => hraj("dech"), leceni: () => hraj("zatka", { vol: .6 }), latka: () => hraj("latka"),
+      stit: () => hraj("stitbuch", { vol: .95 }), dech: () => hraj("dech"), leceni: () => hraj("zatka", { vol: .6 }), latka: () => hraj("latka"),
       retez: () => hraj("retez"), koren: () => { hraj("praska"); hraj("vrzani", { za: 150 }); }, kameni: () => hraj("kameni"),
       stin: () => { hraj("stin"); hraj("tasit", { za: 250, vol: .6 }); } })[druh]?.();
   }
@@ -988,11 +991,31 @@
       const ted = performance.now(), dech = u.mrtvy ? 0 : Math.sin(ted / 520 + u.slot * 1.7) * .012;   // klidové dýchání
       c.save(); c.globalAlpha = u.alpha; c.translate(u.x, ZEM + u.yo - (u.letec ? 150 + Math.sin(ted / 300 + u.slot) * 8 : 0)); c.rotate(u.lean + (u.mrtvy ? 0 : Math.sin(ted / 900 + u.slot) * .01));
       c.scale((prevrat(u) ? -1 : 1) * (u.sx ?? 1) * (1 - dech * .5), u.sy * (1 + dech));
-      if (u.flash > 0 || u.tmavy) c.filter = u.tmavy ? `brightness(${1 - u.tmavy * .85}) saturate(.3)` : u.flash > .45 ? `brightness(${1 + u.flash * 2.2}) saturate(${1 - u.flash * .7})` : `sepia(${u.flash * 1.6}) saturate(${1 + u.flash * 6}) hue-rotate(${-30 * u.flash}deg) brightness(${1 + u.flash})`;
-      else if (u.zare > 0) c.filter = `drop-shadow(0 0 ${14 + Math.sin(ted / 90) * 5}px ${u.zareB || "#ffb347"}) brightness(1.12)`;
-      c.drawImage(im, -w / 2, -h, w, h);
+      if (u.flash > 0 || u.tmavy) { const fl = q10(u.flash), tm = q10(u.tmavy || 0);
+        kresliFiltr(im, tm ? `brightness(${1 - tm * .85}) saturate(.3)` : fl > .45 ? `brightness(${1 + fl * 2.2}) saturate(${1 - fl * .7})` : `sepia(${fl * 1.6}) saturate(${1 + fl * 6}) hue-rotate(${-30 * fl}deg) brightness(${1 + fl})`, -w / 2, -h, w, h); }
+      else if (u.zare > 0) { const a0 = c.globalAlpha; c.globalAlpha = a0 * (.75 + .25 * Math.sin(ted / 90));   // záře pulzuje průhledností, ne přepočtem filtru
+        kresliFiltr(im, `drop-shadow(0 0 16px ${u.zareB || "#ffb347"}) drop-shadow(0 0 8px ${u.zareB || "#ffb347"})`, -w / 2, -h, w, h, 40); c.globalAlpha = a0;
+        kresliFiltr(im, "brightness(1.12)", -w / 2, -h, w, h); }
+      else c.drawImage(im, -w / 2, -h, w, h);
       c.restore();
     }
+    // Pavel 9. 12.: „animace boje mi přijde trhaná“ – ctx.filter (jas, sépie, záře) se počítal při každém snímku
+    // pro každou postavu i každého ducha stopy. Teď se obarvená podoba spočítá jednou a uloží (FILTR), kreslí se hotová.
+    const FILTR = new WeakMap(), FILTR_MAX = 420;   // obrázek (i složená postava na canvasu) → jeho obarvené podoby
+    function filtrovany(im, f, okraj = 0) {
+      let M = FILTR.get(im); if (!M) { M = new Map(); FILTR.set(im, M); }
+      const kl = f + "|" + okraj; let x = M.get(kl); if (x) return x;
+      const [iw, ih] = rozmer(im); if (!iw || !ih) return null;
+      const k = Math.min(1, FILTR_MAX / ih), w = Math.round(iw * k), h = Math.round(ih * k), o = Math.round(okraj * k);
+      const cv = document.createElement("canvas"); cv.width = w + 2 * o; cv.height = h + 2 * o;
+      const g = cv.getContext("2d"); g.filter = f; g.drawImage(im, o, o, w, h);
+      x = { cv, o: o / h }; if (M.size > 60) M.delete(M.keys().next().value); M.set(kl, x); return x;
+    }
+    function kresliFiltr(im, f, x, y, w, h, okraj = 0) {   // jako drawImage(im, x, y, w, h), jen s hotovým filtrem
+      const z = filtrovany(im, f, okraj); if (!z) { c.drawImage(im, x, y, w, h); return; }
+      const o = z.o * h; c.drawImage(z.cv, x - o, y - o, w + 2 * o, h + 2 * o);
+    }
+    const q10 = (v) => Math.round(v * 10) / 10;
     const IKIMG = new Map();
     function ikImg(k, barva = "#f3e7cc") {
       const kl = k + barva; if (IKIMG.has(kl)) return IKIMG.get(kl);
@@ -1097,10 +1120,10 @@
             c.beginPath(); c.moveTo(u.x + 30 * smer(u), ZEM - u.vys * .85); c.quadraticCurveTo(u.x - (10 + 20 * Math.sin(p * Math.PI)) * smer(u), ZEM - u.vys * .62, u.x + 30 * smer(u), ZEM - u.vys * .38); c.stroke(); break; }
           case "duch": { const u = f.u, im = obr(u); if (!im) break; const [iw, ih] = rozmer(im), h = u.vys, w = iw / ih * h;
             if (prevrat(u)) { c.translate(f.x * 2, 0); c.scale(-1, 1); }
-            c.globalAlpha = .35 * (1 - p); c.filter = f.modry ? "sepia(1) hue-rotate(170deg) saturate(3) brightness(1.3)" : "brightness(2) saturate(0)"; c.drawImage(im, f.x - w / 2, ZEM - h, w, h); break; }
+            c.globalAlpha = .35 * (1 - p); kresliFiltr(im, f.modry ? "sepia(1) hue-rotate(170deg) saturate(3) brightness(1.3)" : "brightness(2) saturate(0)", f.x - w / 2, ZEM - h, w, h); break; }
           case "duch2": { const u = f.u, im = obr(u); if (!im) break; const [iw, ih] = rozmer(im), h = u.vys, w = iw / ih * h;
             c.globalAlpha = .3 * (1 - p) * u.alpha; c.translate(f.x, ZEM + f.yo); c.rotate(f.lean); c.scale((prevrat(u) ? -1 : 1) * f.sx, f.sy);
-            c.filter = f.modry ? "sepia(1) hue-rotate(170deg) saturate(3) brightness(1.4)" : "sepia(1) saturate(2) brightness(1.7)"; c.drawImage(im, -w / 2, -h, w, h); break; }
+            kresliFiltr(im, f.modry ? "sepia(1) hue-rotate(170deg) saturate(3) brightness(1.4)" : "sepia(1) saturate(2) brightness(1.7)", -w / 2, -h, w, h); break; }
           case "ikona": { const u = f.u, k = p < .15 ? zpetE(p / .15) : 1, S = Math.min(UIS, 2.2), vel = 46 * S * k, yy = hlava(u) - 70 * S - p * 20;
             c.globalAlpha = p > .8 ? (1 - p) / .2 : 1; kresliIk(f.k, u.x, yy, vel, f.barva, f.pozadi);
             if (f.text) { c.font = `800 ${24 * S * k}px 'EB Garamond', Georgia, serif`; c.textAlign = "center"; c.lineJoin = "round"; c.lineWidth = 7 * S; c.strokeStyle = "#140c06";
@@ -1195,6 +1218,7 @@
       c.fillText(anim ? "Probíhá tah…" : u ? (ST && u.uid === ST.me ? "Na tahu jsi ty" : `Na tahu: ${u.jm}`) : (ST && ST.tahSoupere) || "Tah nepřátel", malo ? x0 : W / 2, y0 + A + 13 * Z);
       c.restore(); PASKA = y0 + A + 28 * Z;
     }
+    const POZ = { cv: null, kl: "" };
     function smycka(t) {
       if (!zivy) return;
       const dt = Math.min(50, t - posl); posl = t; const sk = root.clientWidth / W || 1; UIS = Math.max(1, Math.min(2.8, .8 / sk)); ZEM = H - (UIS > 1.15 ? Math.round(54 * UIS + 12) : 80);   // 1.0-3-102: na telefonu se životy a výdrž pod postavou vejdou (dřív uříznuté)
@@ -1204,9 +1228,11 @@
       c.save();
       if (cam.shake > .3) { c.translate((Math.random() - .5) * cam.shake, (Math.random() - .5) * cam.shake); cam.shake *= .88; }
       if (cam.zoom > 1.001) { c.translate(cam.zx, cam.zy); c.scale(cam.zoom, cam.zoom); c.translate(-cam.zx, -cam.zy); cam.zoom += (1 - cam.zoom) * .06; }
-      const bg = pozadi;
-      if (bg && bg.naturalWidth) { const k = Math.max(W / bg.naturalWidth, H / bg.naturalHeight), bw = bg.naturalWidth * k, bh = bg.naturalHeight * k; c.drawImage(bg, (W - bw) / 2, (H - bh) * .7, bw, bh); } else { c.fillStyle = "#2a1d13"; c.fillRect(0, 0, W, H); }
-      const gr = c.createLinearGradient(0, ZEM - 180, 0, H); gr.addColorStop(0, "#0000"); gr.addColorStop(.5, "#0006"); gr.addColorStop(1, "#000c"); c.fillStyle = gr; c.fillRect(0, ZEM - 180, W, H);
+      const bg = pozadi, bgKl = (bg && bg.naturalWidth ? bg.src : "") + "|" + W + "|" + H + "|" + ZEM;   // Pavel 9. 12.: pozadí se škáluje jednou, ne každý snímek
+      if (!POZ.cv || POZ.kl !== bgKl) { POZ.cv = POZ.cv || document.createElement("canvas"); POZ.cv.width = W; POZ.cv.height = H; POZ.kl = bgKl; const g = POZ.cv.getContext("2d");
+        if (bg && bg.naturalWidth) { const k = Math.max(W / bg.naturalWidth, H / bg.naturalHeight), bw = bg.naturalWidth * k, bh = bg.naturalHeight * k; g.drawImage(bg, (W - bw) / 2, (H - bh) * .7, bw, bh); } else { g.fillStyle = "#2a1d13"; g.fillRect(0, 0, W, H); }
+        const gr = g.createLinearGradient(0, ZEM - 180, 0, H); gr.addColorStop(0, "#0000"); gr.addColorStop(.5, "#0006"); gr.addColorStop(1, "#000c"); g.fillStyle = gr; g.fillRect(0, ZEM - 180, W, H); }
+      c.drawImage(POZ.cv, 0, 0);
       kresliZem();
       const naTahu = tah >= 0 ? poradi[tah] : null;
       [...U].sort((a, b) => (a.mrtvy ? -1 : 0) - (b.mrtvy ? -1 : 0) || (naTahu === a ? 1 : 0) - (naTahu === b ? 1 : 0)).forEach((u) => {
