@@ -6823,3 +6823,8 @@ html.mobil .hrb-mapa{width:calc(100% * var(--zoom,1))}
 html.mobil .hrb-h{width:calc(2.6% * var(--s,1))}
 .hrob-zoom{overflow:auto}
 .hrob-zoom .hz-obal .hrob{max-height:min(78vh,760px)}
+/* 1.1-4 (Pavel): náhled náhrobku vždy celý a uprostřed – výška podle okna, šířka z poměru kamene */
+.hrob-zoom .hz-obal .hrob.malovany{width:min(680px,96vw,calc((100vh - 220px) * 460 / 876));max-height:none}
+.hrob-zoom .hz-obal .hrob.malovany.vic{width:min(1360px,192vw,calc((100vh - 130px) * 920 / 876))}
+.hrob-zoom .hz-obal .hrob:not(.malovany){max-height:calc(100vh - 220px)}
+.hrob-zoom{place-items:center safe center}
