@@ -119,7 +119,7 @@ const Postava = (() => {
     const zb = (PLAST[eq["plášť"]] && SKRYT_V_PLASTI.has(zbSlug)) || lukVPlasti ? null : ZBRAN_RUKA[zbSlug], st = STIT[eq["štít"]];
     const pravaZb = zb && zb !== "luk", levaZb = zb === "luk", louc = (eq["světlo"] === "Louč" || eq["štít"] === "Louč") && !st && !levaZb && !LEVA[eq["štít"]];   // 1.0-3-14: louč i v ruce místo štítu
     const kov = !fem && ["platova", "goticky-plat", "cerny-plat", "milanska-zbroj"].includes(ZBROJ[eq.zbroj]);   // 1.0-1-15: milánská má plátové rukavice
-    const levaDyka = LEVA[eq["štít"]] && !st ? LEVA[eq["štít"]] : null;      // 1.0-1-15: druhá dýka v levé pěsti
+    const levaDyka = LEVA[eq["štít"]] && !st && !DLOUHY_PLAST.has(PLAST[eq["plášť"]]) ? LEVA[eq["štít"]] : null;      // 1.0-1-15: druhá dýka v levé pěsti; 1.1-10 (Pavel): v dlouhém plášti je levá ruka i s dýkou pod pláštěm
     const pest = (strana, uhel = "") => ({ src: P((kov ? "rukavice" : "ruka") + "-pest-" + strana + (kov ? "-muz" : "-" + sx) + uhel), cls: "pest",
       filter: kov && ZBROJ[eq.zbroj] === "cerny-plat" ? "brightness(.32) saturate(.4)" : "none" });
     const sStitem = !!st && SE_STITEM(zbSlug);
@@ -128,7 +128,7 @@ const Postava = (() => {
     const zaPlastem = [];
     // 1.0-3-65 (Pavel: „meč přes popruh batohu“): zbraň z rozparku pláště jde pod řemen brašny (řemen je přes hruď navrchu)
     const brasnaSrc = me.gear?.batoh && BATOH_HOTOVY ? P((me.gear.batoh === "Velký batoh" ? "batoh-velky" : "batoh") + (fem ? "-zena" : "")) : "";
-    const vRuce = (zbr, pst) => { if (dlouhyPlast) { zaPlastem.push(Object.assign(zbr, { ukryj: pst.src, plast: P("plast-muz-" + PLAST[eq["plášť"]]), remen: brasnaSrc })); return [zbr]; }
+    const vRuce = (zbr, pst) => { if (dlouhyPlast) { zaPlastem.push(Object.assign(zbr, { ukryj: pst.src, plast: P("plast-muz-" + PLAST[eq["plášť"]]), remen: "" })); return [zbr]; }   // 1.1-10 (Pavel): zbraň z rozparku přes řemen brašny, ne pod něj
       if (st || PLAST[eq["plášť"]]) zaPlastem.push(zbr, pst);     // se štítem: zbraň i pěst přes štít; 1.0-3-68 (Pavel: „tesák se schovává za pláštěm“): v krátkém plášti ruka se zbraní před ním
       return [zbr, pst]; };
     if (pravaZb) out.push({ src: P("ruka-dlan-prava-" + sx), cls: "dlan" }, ...vRuce({ src: P("zbran-ruka-" + zbSlug + "-" + sx + (sStitem ? "-stit" : "")), cls: "zbran" },

@@ -568,10 +568,14 @@ setInterval(() => {
 }, 5000);
 /** 1.0-1-11: server běží na nové verzi → pruh nahoře „obnov okno“ (stránka má ještě starý kód). */
 const VERZE = { moje: null };
+// 1.1-10 (Pavel 10. 12.: hráč měl ve stránce starý kód z mezipaměti a nikdo mu neřekl, ať obnoví): stránka zná svou verzi
+const KLIENT_BUILD = "2026-12-10-v1.1-10";
+const verzeKlic = (b) => (String(b).match(/\d+/g) || []).map(Number);
+const verzeNovejsi = (a, b) => { const x = verzeKlic(a), y = verzeKlic(b); for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0; } return false; };
 function novaVerze(b) {
   if (!b) return;
-  if (!VERZE.moje) { VERZE.moje = b; return; }
-  if (b === VERZE.moje || document.getElementById("nova-verze")) return;
+  if (!VERZE.moje) VERZE.moje = verzeNovejsi(b, KLIENT_BUILD) ? KLIENT_BUILD : b;   // server už je novější než tahle stránka → hned nabídnout obnovení
+  if (b === VERZE.moje || !verzeNovejsi(b, VERZE.moje) || document.getElementById("nova-verze")) return;
   const el = document.createElement("div"); el.id = "nova-verze";
   el.innerHTML = `<span>${esc(L(["⬆️ Vyšla nová verze hry. Obnov okno, ať máš všechny opravy.", "⬆️ A new version of the game is out. Reload to get it."]))}</span>
     <button class="btn small primary">${esc(L(["Obnovit", "Reload"]))}</button><button class="btn small" data-pozdeji>${esc(L(["Později", "Later"]))}</button>`;

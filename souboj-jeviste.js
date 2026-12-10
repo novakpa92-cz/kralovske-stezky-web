@@ -1008,11 +1008,12 @@
       const [iw, ih] = rozmer(im); if (!iw || !ih) return null;
       const k = Math.min(1, FILTR_MAX / ih), w = Math.round(iw * k), h = Math.round(ih * k), o = Math.round(okraj * k);
       const cv = document.createElement("canvas"); cv.width = w + 2 * o; cv.height = h + 2 * o;
-      const g = cv.getContext("2d"); g.filter = f; g.drawImage(im, o, o, w, h);
+      const g = cv.getContext("2d"); if (!g) return null; g.filter = f; g.drawImage(im, o, o, w, h);
       x = { cv, o: o / h }; if (M.size > 60) M.delete(M.keys().next().value); M.set(kl, x); return x;
     }
     function kresliFiltr(im, f, x, y, w, h, okraj = 0) {   // jako drawImage(im, x, y, w, h), jen s hotovým filtrem
-      const z = filtrovany(im, f, okraj); if (!z) { c.drawImage(im, x, y, w, h); return; }
+      let z = null; try { z = filtrovany(im, f, okraj); } catch (e) { z = null; }   // 1.1-10: když prohlížeč další plátno nedá, kreslí se bez filtru
+      if (!z) { c.drawImage(im, x, y, w, h); return; }
       const o = z.o * h; c.drawImage(z.cv, x - o, y - o, w + 2 * o, h + 2 * o);
     }
     const q10 = (v) => Math.round(v * 10) / 10;
@@ -1218,7 +1219,6 @@
       c.fillText(anim ? "Probíhá tah…" : u ? (ST && u.uid === ST.me ? "Na tahu jsi ty" : `Na tahu: ${u.jm}`) : (ST && ST.tahSoupere) || "Tah nepřátel", malo ? x0 : W / 2, y0 + A + 13 * Z);
       c.restore(); PASKA = y0 + A + 28 * Z;
     }
-    const POZ = { cv: null, kl: "" };
     function smycka(t) {
       if (!zivy) return;
       const dt = Math.min(50, t - posl); posl = t; const sk = root.clientWidth / W || 1; UIS = Math.max(1, Math.min(2.8, .8 / sk)); ZEM = H - (UIS > 1.15 ? Math.round(54 * UIS + 12) : 80);   // 1.0-3-102: na telefonu se životy a výdrž pod postavou vejdou (dřív uříznuté)
@@ -1228,11 +1228,10 @@
       c.save();
       if (cam.shake > .3) { c.translate((Math.random() - .5) * cam.shake, (Math.random() - .5) * cam.shake); cam.shake *= .88; }
       if (cam.zoom > 1.001) { c.translate(cam.zx, cam.zy); c.scale(cam.zoom, cam.zoom); c.translate(-cam.zx, -cam.zy); cam.zoom += (1 - cam.zoom) * .06; }
-      const bg = pozadi, bgKl = (bg && bg.naturalWidth ? bg.src : "") + "|" + W + "|" + H + "|" + ZEM;   // Pavel 9. 12.: pozadí se škáluje jednou, ne každý snímek
-      if (!POZ.cv || POZ.kl !== bgKl) { POZ.cv = POZ.cv || document.createElement("canvas"); POZ.cv.width = W; POZ.cv.height = H; POZ.kl = bgKl; const g = POZ.cv.getContext("2d");
-        if (bg && bg.naturalWidth) { const k = Math.max(W / bg.naturalWidth, H / bg.naturalHeight), bw = bg.naturalWidth * k, bh = bg.naturalHeight * k; g.drawImage(bg, (W - bw) / 2, (H - bh) * .7, bw, bh); } else { g.fillStyle = "#2a1d13"; g.fillRect(0, 0, W, H); }
-        const gr = g.createLinearGradient(0, ZEM - 180, 0, H); gr.addColorStop(0, "#0000"); gr.addColorStop(.5, "#0006"); gr.addColorStop(1, "#000c"); g.fillStyle = gr; g.fillRect(0, ZEM - 180, W, H); }
-      c.drawImage(POZ.cv, 0, 0);
+      const bg = pozadi;   // 1.1-10: zpět přímé kreslení pozadí – předkreslené pozadí v některých prohlížečích (Opera) nepřemazalo scénu
+      c.fillStyle = "#2a1d13"; c.fillRect(-W, -H, 3 * W, 3 * H);
+      if (bg && bg.naturalWidth) { const k = Math.max(W / bg.naturalWidth, H / bg.naturalHeight), bw = bg.naturalWidth * k, bh = bg.naturalHeight * k; c.drawImage(bg, (W - bw) / 2, (H - bh) * .7, bw, bh); }
+      const gr = c.createLinearGradient(0, ZEM - 180, 0, H); gr.addColorStop(0, "#0000"); gr.addColorStop(.5, "#0006"); gr.addColorStop(1, "#000c"); c.fillStyle = gr; c.fillRect(0, ZEM - 180, W, H);
       kresliZem();
       const naTahu = tah >= 0 ? poradi[tah] : null;
       [...U].sort((a, b) => (a.mrtvy ? -1 : 0) - (b.mrtvy ? -1 : 0) || (naTahu === a ? 1 : 0) - (naTahu === b ? 1 : 0)).forEach((u) => {
