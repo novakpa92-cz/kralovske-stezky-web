@@ -6870,3 +6870,23 @@ html:not(.mobil) .pp-pas button:nth-last-child(2){border-left:1px solid #5a3f1e;
 html:not(.mobil) .pp-pas button:hover{color:#fff1c8;background:linear-gradient(#4a331d,#2c1d10);box-shadow:inset 0 1px 0 #6a5030,inset 0 -2px 0 #120b05,0 0 0 1px #c89a4a,0 0 12px #e2b54a55;transform:translateY(-1px)}
 html:not(.mobil) .pp-pas button.on{color:#2a1708;border-color:#6b4a1c;background:linear-gradient(#f3d98f,#d6a84e 45%,#b07d2e 55%,#d9ae5a);
   box-shadow:inset 0 1px 0 #fff3c4,inset 0 -2px 0 #7a5420,0 0 0 1px #2a1a0c,0 0 0 2px #8a6a34,0 3px 8px #000a;text-shadow:0 1px 0 #f6e3a8}
+/* 1.1-12: hudební nástroje — volná hra a písně s padajícími notami */
+.hudba-hlava{display:flex;flex-direction:column;gap:8px}
+.hudba-nastroje,.hudba-rezim{display:flex;flex-wrap:wrap;gap:6px}
+.hudba-cesta{margin:0;color:var(--gold2)}
+.hudba-vysledek{border-left:3px solid var(--gold);padding:6px 10px;background:var(--panel2);border-radius:6px}
+.hudba-klavesy{display:grid;grid-template-columns:repeat(var(--n),1fr);gap:6px;margin-top:10px;user-select:none;touch-action:none}
+.hudba-klavesy .hk{min-height:96px;border:1px solid var(--line2);border-radius:8px 8px 12px 12px;background:linear-gradient(#f1e5c8,#d8c59a);color:var(--ink);
+  display:flex;flex-direction:column;justify-content:flex-end;align-items:center;padding:6px 2px;cursor:pointer;font:inherit;box-shadow:0 4px 0 #6b5631}
+.hudba-klavesy .hk b{font-size:1.15em}.hudba-klavesy .hk small{opacity:.6}
+.hudba-klavesy .hk.buben{border-radius:50%;aspect-ratio:1;min-height:0;justify-content:center;background:radial-gradient(#e9d7ad,#b99c66 70%,#6b5631)}
+.hudba-klavesy .hk.zni{animation:hk-zni .22s ease-out}
+@keyframes hk-zni{0%{transform:translateY(4px);box-shadow:0 0 0 #6b5631;filter:brightness(1.25)}100%{transform:none}}
+.hudba-deska{position:relative;display:grid;grid-template-columns:repeat(var(--n),1fr);gap:6px;height:min(46vh,360px);margin-top:10px;
+  background:linear-gradient(#0e0905,#241810);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.hd-draha{position:relative;border-right:1px dashed #ffffff10}
+.hd-nota{position:absolute;left:12%;right:12%;top:0;border-radius:7px;background:linear-gradient(var(--gold2),var(--gold));box-shadow:0 0 10px #c9a24a88;will-change:transform}
+.hd-nota.trefa{background:linear-gradient(#bff0a8,var(--green));box-shadow:0 0 16px #7fa35a;opacity:.35}
+.hd-nota.mimo{background:#5a4a35;box-shadow:none;opacity:.5}
+.hd-cara{position:absolute;left:0;right:0;top:86%;height:3px;background:var(--gold);box-shadow:0 0 10px var(--gold)}
+.hd-skore{position:absolute;right:10px;top:6px;font-weight:700;color:var(--gold2)}

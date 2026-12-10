@@ -38,6 +38,11 @@
     zpomalen: '<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>', odkryt: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>',
     skokL: '<path d="M20 19c-2-9-8-12-14-9"/><path d="M9 6 5 10l4 3"/><path d="M14 21h8"/>', skokP: '<path d="M4 19c2-9 8-12 14-9"/><path d="M15 6l4 4-4 3"/><path d="M2 21h8"/>',
     hvezda: '<path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.5 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/>',
+    // 1.1-12: útoky původů
+    stit: '<path d="M12 3 5 6v6c0 4 3 7 7 9 4-2 7-5 7-9V6z"/><path d="M19 9l3-1M19 12h3M19 15l3 1"/>',
+    nerv: '<path d="M4 20 14 10"/><path d="M14 10l4-4 2 2-4 4z"/><path d="M6 6c2 0 2 2 4 2M3 10c2 0 2 2 4 2M14 17c0 2 2 2 2 4M18 14c0 2 2 2 2 4"/>',
+    finta: '<path d="M7 4c-2 3-2 6 0 9M12 4c-2 3-2 6 0 9"/><path d="M15 6l5 5-5 5"/><path d="M9 20h6"/>',
+    posmesek: '<path d="M9 18V6l10-2v12"/><circle cx="7" cy="18" r="2.5"/><circle cx="17" cy="16" r="2.5"/><path d="M3 4 7 8"/>',
     zvukZap: '<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/>', zvukVyp: '<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 9l5 6M21 9l-5 6"/>',
     utek: '<path d="M13 4a2 2 0 1 0 0 .1M10 21l3-6-3-3 2-4 4 3h3M7 12l2-4 3 1M6 21l3-6"/>', brasna: '<path d="M4 8h16v12H4zM9 8V5h6v3M4 13h16"/>',
     znacka: '<circle cx="12" cy="12" r="8"/><path d="M12 4v16M4 12h16"/>', ruka2: '<path d="M8 13V5a1.5 1.5 0 0 1 3 0v6"/>',
@@ -123,6 +128,9 @@
       stin: () => { hraj("stin"); hraj("tasit", { za: 250, vol: .6 }); } })[druh]?.();
   }
 
+  // 1.1-12: pěvcovy posměšky; nástroj na scéně hraje přes window.Hudba (hudba.js), když je načtená
+  const POSMESKY = ["Tancuj, medvěde, tancuj!", "Na tebe složím písničku – smutnou!", "Hraješ jak kulhavá kobyla!", "Ha! Mineš i stodolu!", "Mám pro tebe šlágr: Utíkej!"];
+  const hrajNastroj = (k) => { try { window.Hudba && window.Hudba.akord && window.Hudba.akord(k); } catch { /* bez hudby */ } };
   const NADAVKY = ["Pojď blíž, ty smradlavej kozle!", "Moje bába tluče líp!", "To je všecko, co umíš?", "Utíkej domů za mámou!", "Ani prase bys nezapích!", "Šlapeš jak stará kobyla!"];
   // 1.0-3-113 (Pavel: „na krysu postava volá pojď sem vlčku, zvířata dělají pchá“): provokace podle druhu zvířete
   const NADAVKY_ZVIRE = {
@@ -311,6 +319,57 @@
           ZMRAZ = performance.now() + 130; cam.zoom = Math.max(cam.zoom, 1.06); cam.zx = t.x; cam.zy = stred(t); FX.push({ typ: "praskliny", x: t.x - smer(u) * 30, y: ZEM - 6, zivot: 0, max: 900 }); }
         else { zvuk("vedle"); prach(t.x - smer(u) * 60, 18); cam.shake = 6; }
         await vysledek(u, t, v); await zpet(u, x0, 380);
+      },
+      // 1.1-12 (Pavel 10. 12.): útoky původů
+      async stit(u, t, v) {                                      // sedlák – úder štítem / ráz ramenem
+        ikona(u, "stit", "#9fd0ff", "Úder štítem"); FX.push({ typ: "stit", u, zivot: 0, max: 700 });
+        await tween(260, (p) => { const e = ease(p); u.lean = -.14 * smer(u) * e; u.sx = 1 - .05 * e; });   // přikrčí se za štítem
+        zvuk("svist"); const x0 = await vypadK(u, t, 55, 120); u.lean = .18 * smer(u);
+        if (v.vys !== "vedle") {
+          zvuk("stit"); zvuk("uder"); cam.shake = 14; ZMRAZ = performance.now() + 90;
+          vlna(t.x - smer(u) * 20, stred(t) - 10, "#9fd0ff", 130, 12, 520); vybuch(t.x, stred(t) - 10, 16, "#cfe6ff", 1.1); zasazen(t, 1.6);
+          const tx0 = t.x; tween(300, (p) => { t.x = tx0 + smer(u) * 26 * Math.sin(p * Math.PI); t.lean = -.22 * smer(t) * Math.sin(p * Math.PI); }).then(() => { t.x = tx0; t.lean = 0; });
+          FX.push({ typ: "otres", t, zivot: 0, max: 1500 });
+          vlna(u.x, stred(u) - 10, "#9fd0ff", 70, 5, 900);       // +2 obrana
+        } else { zvuk("vedle"); prach(t.x - smer(u) * 50, 12); }
+        await vysledek(u, t, v); u.lean = 0; await zpet(u, x0, 300);
+      },
+      async nerv(u, t, v) {                                      // ranhojič – rána do nervu
+        ikona(u, "nerv", "#8be39a", "Rána do nervu"); await sleep(150);
+        await tween(220, (p) => { u.lean = -.06 * smer(u) * ease(p); });
+        const x0 = await vypadK(u, t, 40, 80);
+        FX.push({ typ: "jehla", x: u.x + smer(u) * 50, y: stred(t) - 30, d: (Math.abs(t.x - u.x) - 40) * smer(u), zivot: 0, max: 420 });
+        if (v.vys !== "vedle") {
+          zvuk("zasah"); zvuk("dech"); zasazen(t, .8);
+          for (let i = 0; i < 26; i++) cast({ x: t.x + (Math.random() - .5) * 50, y: stred(t) - 20 + (Math.random() - .5) * 60, vx: (Math.random() - .5) * 1.2, vy: -.4 - Math.random(), barva: Math.random() < .5 ? "#6fdc8c" : "#b6f5c3", typ: "kruh", vel: 4 + Math.random() * 6, max: 1400, a: .7 });
+          const tx0 = t.x; tween(900, (p) => { t.x = tx0 + Math.sin(p * 60) * 3 * (1 - p); }).then(() => { t.x = tx0; });   // třese se mu ruka
+          FX.push({ typ: "slabost", t, zivot: 0, max: 1800 });
+        } else zvuk("vedle");
+        await vysledek(u, t, v); u.lean = 0; await zpet(u, x0, 240);
+      },
+      async finta(u, t, v) {                                     // lapka – finta
+        ikona(u, "finta", "#d8a8ff", "Finta");
+        await tween(200, (p) => { u.lean = .22 * smer(u) * Math.sin(p * Math.PI); u.x += -smer(u) * 1.5; });   // naznačí výpad jinam
+        zvuk("uhyb");
+        for (let i = 0; i < 5; i++) FX.push({ typ: "duch2", u, x: u.x, yo: 0, lean: .2 * smer(u), sx: 1, sy: 1, modry: true, zivot: -i * 50, max: 420 });
+        zvuk("svist"); const x0 = await vypadK(u, t, 70, 70);
+        FX.push({ typ: "sek", x: t.x, y: stred(t) - 20, r: 70, smer: -smer(t), barva: "#e9d2ff", sirka: 8, zivot: 0, max: 300 });
+        if (v.vys !== "vedle") {
+          zvuk("zasah"); zasazen(t, .6);
+          tween(520, (p) => { t.lean = .35 * Math.sin(p * Math.PI * 2) * (1 - p); }).then(() => { t.lean = 0; });   // zmateně se otočí
+          ikona(t, "odkryt", "#ffd75e", "Odkrytý"); FX.push({ typ: "otazniky", t, zivot: 0, max: 1300 });
+        } else zvuk("vedle");
+        await vysledek(u, t, v); await zpet(u, x0, 180); u.lean = 0;
+      },
+      async posmesek(u, t, v) {                                  // pěvec – posměšek a vržený nůž
+        ikona(u, "posmesek", "#ffb0d0", "Posměšek"); zvuk("posmech"); hrajNastroj("loutna");
+        bublina(u, POSMESKY[Math.floor(Math.random() * POSMESKY.length)], "#a0306a", 1500);
+        FX.push({ typ: "noty", u, zivot: 0, max: 1600 }); await sleep(450);
+        await tween(200, (p) => { u.lean = -.12 * smer(u) * ease(p); });
+        zvuk("hod"); await strela(u, t, { typ: "nuz", vedle: v.vys === "vedle", barva: "#ffd0e4" }); u.lean = 0;
+        if (v.vys !== "vedle") { zvuk("zasah"); vybuch(t.x, stred(t) - 10, 8, "#ffb0d0", .8); zasazen(t, .7); FX.push({ typ: "vztek", t, zivot: 0, max: 1400 }); bublina(t, "Grrr!", "#c23b2a", 900); }
+        else zvuk("vedle");
+        await vysledek(u, t, v);
       },
       async vypad(u, t, v) {
         ikona(u, "vypad", "#ffe0a0", "Výpad");
@@ -646,7 +705,8 @@
 
     // ---------------- přehrání kroků ze serveru ----------------
     const vysOf = (d, dmg) => (d && d.crit && d.ok ? "krit" : d && d.ok ? "zasah" : dmg > 0 ? "klouz" : "vedle");
-    const HERO_ANIM = { attack: "utok", heavy: "silny", quick: "vypad", counter: "utok", "ab:hrubost": "hrubost", "ab:rozmach": "rozmach", "ab:drtivy": "drtivyH", "ab:rozbit": "rozbit", "ab:boure": "boure",
+    const HERO_ANIM = { attack: "utok", heavy: "silny", quick: "vypad", counter: "utok",
+      "u:silny": "silny", "u:stit": "stit", "u:mirena": "mirena", "u:nerv": "nerv", "u:finta": "finta", "u:posmesek": "posmesek", "ab:hrubost": "hrubost", "ab:rozmach": "rozmach", "ab:drtivy": "drtivyH", "ab:rozbit": "rozbit", "ab:boure": "boure",
       "ab:zaloha": "zaloha", "ab:podriznout": "zaloha", "ab:tisic": "tisic", "ab:trefa": "trefa", "ab:noha": "noha", "ab:smrtici": "smrtici", "ab:sipsrdce": "sipsrdce",
       "ab:dvojity": "dvojity", "ab:troji": "troji", "ab:dest": "dest", "ab:sipka": "sipka" };
     async function prehrajKrok(ev) {
@@ -690,7 +750,7 @@
           const dmg = Math.max(0, (ev.e_before || 0) - (ev.e_after || 0));
           const v = { vys: vysOf(d, dmg), dmg, k: d.roll, mod: d.mod, cil: d.vs, hpPo: ev.padl ? 0 : ev.e_after };
           let k = HERO_ANIM[akce] || "utok";
-          if (ev.strel && !HERO_ANIM[akce]?.match(/trefa|noha|vystrel|dvojity|troji|dest|sipka|sipsrdce|smrtici/)) k = akce === "heavy" ? "mirena" : "vystrel";
+          if (ev.strel && !HERO_ANIM[akce]?.match(/trefa|noha|vystrel|dvojity|troji|dest|sipka|sipsrdce|smrtici|mirena|posmesek/)) k = akce === "heavy" ? "mirena" : "vystrel";
           await ANIM[k](u, t, v);
           return;
         }
@@ -792,8 +852,9 @@
       const ceny = ja.ceny || {}, strel = ja.strel, z = [];
       z.push({ k: strel ? "vystrel" : "utok", akce: "attack", jm: strel ? "Výstřel" : "Útok", sk: "utok", tr: strel ? "p" : "u", cena: 0, cil: "nepr", kroky: 1,
         pop: strel ? "Střela přes celou bojovou scénu, zdarma. Na nepřítele hned vedle tebe s nevýhodou (hod 2× k20, platí horší)." : `Úder zblízka, zdarma. Dosah ${ja.dosah} ${ja.dosah > 1 ? "pole (ratiště)" : "pole – jen soused"}; když je cesta volná, k nepříteli dojdeš o pole.` });
-      z.push({ k: strel ? "mirena" : "silny", akce: "heavy", jm: strel ? "Mířená" : "Silný", sk: "utok", tr: strel ? "p" : "u", cena: ceny.heavy ?? 3, cil: "nepr", kroky: 1,
-        pop: strel ? "Mířená střela: přesnější, o kostku zranění víc." : "−2 k zásahu, ale o kostku zranění víc. Těžký nápřah, otřese zemí." });
+      { const up = ja.utok_puvodu || { druh: strel ? "mirena" : "silny", jm: strel ? "Mířená střela" : "Silný úder", pop: "", nejde: null, dalka: strel };   // 1.1-12: útok původu
+        z.push({ k: up.druh, akce: "heavy", jm: up.jm, sk: "utok", tr: up.dalka || strel ? "p" : "u", cena: ceny.heavy ?? up.cena ?? 3, cil: "nepr", kroky: up.dalka ? 0 : 1,
+          pop: up.pop, nejde: up.nejde }); }
       z.push({ k: "vypad", akce: "quick", jm: "Výpad", sk: "utok", tr: strel ? "p" : "u", cena: ceny.quick ?? 2, cil: "nepr", kroky: strel ? 0 : 2,
         pop: strel ? "Rychlá střela: +2 k zásahu, slabší rána." : "Rozběhne se až o 2 pole k nepříteli a bodne: +2 k zásahu, −2 zranění." });
       (ja.schop || []).forEach((a) => z.push({ k: a.k, akce: "ab-" + a.k, jm: a.jm, sk: a.cil === "nepr" ? "spec" : "podpora", tr: "k", cena: a.cena, cil: a.cil === "nepr" ? "nepr" : "ja", kroky: a.strela || a.cil !== "nepr" ? 0 : 1,
@@ -1152,6 +1213,16 @@
             c.beginPath(); c.moveTo(f.x - k, f.y - k); c.lineTo(f.x + k, f.y + k); c.moveTo(f.x + k, f.y - k); c.lineTo(f.x - k, f.y + k); c.stroke(); break; }
           case "odraz": { c.globalAlpha = 1 - p; c.strokeStyle = "#9fd0ff"; c.lineWidth = 8; c.shadowColor = "#4f86c6"; c.shadowBlur = 20; const k = 50 + 30 * p;
             c.beginPath(); c.moveTo(f.x - k, f.y - k); c.lineTo(f.x + k, f.y + k); c.moveTo(f.x + k, f.y - k); c.lineTo(f.x - k, f.y + k); c.stroke(); break; }
+          case "jehla": { c.globalAlpha = 1 - p; c.strokeStyle = "#c9ffd6"; c.shadowColor = "#3fc36a"; c.shadowBlur = 16; c.lineCap = "round";
+            c.lineWidth = 3; c.beginPath(); c.moveTo(f.x, f.y); c.lineTo(f.x + f.d * ease(Math.min(1, p * 2.5)), f.y); c.stroke(); break; }
+          case "otres": { const t = f.t, x = t.x, y = hlava(t) - 4; c.globalAlpha = p > .7 ? (1 - p) / .3 : 1; c.fillStyle = "#ffe27a"; c.shadowColor = "#a07800"; c.shadowBlur = 6;
+            for (let j = 0; j < 5; j++) { const a = p * 9 + j * 1.256; const xx = x + Math.cos(a) * 34, yy = y + Math.sin(a) * 9; c.font = "bold 18px serif"; c.textAlign = "center"; c.fillText("✦", xx, yy); } break; }
+          case "slabost": { const t = f.t; c.globalAlpha = (1 - p) * .55; c.fillStyle = "#6fdc8c"; c.beginPath(); c.ellipse(t.x, stred(t) - 10, 46, 70, 0, 0, 7); c.fill(); break; }
+          case "otazniky": { const t = f.t; c.globalAlpha = 1 - p; c.fillStyle = "#ffd75e"; c.strokeStyle = "#2a1d13"; c.lineWidth = 4; c.font = "800 30px 'EB Garamond', serif"; c.textAlign = "center";
+            for (let j = 0; j < 3; j++) { const xx = t.x - 30 + j * 30, yy = hlava(t) - 10 - p * 40 - j * 8; c.strokeText("?", xx, yy); c.fillText("?", xx, yy); } break; }
+          case "noty": { const u = f.u; c.globalAlpha = p > .75 ? (1 - p) / .25 : 1; c.fillStyle = "#ffb0d0"; c.strokeStyle = "#3a1428"; c.lineWidth = 3; c.font = "700 28px serif"; c.textAlign = "center";
+            for (let j = 0; j < 4; j++) { const q = (p * 1.4 + j * .25) % 1, xx = u.x + smer(u) * (20 + q * 90) + Math.sin(q * 9 + j) * 12, yy = hlava(u) + 10 - q * 90;
+              c.strokeText(j % 2 ? "♫" : "♪", xx, yy); c.fillText(j % 2 ? "♫" : "♪", xx, yy); } break; }
           case "vztek": { const t = f.t; c.globalAlpha = 1 - p; c.strokeStyle = "#ff4a3a"; c.lineWidth = 4; const x = t.x + 40, y = hlava(t) + 10;
             for (let j = 0; j < 4; j++) { c.save(); c.translate(x, y); c.rotate(j * Math.PI / 2); c.beginPath(); c.moveTo(6, 6); c.quadraticCurveTo(14, 2, 18, 10); c.stroke(); c.restore(); } break; }
           case "obvaz": { const t = f.t; c.globalAlpha = 1 - p; c.strokeStyle = "#f4efe2"; c.lineWidth = 8; for (let j = 0; j < 3; j++) { c.beginPath(); c.ellipse(t.x, stred(t) - 20 + j * 20, 40 * ease(Math.min(1, p * 3)), 9, -.2, 0, 7); c.stroke(); } break; }

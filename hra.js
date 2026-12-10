@@ -569,7 +569,7 @@ setInterval(() => {
 /** 1.0-1-11: server běží na nové verzi → pruh nahoře „obnov okno“ (stránka má ještě starý kód). */
 const VERZE = { moje: null };
 // 1.1-10 (Pavel 10. 12.: hráč měl ve stránce starý kód z mezipaměti a nikdo mu neřekl, ať obnoví): stránka zná svou verzi
-const KLIENT_BUILD = "2026-12-10-v1.1-11";
+const KLIENT_BUILD = "2026-12-10-v1.1-12";
 const verzeKlic = (b) => (String(b).match(/\d+/g) || []).map(Number);
 const verzeNovejsi = (a, b) => { const x = verzeKlic(a), y = verzeKlic(b); for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0; } return false; };
 function novaVerze(b) {
@@ -849,10 +849,10 @@ async function enterGame() {
   { const z = store.get("tab") || "mesto"; go(z === "admin" || z.startsWith("panel/=") ? "mesto" : z); }   // r27-5: po načtení nic samo nemačkat
 }
 
-const LEVA_RUKA = ["Dýka", "Rondel", "Tesák", "Lovecký tesák", "Krysařův tesák"];        // 1.0-1-6: boj dvěma zbraněmi (game.LEVA_RUKA)
-const PRAVA_S_LEVOU = [...LEVA_RUKA, "Šavle", "Krátký meč", "Sekyrka"];
-LEVA_RUKA.push("Rezavý tesák"); PRAVA_S_LEVOU.push("Rezavý tesák", "Rezavá šavle", "Rezavý krátký meč", "Rezavá sekyrka");   // 1.0-3-132: rezavé jako dobré
-const TAB_OF = { vpad: "mesto", kraj: "mesto", dum: "mesto", snek: "mesto", privydelek: "mesto", lazne_sluzby: "mesto", lazne_posluhy: "mesto", ohniste: "mesto", odmeny: "mesto", kapsa: "mesto", loupez: "mesto", skopek: "mesto", sazky: "mesto", pesti: "mesto", mesto: "mesto", misto: "mesto", lichvar: "mesto", vykresy: "mesto", mincovna: "mesto", obchod: "mesto", hra: "mesto", vyprava: "vyprava", statek: "mesto", panel: "mesto", povoz: "mesto", domov: "mesto", kohouti: "mesto", hraci: "mesto", aukce: "mesto", souboje: "mesto", hrbitov: "mesto", vydaje: "mesto", obyvatele: "mesto", dar: "mesto", poradi: "mesto", kroniky: "mesto", truhla: "mesto", napoje: "mesto", zverinec: "mesto", dilna: "mesto", erb: "mesto", uloziste: "mesto", domy: "mesto", vareni: "mesto", dilnadoma: "mesto", podnik: "mesto", podnikprace: "mesto", podnikuloziste: "mesto", podnikstav: "mesto", zakazkyhracu: "mesto", stavdomu: "mesto", calounik: "mesto", prodejdomu: "mesto", nemoc: "mesto", dul: "mesto", lekce: "mesto", hero: "hero", bag: "hero", more: "more", pet: "hero", denik: "denik", admin: "admin", prirucka: "more", novy: "novy" };
+// 1.1-12: boj dvěma zbraněmi – přesná kopie game.LEVA_RUKA / game.PRAVA_S_LEVOU (i rezavé a legendární kusy); hlídá test
+const LEVA_RUKA = ["Dýka", "Rondel", "Tesák", "Lovecký tesák", "Krysařův tesák", "Lapkovský rondel", "Rezavý tesák"];
+const PRAVA_S_LEVOU = [...LEVA_RUKA, "Šavle", "Krátký meč", "Sekyrka", "Palcát", "Hejtmanův palcát", "Jezdecký meč", "Rytířský meč", "Kutnohorský meč", "Rezavá sekyrka", "Rezavý krátký meč", "Rezavý palcát", "Rezavá šavle", "Kudrnova šavle"];
+const TAB_OF = { vpad: "mesto", kraj: "mesto", dum: "mesto", snek: "mesto", privydelek: "mesto", lazne_sluzby: "mesto", lazne_posluhy: "mesto", ohniste: "mesto", odmeny: "mesto", kapsa: "mesto", loupez: "mesto", skopek: "mesto", sazky: "mesto", pesti: "mesto", mesto: "mesto", misto: "mesto", lichvar: "mesto", vykresy: "mesto", mincovna: "mesto", obchod: "mesto", hra: "mesto", vyprava: "vyprava", statek: "mesto", panel: "mesto", povoz: "mesto", domov: "mesto", kohouti: "mesto", hraci: "mesto", aukce: "mesto", souboje: "mesto", hrbitov: "mesto", vydaje: "mesto", obyvatele: "mesto", dar: "mesto", poradi: "mesto", kroniky: "mesto", truhla: "mesto", napoje: "mesto", hudba: "mesto", zverinec: "mesto", dilna: "mesto", erb: "mesto", uloziste: "mesto", domy: "mesto", vareni: "mesto", dilnadoma: "mesto", podnik: "mesto", podnikprace: "mesto", podnikuloziste: "mesto", podnikstav: "mesto", zakazkyhracu: "mesto", stavdomu: "mesto", calounik: "mesto", prodejdomu: "mesto", nemoc: "mesto", dul: "mesto", lekce: "mesto", hero: "hero", bag: "hero", more: "more", pet: "hero", denik: "denik", admin: "admin", prirucka: "more", novy: "novy" };
 TAB_OF.darvec = "mesto";   // vlákno D
 TAB_OF.posta = "mesto";    // vlákno D: pošta
 
@@ -898,12 +898,13 @@ document.querySelectorAll(".tabs button").forEach((b) => b.addEventListener("cli
   if (b.classList.contains("zamceno")) { toast(b.title || L(["Teď to nejde.", "Not now."])); return; }   // 1.0-3-75: Město na výpravě
   if (b.dataset.tab === "hero") HERO.karta = "stav"; go(b.dataset.tab); }));   // 1.0-3-64: Postava začíná Přehledem
 document.addEventListener("click", (e) => { const b = e.target.closest("[data-cist]"); if (b) { e.preventDefault(); ctiKnihu(b.dataset.cist); } });   // 1.0-3-59
+document.addEventListener("click", (e) => { if (e.target.closest("[data-hrat-nastroj]")) { e.preventDefault(); go("hudba"); } });   // 1.1-12
 document.addEventListener("click", (e) => { const b = e.target.closest(".vpad-banner"); if (b) { e.preventDefault(); go("vpad"); } });   // Pavel 8. 12.: vpád
 
 // Pavel 8. 12.: „předělání tvorby postavy do pěkného, přehledného a funkčního editoru… ať je to pecka“.
 // Editor: vlevo kroky se souhrnem volby, uprostřed jeviště s postavou (pozadí podle původu, přiblížení na tvář), vpravo volby kroku.
 const ZAL = { info: null, d: null, krok: 0, skup: "telo" };
-const ZAL_OBR = { sedlak: "sedlak", kovar: "kovar", lovci: "lovci", apatykar: "ranhojic", lapka: "lapka" };
+const ZAL_OBR = { sedlak: "sedlak", kovar: "kovar", lovci: "lovci", apatykar: "ranhojic", lapka: "lapka", pevec: "pevec" };
 const ZAL_BARVY = { "Černá": "#1d1713", "Hnědá": "#5b3a22", "Světlá": "#d2b077", "Zrzavá": "#a4492a", "Šedá": "#a19c92",
   "Modré": "#4d82b8", "Zelené": "#4f8a4a", "Šedé": "#8d969b", "Hnědé": "#6b4423" };
 const ZAL_JMENA = {
@@ -1977,6 +1978,7 @@ VIEWS.bag = (view) => {
       }
       if (id === "Útržek receptury") tl.unshift(`<p class="muted small" style="flex-basis:100%;margin:0 0 4px">${esc(L(["Složit jde 3 až 10 útržků: od 6 dostaneš i dávku odvaru, od 8 druhou recepturu, z 10 vzácnou recepturu a tři dávky.", "3–10 scraps: more scraps, better reward."]))}</p>`);   // 1.0-3-59
       if (it.cist) tl.push(`<button class="btn primary" data-cist="${esc(id)}">${esc(L(["Číst", "Read"]))}</button>`);   // 1.0-3-59
+      if (["Loutna", "Flétna", "Buben", "Fidula"].includes(id)) tl.push(`<button class="btn primary" data-hrat-nastroj="1">🎶 ${esc(L(["Zahrát si", "Play"]))}</button>`);   // 1.1-12
       const malo = (it.lvl || 1) > m.level;   // 1.0-3-59: věc nad úroveň postavy
       if (malo) tl.unshift(`<p class="pr-lvl">🔒 ${esc(L([`${it.equip ? "Nasadit" : "Vypít"} můžeš až od úrovně ${it.lvl}.`, `Usable from level ${it.lvl}.`]))}</p>`);
       if (it.equip && !malo) tl.push(`<button class="btn${it.use ? "" : " primary"}" data-equip="${esc(id)}"${barva ? ` data-barva="${esc(barva)}"` : ""}>${esc(t("equip"))}</button>`);
@@ -3125,8 +3127,9 @@ VIEWS.vyhlasky = async (view) => {
     <p><button class="btn" data-go="misto/radnice">← ${esc(t("back"))}</button></p>`));
   mountLive(view);
   view.querySelector("[data-go]").onclick = () => go("misto/radnice");
-  const IK = { pan: "👑", havet: "⚔️", pruzkum: "🧭", nalez: "🔎" };
-  const DR = { pan: ["Odměna za hlavu", "Bounty"], havet: ["Vyčistit kraj", "Clear the land"], pruzkum: ["Průzkum", "Scouting"], nalez: ["Hledá se", "Wanted item"] };
+  const IK = { pan: "👑", havet: "⚔️", pruzkum: "🧭", nalez: "🔎", hudba: "🎻", kolbiste: "🏟️", almuzna: "🕯️", lapky: "⛓️" };   // 1.1-12: nové druhy
+  const DR = { pan: ["Odměna za hlavu", "Bounty"], havet: ["Vyčistit kraj", "Clear the land"], pruzkum: ["Průzkum", "Scouting"], nalez: ["Hledá se", "Wanted item"],
+    hudba: ["Muzika pro město", "Music for the town"], kolbiste: ["Kolbiště", "The lists"], almuzna: ["Almužna", "Alms"], lapky: ["Na lapky", "Catch the robbers"] };
   const kdy = odpocet;
   const kresli = (r, note = "") => {
     const box = $("#vyh"); if (!box) return;
@@ -3749,6 +3752,112 @@ function utrataHtml(U, hoste) {   // 1.0-3-119 (hráč TheStenly): pozvat celou 
         <button class="btn primary" id="ut-ok">${esc(L(["Platím rundu!", "Pay a round!"]))}</button></div>`;
   return `<div class="sect">${esc(L(["Runda na můj účet", "A round on me"]))}</div>${smim ? `<ul class="pozvani">${smim}</ul>` : ""}${moje}`;
 }
+// 1.1-12 (Pavel 10. 12.: „vytvoř k pěvci hudební nástroje a možnost na ně skutečně hrát“): volná hra a písně s padajícími notami.
+// V hostinci (hudba/hostinec) se za píseň platí, dobrá píseň posílí družinu na příští výpravu a ostatní ve hostinci ji slyší.
+const HUDBA_KLAVESY = ["1", "2", "3", "4", "5", "6", "7", "8"];
+VIEWS.hudba = async (view) => {
+  const vHostinci = S.arg === "hostinec", koncert = S.arg === "koncert";   // koncert na rynku / návsi (jednou za den)
+  view.replaceChildren(h(`${sceneHead("mesto-hostinec", L(["Hudba", "Music"]), vHostinci ? L(["Hostinský: „Zahraj něco veselého, ať lidi pijou.“", "Innkeeper: \"Play something merry so folk keep drinking.\""])
+      : L(["Nástroj v ruce, struny naladěné. Zkus si to.", "Instrument in hand, strings tuned. Give it a go."]), true)}
+    <div id="hudba" class="hudba"><div class="panel empty">…</div></div>
+    <p><button class="btn" data-go="${vHostinci ? "misto/hostinec" : koncert ? (jeVSidle() ? "mesto" : "misto/trziste") : "bag"}">← ${esc(t("back"))}</button></p>`));
+  mountLive(view);
+  view.querySelector("[data-go]").onclick = () => { Hudba.stop(); go(view.querySelector("[data-go]").dataset.go); };
+  let r; try { r = (await call("hudba")).hudba; } catch { return; }
+  const box = $("#hudba"); if (!box) return;
+  let nastroj = store.get("nastroj", r.nastroje[0]); if (!r.nastroje.includes(nastroj)) nastroj = r.nastroje[0];
+  let rezim = koncert ? "pisne" : "volne", vysledek = "", hra = null;
+  const melod = () => nastroj !== "buben";
+  const pocet = () => (melod() ? 8 : 4);
+  const jmenoKlavesy = (i) => (melod() ? Hudba.TONY[i] : [L(["Dum", "Boom"]), L(["Ťuk", "Tak"]), L(["Dlaň", "Palm"]), L(["Tlum", "Mute"])][i]);
+  const zahraj = (i) => { Hudba.nota(nastroj, i); const k = box.querySelector(`[data-kl="${i}"]`); if (k) { k.classList.remove("zni"); void k.offsetWidth; k.classList.add("zni"); } };
+  const kresli = () => {
+    if (!r.nastroje.length) {
+      box.innerHTML = `<div class="panel notice"><p>${esc(L(["Nemáš žádný nástroj. Loutnu, flétnu, buben i fidulu prodává vetešník na tržišti.", "You have no instrument. The junk dealer sells them."]))}</p>
+        <button class="btn primary" data-kam="obchod/Vetešník">${esc(L(["K vetešníkovi", "To the junk dealer"]))}</button></div>`;
+      box.querySelector("[data-kam]").onclick = (e) => go(e.target.dataset.kam);
+      return;
+    }
+    const pisne = r.pisne.filter((p) => p.pro.includes(nastroj));
+    box.innerHTML = `<div class="panel hudba-hlava">
+        <div class="hudba-nastroje">${r.nastroje.map((n) => `<button class="chip${n === nastroj ? " on" : ""}" data-nastroj="${n}">${esc(L(Hudba.JMENA[n]))}</button>`).join("")}</div>
+        <div class="hudba-rezim"><button class="chip${rezim === "volne" ? " on" : ""}" data-rezim="volne">${esc(L(["Volná hra", "Free play"]))}</button>
+          <button class="chip${rezim === "pisne" ? " on" : ""}" data-rezim="pisne">${esc(L(["Písně", "Songs"]))}</button></div>
+        <p class="muted small">${esc(r.mistr ? L(["Jsi pěvec — hraješ jako mistr: v hostinci vyděláš dvojnásob a tvá píseň na cestu dává +2.", "You are a minstrel: double pay and +2 marching song."])
+          : L(["Hraj klávesami 1–8 nebo klepnutím. V hostinci ti hosté za dobrou píseň přihodí groše.", "Play with keys 1–8 or by tapping."]))}
+          ${vHostinci ? " " + esc(L([`Placená vystoupení dnes: ${Math.max(0, r.zbyva)}.`, `Paid performances left today: ${Math.max(0, r.zbyva)}.`])) : ""}
+          ${koncert ? " " + esc(r.koncert_dnes ? L(["Dnes už jsi koncert odehrál — další až zítra.", "You already played a concert today."])
+            : L(["Koncert: vyber píseň a zahraj. Čím líp hraješ a čím jsi známější, tím víc lidí přijde a víc vybereš.", "Concert: the better you play and the more famous you are, the more you earn."])) : ""}</p>
+        ${r.cesta ? `<p class="hudba-cesta">🛡️ ${esc(L([`Píseň na cestu „${r.cesta.jm}“: družina má v prvních kolech boje +${r.cesta.n} k útoku.`, `Marching song active: +${r.cesta.n} attack.`]))}</p>` : ""}
+        ${vysledek ? `<div class="hudba-vysledek">${md(vysledek)}</div>` : ""}</div>
+      ${rezim === "pisne" && !hra ? `<div class="panel"><h3>${esc(L(["Vyber píseň", "Pick a song"]))}</h3><div class="items">${pisne.map((p) => `<div class="item"><div><div class="nm">${esc(p.jm)}</div>
+          <div class="meta">${p.noty.length} ${esc(L(["not", "notes"]))} · ${Math.round(p.noty.reduce((a, n) => a + n[1], 0) * p.doba / 1000)} s</div></div>
+          <div class="acts"><button class="btn small primary" data-pisen="${p.id}">${esc(L(["Hrát", "Play"]))}</button></div></div>`).join("") || `<p class="muted">${esc(L(["Pro tenhle nástroj zatím žádná píseň.", "No songs for this one yet."]))}</p>`}</div></div>` : ""}
+      ${hra ? `<div class="hudba-deska" style="--n:${pocet()}">${Array.from({ length: pocet() }, (_, i) => `<div class="hd-draha" data-draha="${i}"></div>`).join("")}<div class="hd-cara"></div>
+          <div class="hd-skore">0 %</div></div>` : ""}
+      ${rezim === "volne" || hra ? `<div class="hudba-klavesy" style="--n:${pocet()}">${Array.from({ length: pocet() }, (_, i) => `<button class="hk${melod() ? "" : " buben"}" data-kl="${i}">
+          <b>${esc(jmenoKlavesy(i))}</b><small>${HUDBA_KLAVESY[i]}</small></button>`).join("")}</div>` : ""}`;
+    box.querySelectorAll("[data-nastroj]").forEach((b) => b.onclick = () => { if (hra) return; nastroj = b.dataset.nastroj; store.set("nastroj", nastroj); Hudba.nacti(nastroj); kresli(); });
+    box.querySelectorAll("[data-rezim]").forEach((b) => b.onclick = () => { if (hra) return; rezim = b.dataset.rezim; kresli(); });
+    box.querySelectorAll("[data-kl]").forEach((b) => b.onpointerdown = (e) => { e.preventDefault(); stisk(Number(b.dataset.kl)); });
+    box.querySelectorAll("[data-pisen]").forEach((b) => b.onclick = () => zacni(r.pisne.find((p) => p.id === b.dataset.pisen)));
+  };
+  const PREDSTIH = 2200, OKNO = 190;
+  const stisk = (i) => {
+    zahraj(i);
+    if (!hra) return;
+    const ted = performance.now() - hra.t0;
+    const n = hra.noty.find((x) => !x.hotovo && x.d === i && Math.abs(x.cas - ted) <= OKNO);
+    if (n) { n.hotovo = "ok"; hra.trefy++; if (n.el) n.el.classList.add("trefa"); }
+  };
+  async function zacni(p) {
+    try { await call("hudba_start", { nastroj, pisen: p.id }); } catch { return; }
+    await Hudba.nacti(nastroj);
+    let cas = PREDSTIH;
+    hra = { p, t0: 0, trefy: 0, noty: p.noty.map(([d, delka]) => { const x = { d, cas, delka }; cas += delka * p.doba; return x; }), konec: cas + 600 };
+    vysledek = ""; kresli();
+    const deska = box.querySelector(".hudba-deska"), vys = () => deska.clientHeight * .86;
+    hra.noty.forEach((n) => { n.el = document.createElement("i"); n.el.className = "hd-nota"; n.el.style.height = Math.max(14, n.delka * p.doba / PREDSTIH * vys() - 4) + "px";
+      deska.querySelector(`[data-draha="${n.d}"]`).appendChild(n.el); });
+    hra.t0 = performance.now();
+    const krok = () => {
+      if (!hra) return;
+      const ted = performance.now() - hra.t0, H = vys();
+      hra.noty.forEach((n) => {
+        const y = H - (n.cas - ted) / PREDSTIH * H;
+        n.el.style.transform = `translateY(${y - parseFloat(n.el.style.height)}px)`;
+        if (!n.hotovo && ted - n.cas > OKNO) { n.hotovo = "mimo"; n.el.classList.add("mimo"); }
+      });
+      const sk = deska.querySelector(".hd-skore"); if (sk) sk.textContent = Math.round(hra.trefy / hra.noty.length * 100) + " %";
+      if (ted < hra.konec) requestAnimationFrame(krok); else dohraj();
+    };
+    requestAnimationFrame(krok);
+  }
+  async function dohraj() {
+    const h0 = hra; hra = null;
+    try {
+      const x = await call("hudba_konec", { skore: h0.trefy / h0.noty.length, hostinec: vHostinci, koncert });
+      vysledek = x.text; r = x.hudba; if (x.me) S.me = x.me;
+      if (x.grose) Zvuk.sfx("mince");
+    } catch { vysledek = ""; }
+    kresli();
+  }
+  const klavesa = (e) => {
+    if (!document.body.contains(box)) { removeEventListener("keydown", klavesa); return; }
+    if (e.repeat || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || "")) return;
+    const i = HUDBA_KLAVESY.indexOf(e.key);
+    if (i >= 0 && i < pocet() && (rezim === "volne" || hra)) { e.preventDefault(); stisk(i); }
+  };
+  addEventListener("keydown", klavesa);
+  Hudba.init(); if (nastroj) Hudba.nacti(nastroj);
+  kresli();
+};
+// 1.1-12: kdo hraje ve stejném hostinci, toho ostatní slyší (dotaz jednou za 10 s, jen když je hráč v hostinci)
+setInterval(() => {
+  if (!S.me || document.hidden || !(S.tab === "misto" && /^hostinec/.test(S.arg || "") || S.tab === "hra" || S.tab === "napoje")) return;
+  call("hudba", {}, true).then((x) => { const z = x.hudba && x.hudba.hraje; if (z) Hudba.prehraj(z); }).catch(() => {});
+}, 10000);
+
 VIEWS.napoje = async (view) => {
   view.replaceChildren(h(`${sceneHead("mesto-hostinec", L(["Nalévárna", "The taproom"]), L(["Hostinský: „Co to bude? A pro koho?“", "Innkeeper: \"What'll it be? And for whom?\""]), true)}
     <div id="napoje" class="napoje"><div class="panel empty">…</div></div>
@@ -4722,6 +4831,7 @@ const PLACES = {
       { go: "bratrstvo", ic: "🛡️", obr: "scena/hostinec/n-vyveska", n: ["Bratrstva", "Brotherhoods"], d: ["Vývěska bratrstev, založení, tvá síň a zakázky na výrobu", "Brotherhood board, your hall and orders"] },   // 1.0-3-97
       { panel: "lodging", ic: "🛏️", obr: "mesto-pokoj", n: ["Nocleh", "Lodging"], d: ["Vyspat se do sytosti", "Sleep until rested"] },
       { go: "obchod/Hostinský", ic: "🍺", obr: "scena/hostinec/n-obcerstveni", n: ["Občerstvení a zásoby", "Food and supplies"], d: ["Jídlo, pití, suroviny", "Food, drink and goods"] },
+      { go: "hudba/hostinec", ic: "🎶", obr: "scena/hostinec/n-hudba", n: ["Zahrát hostům", "Play for the guests"], d: ["Loutna, flétna, buben, fidula · groše a pověst", "Lute, recorder, drum, fiddle · coins and renown"] },
       { go: "napoje", ic: "🍻", obr: "scena/hostinec/n-nalit", n: ["Nalít si", "Have a drink"], d: ["Pivo, víno, medovina, pálenka · pozvat hráče na žejdlík", "Beer, wine, mead · treat a player"] },
       { go: "truhla", ic: "🗝️", obr: "scena/hostinec/n-truhla", n: ["Truhla v hostinci", "Chest at the inn"], d: ["Úschova pro ty bez domu", "Storage for the homeless"] },
       { panel: "learn", ic: "🍳", obr: "scena/hostinec/n-lekce", n: ["Lekce u hostinského", "Lessons with the innkeeper"], d: ["Vaření, rybaření a obchodování", "Cooking, fishing and trading"] },
@@ -5101,6 +5211,7 @@ function mobilniSeznam(root) {
   }, { passive: true }); }
 Scena.setBase(IMG_BASE);
 Zvuk.setBase(document.documentElement.dataset.zvuk || IMG_BASE.replace(/img\/$/, "zvuk/"));
+Hudba.setBase((document.documentElement.dataset.zvuk || IMG_BASE.replace(/img\/$/, "zvuk/")).replace(/\/?$/, "/") + "nastroje/");   // 1.1-12
 // Hudba podle místa; jinde město ve dne nebo v noci.
 const MUSIC_OF = { "mesto-hostinec": "hostinec", "mesto-chram": "kostel", "mesto-pokoj": "" };
 const townMusic = () => (S.me && S.me.night ? "mesto-noc" : "mesto-den");
@@ -9585,7 +9696,7 @@ function jevNaTahuHtml(m) {
   const p = (m.members || []).find((x) => x.id === m.turn);
   if (!p) return `<h3>${esc(L(["Tah nepřítele…", "Enemy turn…"]))}</h3>`;
   const zbr = ((p.postava && p.postava.equipped) || []).find((x) => x.slot === "zbraň");
-  const puv = { sedlak: "Sedlák", kovar: "Kovář", lovci: "Lovčí", apatykar: "Ranhojič", lapka: "Lapka" }[p.origin] || "";
+  const puv = { sedlak: "Sedlák", kovar: "Kovář", lovci: "Lovčí", apatykar: "Ranhojič", lapka: "Lapka", pevec: "Pěvec" }[p.origin] || "";
   const st = p.stamina || [];
   return `<h3>${esc(p.name)}${puv ? ` (${esc(puv)})` : ""} ${esc(p.id === m.me ? L(["– jsi na tahu", "– your turn"]) : L(["je na tahu", "is on turn"]))}</h3>
     <p class="mut">${esc(L(["Životy ", "HP "]))}${p.health}/${p.max_health}${st.length ? ` · ${esc(L(["výdrž ", "stamina "]))}⚡ ${st[0]}/${st[1]}` : ""}${zbr ? " · " + esc(zbr.name) : ""}${p.id === m.me ? ". " + esc(L(["Vyber akci.", "Pick an action."])) : ""}</p>`;
@@ -9689,7 +9800,7 @@ const STRET_AKCE = { "a-attack": ["utok", "utok", "u"], "a-heavy": ["silny", "ut
   abil: ["hvezda", "spec", "k"], "s-flee": ["utek", "ostatni", "m"], "s-surrender": ["ruka", "ostatni", "m"] };
 function stretStav(m) {
   const S_ = m.stret, me = m.me, ja = S_.my.find((x) => x.id === me), muze = !!(ja && ja.health > 0 && !S_.acted.includes(me));
-  const poradi = { sedlak: 0, kovar: 1, lapka: 2, lovci: 3, apatykar: 4 };
+  const poradi = { sedlak: 0, kovar: 1, lapka: 2, pevec: 3, lovci: 4, apatykar: 5 };
   const my = [...S_.my].sort((a, b) => (poradi[a.origin] ?? 2) - (poradi[b.origin] ?? 2));
   const oni = [...S_.oni].sort((a, b) => (poradi[a.origin] ?? 2) - (poradi[b.origin] ?? 2));
   const h = {}, e = {}; my.forEach((x, i) => { h[x.id] = 3 - i; }); oni.forEach((x, i) => { e[i] = 5 + i; });
@@ -12441,3 +12552,10 @@ function krNaTrase(body, p) {
   return body[body.length - 1];
 }
 window.addEventListener("resize", () => { if (S.tab === "kraj") mscVyska(); });
+
+// 1.1-12 (Pavel 10. 12.: „dej pěvci možnost ve městě nebo vsi odehrát koncert za peníze“): koncert na rynku a na návsi každého sídla
+[PLACES.trziste, ...Object.values(PLACES).filter((p) => p && p.sidlo && Array.isArray(p.opts))].forEach((p) => {
+  if (!p || !Array.isArray(p.opts) || p.opts.some((o) => o.go === "hudba/koncert")) return;
+  p.opts.push({ go: "hudba/koncert", ic: "🎻", obr: "scena/hostinec/n-koncert", n: p.sidlo ? ["Koncert na návsi", "Concert on the green"] : ["Koncert na rynku", "Concert in the square"],
+    d: ["Zahraj lidem za peníze · jednou za den, pěvec vydělá nejvíc", "Play for coin · once a day, minstrels earn most"] });
+});
