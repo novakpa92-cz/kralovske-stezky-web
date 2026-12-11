@@ -78,7 +78,7 @@ const Postava = (() => {
     "okovany-cep"]);   // 1.0-3-74 (Pavel 2. 12.): kuše vždy, luk jen bez dlouhého pláště
   const SE_STITEM = (z) => !DYKY.has(z) && !ROVNE.has(z) && !KUSE.has(z);
   const UHEL = (z, stit) => ROVNE.has(z) ? "" : KUSE.has(z) ? (PALNE.has(z) ? "-p35" : KUSE_PEST) : DYKY.has(z) ? "-m60" : HLAVICE.has(z) ? "-m67" : stit ? "-m61" : "-m51";
-  const LEVA = { "Dýka": "dyka", "Rondel": "rondel", "Tesák": "tesak", "Lovecký tesák": "lovecky-tesak", "Krysařův tesák": "krysaruv-tesak" };   // druhá zbraň v levé ruce
+  const LEVA = { "Dýka": "dyka", "Rondel": "rondel", "Tesák": "tesak", "Lovecký tesák": "lovecky-tesak", "Krysařův tesák": "krysaruv-tesak", "Lapkovský rondel": "rondel" };   // druhá zbraň v levé ruce   // 1.1-17: lapkovský rondel kreslený jako rondel (dřív rozbitý obrázek vedle postavy)
 
   const ZBRAN_ALIAS = { "imrovo-valecne-kladivo": "valecne-kladivo" };   // r27-10: legendy kreslené jako běžná zbraň
   // 1.0-3-132: rezavý / potlučený kus se na postavě kreslí jako dobrý („Rezavý krátký meč“ → „Krátký meč“)
@@ -467,7 +467,7 @@ const Postava = (() => {
     const imgs = layers(me, base).filter((l) => l.cls !== "stin").map((l) => { const st = (l.filter && l.filter !== "none" ? `filter:${l.filter};` : "") + (l.clip ? `clip-path:${l.clip};` : "")
       + (l.maskIn ? `-webkit-mask-image:url('${l.maskIn}');mask-image:url('${l.maskIn}');-webkit-mask-size:100% 100%;mask-size:100% 100%;` : "");
       return `<img class="vrstva ${l.cls}" src="${l.src}" alt="" decoding="async"${st ? ` style="${st}"` : ""}>`; }).join("");
-    const side = (e, src) => e ? `<figure class="vyzbroj"><img src="${src}" alt="" loading="lazy"><figcaption>${escH(e.name)}</figcaption></figure>` : "";
+    const side = (e, src) => e ? `<figure class="vyzbroj"><img src="${src}" alt="" loading="lazy" onerror="this.parentNode.remove()"><figcaption>${escH(e.name)}</figcaption></figure>` : "";
     return `<div class="figura">
       <div class="figura-plocha"><div class="figura-telo">${stavba(me, base, imgs, kx, ky)}${naRameni ? `<div class="na-rameni"${kx !== 1 || ky !== 1 ? ` style="transform:scale(${kx},${ky})"` : ""}>${naRameni}</div>` : ""}</div><div class="figura-stin"></div></div>
       <div class="figura-zbrane">${side(weapon, weapon ? base + "predmety/zbrane/zbran-" + slug(weapon.id) + ".webp" : "")}
