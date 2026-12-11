@@ -384,7 +384,7 @@ const Zvuk = (() => {
   }
 
   // ---------------------------------------------------------------- hudba podle situace
-  const MUSIC = { "mesto-den": 3, "mesto-noc": 3, "hostinec": 3, "kostel": 2, "vyprava": 2, "boj": 3, "boss": 2, "smutek": 1 };
+  const MUSIC = { "mesto-den": 6, "mesto-noc": 5, "hostinec": 6, "kostel": 3, "vyprava": 4, "boj": 5, "boss": 3, "smutek": 2 };   // 1.1-15: +15 skladeb (Pavel: „ta co je už je oposlouchaná“)
   const decks = [];                       // dva přehrávače pro prolínání
   let mctx = "", deckIdx = 0, lastTrack = "";
   function deck(i) {

@@ -859,6 +859,8 @@
         pop: strel ? "Rychlá střela: +2 k zásahu, slabší rána." : "Rozběhne se až o 2 pole k nepříteli a bodne: +2 k zásahu, −2 zranění." });
       (ja.schop || []).forEach((a) => z.push({ k: a.k, akce: "ab-" + a.k, jm: a.jm, sk: a.cil === "nepr" ? "spec" : "podpora", tr: "k", cena: a.cena, cil: a.cil === "nepr" ? "nepr" : "ja", kroky: a.strela || a.cil !== "nepr" ? 0 : 1,
         pop: `${a.pop} (zbývá ${a.zbyva}× v boji)`, nejde: a.nejde ? (a.zbyva <= 0 ? "Už vyčerpáno." : "Málo výdrže.") : null }));
+      if ((ja.pres || []).length && !strel)                         // 1.1-15 (Pavel): bodnutí ratištěm přes druha stojí ⚡1 navíc
+        z.forEach((o) => { if (["attack", "heavy", "quick"].includes(o.akce)) o.pop = `${o.pop || ""} Přes druha ⚡+1.`.trim(); });
       const sous = (dosah) => U.filter((t) => t.strana === "d" && !t.mrtvy && vzd(u, t) <= dosah);
       z.push({ k: "obvaz", akce: "obvaz", jm: `Obvaz ${ja.obvazy}`, sk: "podpora", tr: "o", cena: 0, cil: "druh", cile: () => sous(ja.ranhojic ? 2 : 1),
         pop: `Obváže sebe nebo souseda.${ja.ranhojic ? " Ranhojič léčí víc (Učenost) a dosáhne na 2 pole." : " Ranhojič obvazuje líp a dál."}`, nejde: ja.obvazy > 0 ? null : "Nemáš obvaz." });
@@ -879,7 +881,10 @@
       if (ja.mazlicek_stranou) z.push({ k: "ruka", akce: "mazl", jm: ja.mazlicek_stranou.jm + " do boje", sk: "podpora", tr: "o", cena: 0, cil: "ja", primo: true,
         pop: `Pustíš ${ja.mazlicek_stranou.jm} do boje (${ja.mazlicek_stranou.hp}/${ja.mazlicek_stranou.max} životů). Postaví se vedle tebe a bude mít vlastní tah hned za tebou. Tah tím nekončí. Pozor: když v boji padne, zemře nadobro.` });
       (opt.dalsi ? opt.dalsi() : []).forEach((x) => z.push({ ...x, sk: "ostatni", tr: "m", cil: "ja", cena: 0 }));
-      return z.map((a) => ({ ...a, nejde: a.nejde || (a.cena > 0 && u.vyd < a.cena ? "Málo výdrže." : null) }));
+      // 1.1-15 (Pavel): ⚡0 = vyčerpání — jediný tah je oddech (útěk zůstává)
+      const vycerp = !ja.mazlicek_tah && u.vyd <= 0;
+      return z.map((a) => ({ ...a, nejde: a.nejde || (vycerp && !["oddech", "flee", "mazl"].includes(a.akce) ? "Jsi vyčerpaný – musíš si oddechnout." : null)
+        || (a.cena > 0 && u.vyd < a.cena ? "Málo výdrže." : null) }));
     }
     function platneCile(u, a) {
       if (a.mazl) return U.filter((t) => t.strana === "n" && !t.mrtvy && ((ja.mazlicek_tah || {}).cile || []).includes(t.j));
