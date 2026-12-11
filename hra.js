@@ -569,7 +569,7 @@ setInterval(() => {
 /** 1.0-1-11: server běží na nové verzi → pruh nahoře „obnov okno“ (stránka má ještě starý kód). */
 const VERZE = { moje: null };
 // 1.1-10 (Pavel 10. 12.: hráč měl ve stránce starý kód z mezipaměti a nikdo mu neřekl, ať obnoví): stránka zná svou verzi
-const KLIENT_BUILD = "2026-12-11-v1.1-13";
+const KLIENT_BUILD = "2026-12-11-v1.1-14";
 const verzeKlic = (b) => (String(b).match(/\d+/g) || []).map(Number);
 const verzeNovejsi = (a, b) => { const x = verzeKlic(a), y = verzeKlic(b); for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0; } return false; };
 function novaVerze(b) {
@@ -3756,6 +3756,7 @@ function utrataHtml(U, hoste) {   // 1.0-3-119 (hráč TheStenly): pozvat celou 
 // V hostinci (hudba/hostinec) se za píseň platí, dobrá píseň posílí družinu na příští výpravu a ostatní ve hostinci ji slyší.
 const HUDBA_KLAVESY = ["1", "2", "3", "4", "5", "6", "7", "8"];
 VIEWS.hudba = async (view) => {
+  let Hudba; try { Hudba = await hudbaPriprav(); } catch { view.replaceChildren(h(`<div class="panel notice">${esc(L(["Hudbu se nepodařilo načíst. Zkus stránku obnovit.", "Music failed to load. Try reloading."]))}</div>`)); return; }
   const vHostinci = S.arg === "hostinec", koncert = S.arg === "koncert";   // koncert na rynku / návsi (jednou za den)
   view.replaceChildren(h(`${sceneHead("mesto-hostinec", L(["Hudba", "Music"]), vHostinci ? L(["Hostinský: „Zahraj něco veselého, ať lidi pijou.“", "Innkeeper: \"Play something merry so folk keep drinking.\""])
       : L(["Nástroj v ruce, struny naladěné. Zkus si to.", "Instrument in hand, strings tuned. Give it a go."]), true)}
@@ -3855,7 +3856,8 @@ VIEWS.hudba = async (view) => {
 // 1.1-12: kdo hraje ve stejném hostinci, toho ostatní slyší (dotaz jednou za 10 s, jen když je hráč v hostinci)
 setInterval(() => {
   if (!S.me || document.hidden || !(S.tab === "misto" && /^hostinec/.test(S.arg || "") || S.tab === "hra" || S.tab === "napoje")) return;
-  call("hudba", {}, true).then((x) => { const z = x.hudba && x.hudba.hraje; if (z) Hudba.prehraj(z); }).catch(() => {});
+  if (!window.Hudba) return;
+  call("hudba", {}, true).then((x) => { const z = x.hudba && x.hudba.hraje; if (z) window.Hudba.prehraj(z); }).catch(() => {});
 }, 10000);
 
 VIEWS.napoje = async (view) => {
@@ -5211,7 +5213,13 @@ function mobilniSeznam(root) {
   }, { passive: true }); }
 Scena.setBase(IMG_BASE);
 Zvuk.setBase(document.documentElement.dataset.zvuk || IMG_BASE.replace(/img\/$/, "zvuk/"));
-Hudba.setBase((document.documentElement.dataset.zvuk || IMG_BASE.replace(/img\/$/, "zvuk/")).replace(/\/?$/, "/") + "nastroje/");   // 1.1-12
+// 1.1-14: hudba.js se nesmí stát podmínkou celé hry — když ji stránka nenačetla (starší index.html na nasazení), dočte se sama
+const HUDBA_BASE = () => (document.documentElement.dataset.zvuk || IMG_BASE.replace(/img\/$/, "zvuk/")).replace(/\/?$/, "/") + "nastroje/";
+function hudbaPriprav() {
+  if (window.Hudba) { window.Hudba.setBase(HUDBA_BASE()); return Promise.resolve(window.Hudba); }
+  return nactiSkript("hudba.js").then(() => { window.Hudba.setBase(HUDBA_BASE()); return window.Hudba; });
+}
+hudbaPriprav().catch(() => {});
 // Hudba podle místa; jinde město ve dne nebo v noci.
 const MUSIC_OF = { "mesto-hostinec": "hostinec", "mesto-chram": "kostel", "mesto-pokoj": "" };
 const townMusic = () => (S.me && S.me.night ? "mesto-noc" : "mesto-den");
