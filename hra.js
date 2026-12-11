@@ -569,7 +569,7 @@ setInterval(() => {
 /** 1.0-1-11: server běží na nové verzi → pruh nahoře „obnov okno“ (stránka má ještě starý kód). */
 const VERZE = { moje: null };
 // 1.1-10 (Pavel 10. 12.: hráč měl ve stránce starý kód z mezipaměti a nikdo mu neřekl, ať obnoví): stránka zná svou verzi
-const KLIENT_BUILD = "2026-12-10-v1.1-12";
+const KLIENT_BUILD = "2026-12-11-v1.1-13";
 const verzeKlic = (b) => (String(b).match(/\d+/g) || []).map(Number);
 const verzeNovejsi = (a, b) => { const x = verzeKlic(a), y = verzeKlic(b); for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0; } return false; };
 function novaVerze(b) {

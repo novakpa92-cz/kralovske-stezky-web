@@ -676,7 +676,7 @@
         const boss = !!x.boss;
         Object.assign(u, { jm: jmeno(x.name), cele: x.name, hp: x.health, max: x.max_health, vlk: zvire || letec, letec, druh: zvire || letec ? druhJmena(x.name) : "", pohled: zvire ? "L" : HLEDI_VPRAVO.test(x.name) ? "R" : "",
           src: x.obraz || (opt.obrazNepritele ? opt.obrazNepritele(x) : ""), vys: (zvire ? (/medvěd/i.test(x.name) ? (boss ? 320 : 270) : boss ? 200 : 165) : (boss ? 300 : 272)) * mer, tezky: TEZKY.test(x.name), boss,
-          zamer: x.intent || "", cil: x.cil || "", vyd: x.vyd ?? 0, vydMax: x.vyd_max || 0, znacka: x.znacka, odkryt: x.odkryt, noha: x.noha, nuz: /lapka|zbojník|zloděj|ničema/i.test(x.name) });
+          zamer: x.intent || "", cil: x.cil || "", vyd: x.vyd ?? 0, vydMax: x.vyd_max || 0, znacka: x.znacka, odkryt: x.odkryt, noha: x.noha, nuz: false });   // 1.1-13: na dálku jen lučištníci a kušiníci (šíp), lapkové nehází
         if (!anim) { if (x.pos != null) { u.slot = x.pos; u.x = slotX(x.pos); } u.mrtvy = false; u.alpha = 1; u.lean = 0; u.yo = 0; u.dir = 0; }
       });
       (m.pety || []).forEach((x) => {                                // 1.0-3-76: mazlíčci na jevišti
@@ -788,7 +788,7 @@
         const v = { vys: ev.outcome ? "vedle" : vysOf(d, dmg), dmg, k: d ? d.roll : 0, mod: d ? d.mod : 0, cil: d ? d.vs : 0, hpPo: ev.h_after };
         if (ev.outcome === "parried") { FX.push({ typ: "odraz", x: (u.x + t.x) / 2, y: stred(t) - 30, zivot: 0, max: 500 }); zvuk("kov"); }
         if (ev.outcome === "dodged") await ANIM.uhyb(t);
-        if (st === "strela") return ANIM.vystrel(u, t, v, "nuz");
+        if (st === "strela") return ANIM.vystrel(u, t, v, u.nuz ? "nuz" : "sip");
         if (st === "crush") return ANIM.drtivy(u, t, v);
         if (st === "heavy" || st === "break") return ANIM.silny(u, t, v);
         return ANIM.utok(u, t, v);
