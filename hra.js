@@ -569,7 +569,7 @@ setInterval(() => {
 /** 1.0-1-11: server běží na nové verzi → pruh nahoře „obnov okno“ (stránka má ještě starý kód). */
 const VERZE = { moje: null };
 // 1.1-10 (Pavel 10. 12.: hráč měl ve stránce starý kód z mezipaměti a nikdo mu neřekl, ať obnoví): stránka zná svou verzi
-const KLIENT_BUILD = "2026-12-11-v1.1-17";
+const KLIENT_BUILD = "2026-12-13-v1.1-18";
 const verzeKlic = (b) => (String(b).match(/\d+/g) || []).map(Number);
 const verzeNovejsi = (a, b) => { const x = verzeKlic(a), y = verzeKlic(b); for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0; } return false; };
 function novaVerze(b) {
@@ -3127,9 +3127,9 @@ VIEWS.vyhlasky = async (view) => {
     <p><button class="btn" data-go="misto/radnice">← ${esc(t("back"))}</button></p>`));
   mountLive(view);
   view.querySelector("[data-go]").onclick = () => go("misto/radnice");
-  const IK = { pan: "👑", havet: "⚔️", pruzkum: "🧭", nalez: "🔎", hudba: "🎻", kolbiste: "🏟️", almuzna: "🕯️", lapky: "⛓️" };   // 1.1-12: nové druhy
+  const IK = { pan: "👑", havet: "⚔️", pruzkum: "🧭", nalez: "🔎", hudba: "🎻", kolbiste: "🏟️", almuzna: "🕯️", lapky: "⛓️", remeslo: "🔨", kuchyne: "🍲", ryby: "🐟", zverina: "🦌", sklizen: "🌾", vypomoc: "🧺" };   // 1.1-18   // 1.1-12: nové druhy
   const DR = { pan: ["Odměna za hlavu", "Bounty"], havet: ["Vyčistit kraj", "Clear the land"], pruzkum: ["Průzkum", "Scouting"], nalez: ["Hledá se", "Wanted item"],
-    hudba: ["Muzika pro město", "Music for the town"], kolbiste: ["Kolbiště", "The lists"], almuzna: ["Almužna", "Alms"], lapky: ["Na lapky", "Catch the robbers"] };
+    hudba: ["Muzika pro město", "Music for the town"], kolbiste: ["Kolbiště", "The lists"], almuzna: ["Almužna", "Alms"], lapky: ["Na lapky", "Catch the robbers"], remeslo: ["Ruce pro dílny", "Hands for the workshops"], kuchyne: ["Kotel", "The cauldron"], ryby: ["Ryby", "Fish"], zverina: ["Zvěřina", "Game meat"], sklizen: ["Sklizeň", "Harvest"], vypomoc: ["Výpomoc", "Odd jobs"] };
   const kdy = odpocet;
   const kresli = (r, note = "") => {
     const box = $("#vyh"); if (!box) return;
@@ -3147,7 +3147,7 @@ VIEWS.vyhlasky = async (view) => {
           <header><span class="vyh-druh">🔒 ${esc(L(["Zamčeno", "Taken"]))}</span><span class="vyh-lvl">${esc(L(["od úr. ", "lvl "]) + v.level)}</span></header>
           <h3>${esc(v.title)}</h3><p class="vyh-kde">${esc(L(["Zakázku si vzal ", "Taken by "]) + v.kdo + L([". Když ji vzdá, znovu se uvolní.", ". It frees up if they drop it."]))}</p></article>`;
         return `<article class="vyh-list ${v.kind}${m ? " moje" : ""}${v.smi ? "" : " zamceno"}"><i class="vyh-hreb"></i>
-          <header><span class="vyh-druh">${IK[v.kind]} ${esc(L(DR[v.kind]))}</span><span class="vyh-lvl">${esc(L(["od úr. ", "lvl "]) + v.level)}</span></header>
+          <header><span class="vyh-druh">${IK[v.kind] || "📜"} ${esc(L(DR[v.kind] || ["Vyhláška", "Notice"]))}</span><span class="vyh-lvl">${esc(L(["od úr. ", "lvl "]) + v.level)}</span></header>
           <h3>${esc(v.title)}</h3>${v.povest ? `<p class="vyh-pov${v.malo_povesti ? " malo" : ""}">${esc(L(["Pověst ve městě aspoň: ", "Town renown at least: "]))}<b>${esc(v.povest_nazev)}</b></p>` : ""}${(() => { const [pr, ...po] = String(v.text).split("\n-# ");
             return `<p class="vyh-pribeh">${dmd(pr).replace(/^<p>|<\/p>$/g, "")}</p>${po.length ? `<p class="vyh-kde">${dmd(po.join(" ")).replace(/^<p>|<\/p>$/g, "")}</p>` : ""}`; })()}
           <div class="vyh-odmena"><span>🪙 ${v.coins} gr.</span><span>✨ ${v.xp} ZK</span><span>📜 ${esc(L(["pověst +", "renown +"]) + v.renown)}</span>${v.item ? `<span>🎁 ${esc(v.item)}</span>` : ""}</div>
