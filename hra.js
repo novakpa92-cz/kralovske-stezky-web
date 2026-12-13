@@ -569,7 +569,7 @@ setInterval(() => {
 /** 1.0-1-11: server běží na nové verzi → pruh nahoře „obnov okno“ (stránka má ještě starý kód). */
 const VERZE = { moje: null };
 // 1.1-10 (Pavel 10. 12.: hráč měl ve stránce starý kód z mezipaměti a nikdo mu neřekl, ať obnoví): stránka zná svou verzi
-const KLIENT_BUILD = "2026-12-13-v1.1-23";
+const KLIENT_BUILD = "2026-12-13-v1.1-24";
 const verzeKlic = (b) => (String(b).match(/\d+/g) || []).map(Number);
 const verzeNovejsi = (a, b) => { const x = verzeKlic(a), y = verzeKlic(b); for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0; } return false; };
 function novaVerze(b) {
@@ -3124,11 +3124,14 @@ VIEWS.povoz = async (view) => {
 // r27-5: nalévárna — napít se u stolu, nebo pozvat jiného hráče na žejdlík (platí ten, kdo zve)
 // r27-6: vyhlášky radnice — úkoly s příběhem (pán místa, havěť, průzkum, nález) jako přibité listiny
 VIEWS.vyhlasky = async (view) => {
-  view.replaceChildren(h(`${sceneHead("mesto-radnice", L(["Vyhlášky radnice", "Town proclamations"]), L(["Písař: „Konšelé hledají odvážné. Odměna je slušná a jméno ve městě ještě lepší.“", "Clerk: \"The council seeks the brave.\""]), true)}
+  const VES = jeVSidle() ? PLACES[S.me.sidlo] : null;     // 1.1-24 (Pavel 13. 12.): vesnický rychtář nevypadá jako z města
+  const RY = VES && ((VES.scena && VES.scena.body) || []).find((b) => b.id === "rychtar");
+  view.replaceChildren(h(`${VES ? sceneHead(VES.img, RY ? L(RY.n) : L(["Práce od rychtáře", "Work from the reeve"]), RY ? L(RY.say) : "", true)
+    : sceneHead("mesto-radnice", L(["Vyhlášky radnice", "Town proclamations"]), L(["Písař: „Konšelé hledají odvážné. Odměna je slušná a jméno ve městě ještě lepší.“", "Clerk: \"The council seeks the brave.\""]), true)}
     <div id="vyh" class="vyh"><div class="panel empty">…</div></div>
     <p><button class="btn" data-go="misto/radnice">← ${esc(t("back"))}</button></p>`));
   mountLive(view);
-  view.querySelector("[data-go]").onclick = () => go("misto/radnice");
+  view.querySelector("[data-go]").onclick = () => go(VES ? "mesto" : "misto/radnice");
   const IK = { pan: "👑", havet: "⚔️", pruzkum: "🧭", nalez: "🔎", hudba: "🎻", kolbiste: "🏟️", almuzna: "🕯️", lapky: "⛓️", remeslo: "🔨", kuchyne: "🍲", ryby: "🐟", zverina: "🦌", sklizen: "🌾", vypomoc: "🧺" };   // 1.1-18   // 1.1-12: nové druhy
   const DR = { pan: ["Odměna za hlavu", "Bounty"], havet: ["Vyčistit kraj", "Clear the land"], pruzkum: ["Průzkum", "Scouting"], nalez: ["Hledá se", "Wanted item"],
     hudba: ["Muzika pro město", "Music for the town"], kolbiste: ["Kolbiště", "The lists"], almuzna: ["Almužna", "Alms"], lapky: ["Na lapky", "Catch the robbers"], remeslo: ["Ruce pro dílny", "Hands for the workshops"], kuchyne: ["Kotel", "The cauldron"], ryby: ["Ryby", "Fish"], zverina: ["Zvěřina", "Game meat"], sklizen: ["Sklizeň", "Harvest"], vypomoc: ["Výpomoc", "Odd jobs"] };
@@ -3142,6 +3145,7 @@ VIEWS.vyhlasky = async (view) => {
       <p>${lg.dni ? esc(L([`Glejt platí ještě ${lg.dni} ${lg.dni === 1 ? "den" : lg.dni < 5 ? "dny" : "dní"}.`, `Valid for ${lg.dni} more days.`])) : `<b class="vyh-bez">${esc(L(["Glejt nemáš.", "You have no writ."]))}</b>`}
         <button class="btn primary small" id="lov-glejt">${esc(L([lg.dni ? "Prodloužit" : "Koupit", lg.dni ? "Extend" : "Buy"]))} · ${lg.cena} gr.</button></p></div>` : "";
     box.innerHTML = `${note ? `<div class="panel notice">${dmd(note)}</div>` : ""}${glejtBox}
+      ${r.povest_nazev != null ? `<div class="vyh-povest">${esc(L(["Tvoje pověst", "Your renown"]))}: <b>${esc(r.povest_ikona || "")} ${esc(r.povest_nazev)}</b> · ${r.povest} ${esc(L(["bodů – platí v celém kraji, roste splněnými úkoly", "points – counts across the region"]))}</div>` : ""}
       <div class="vyh-info muted small">${esc(L([`Nabídka se mění — další vyhlášky možná za ${kdy(r.next)} · rozpracované nejvýš ${r.max} · splněno celkem ${r.done}`, `Offers change — maybe more in ${kdy(r.next)} · max ${r.max} at once · done ${r.done}`]))}</div>
       ${r.vyhlasky.length ? "" : `<div class="panel vyh-prazdno"><b>${esc(L(["Dveře radnice jsou teď prázdné.", "The town hall door is bare."]))}</b><p class="muted">${esc(L(["Konšelé zrovna nic nevyvěsili. Zkus to později.", "Nothing posted right now. Try later."]))}</p></div>`}
       <div class="vyh-desky">${r.vyhlasky.map((v) => { const m = moje[v.id];
@@ -12503,20 +12507,29 @@ VIEWS.kraj = async (view) => {
         ${vysl ? `<p class="kr-vysl">${esc(vysl)}</p>` : ""}
         <div class="kr-info"><div class="kr-jizda"><i style="width:${Math.round(cesta.podil * 100)}%"></i></div>
           <p class="kr-zbyva">${esc(L(["Zbývá", "Left"]))} <b id="kr-cas">—</b></p>
-          <p class="muted small">${esc(L(["Dokud nedojedeš, nenakupuješ ani nevyrážíš na výpravu. Po cestě ubývá sytost a žízeň.", "Until you arrive you can't shop or set out on expeditions."]))}</p></div>`;
+          <p class="muted small">${esc(L(["Dokud nedojedeš, nenakupuješ ani nevyrážíš na výpravu. Po cestě ubývá sytost a žízeň.", "Until you arrive you can't shop or set out on expeditions."]))}</p>
+          ${cesta.navrat ? `<p class="muted small">${esc(L(["↩ Vracíš se zpátky.", "↩ You are heading back."]))}</p>` : `<p><button class="btn" id="kr-vratit">↩ ${esc(L([cesta.ceka ? "Rozmyslet si to (groše zpět)" : "Otočit se a vrátit zpátky", cesta.ceka ? "Change your mind (refund)" : "Turn back"]))}</button></p>`}</div>`;
+      const bv = $("#kr-vratit");   // 1.1-24 (Pavel 13. 12.): z cesty se jde vrátit
+      if (bv) bv.onclick = async () => { Zvuk.sfx("klik"); bv.disabled = true; try { const r = await call("kraj_vratit", {}); KRAJ.st = r; KRAJ.vysl = r.vysledek || ""; if (r.me) setMe(r.me); KRAJ.znovu = !r.cesta; render(); } catch { bv.disabled = false; } };
       return stav();
     }
     const vol = (b.moznosti || []).map((m) => `<button class="kr-zp${m.lze ? "" : " zamceno"}" data-zp="${m.zpusob}" ${m.lze ? "" : `data-proc="${esc(m.proc)}"`}>
-        <span class="kr-ik">${KR_IK[m.zpusob] || "🚶"}</span><span class="kr-zt"><b>${esc(L(m.n))}</b><small>${krCas(m.sekund)} · ${m.cena ? m.cena + " gr." : m.vlastni ? esc(L(m.zpusob === "kun" ? ["vlastní kůň", "own horse"] : ["vlastní povoz", "own cart"])) : esc(L(["zdarma", "free"]))}${m.zpusob === "karavana" ? " · " + esc(L(["vyjíždí každé 2 min", "leaves every 2 min"])) : ""}${m.zpusob === "kun" && m.cena ? " · " + esc(L(["půjčený", "hired"])) : ""}</small></span></button>`).join("");
+        <img class="kr-zp-obr" alt="" src="${IMG_BASE}kraj/zp-${m.zpusob}${maly ? "-m" : ""}.webp" data-skryt-pri-chybe><span class="kr-ik">${KR_IK[m.zpusob] || "🚶"}</span><span class="kr-zt"><b>${esc(L(m.n))}</b><small>${krCas(m.sekund)} · ${m.cena ? m.cena + " gr." : m.vlastni ? esc(L(m.zpusob === "kun" ? ["vlastní kůň", "own horse"] : ["vlastní povoz", "own cart"])) : esc(L(["zdarma", "free"]))}${m.zpusob === "karavana" ? " · " + esc(L(["vyjíždí každé 2 min", "leaves every 2 min"])) : ""}${m.zpusob === "kun" && m.cena ? " · " + esc(L(["půjčený", "hired"])) : ""}</small></span></button>`).join("");
     const lupBox = S.me.lup ? `<p class="kr-lup">💰 ${esc(L([`Neseš kradený lup (${S.me.lup.grose} gr${Object.keys(S.me.lup.veci || {}).length ? " a " + Object.entries(S.me.lup.veci).map(([n, q]) => q > 1 ? n + " ×" + q : n).join(", ") : ""}). Vyprat ho jde jen u mlynáře na ${S.me.lup.mlyn} v Suchdolských lesích – za čtvrtinu hodnoty (${S.me.lup.cena_prani} gr). Na cestách tě může kdokoli přepadnout a může tě dohnat biřic.`, "You carry stolen loot – launder it deep into an expedition."]))}</p>` : "";
     box.innerHTML = `${lupBox}<div class="msc-hl"><div><b>${esc(b.n)}</b><small>${esc(b.druh)} · ${esc(L(["úroveň", "level"]))} ${b.od}–${b.do}${b.chranene ? " · " + esc(L(["chráněné sídlo", "protected"])) : ""}</small></div></div>
       <div class="kr-info"><p>${esc(b.d)}</p>
         ${b.doporuceno && !b.tady ? `<p class="kr-dop">✓ ${esc(L(["Pro tvou úroveň vhodné.", "Suits your level."]))}</p>` : ""}
         ${b.tady ? `<p class="kr-stav">${esc(L(["📍 Tady právě jsi.", "📍 You are here."]))}</p>`
           : `<p class="kr-od">${esc(L(["Z místa", "From"]))} <b>${esc(tady.n || "")}</b> · <b>${b.mile == null ? "—" : String(b.mile).replace(".", ",") + " " + esc(L(["míle", "mi"]))}</b></p>
+          ${KRAJ.st.glejt && !KRAJ.st.glejt.ma && (b.id === "kutna_hora" || tady.id === "kutna_hora") ? `<div class="kr-glejt"><img alt="" src="${IMG_BASE}predmety/ikony/glejt-mesta-hory.webp" data-skryt-pri-chybe>
+            <p>${esc(L(b.id === "kutna_hora" ? [`Bez glejtu tě stráž u brány Hory nepustí. Glejt stojí ${KRAJ.st.glejt.cena} gr. – koupíš ho tady u rychtáře, nebo u brány. Strážného jde taky podplatit nebo ukecat.`, "Without a writ the guards won't let you in."]
+              : ["Nemáš glejt. Když z Hory odejdeš, stráž tě zpátky bez glejtu nepustí.", "You have no writ – the guards won't let you back in."]))}</p>
+            ${b.id === "kutna_hora" && jeVSidle() ? `<button class="btn primary small" id="kr-glejt">${esc(L(["Koupit glejt", "Buy a writ"]))} · ${KRAJ.st.glejt.cena} gr.</button>` : ""}</div>` : ""}
           ${b.hotovo ? `<div class="kr-zpusoby">${vol}</div>
             ${b.cihat ? `<button class="kr-zp kr-cihat${b.cihat.lze ? "" : " zamceno"}" ${b.cihat.lze ? "" : `data-proc="${esc(b.cihat.proc)}"`}><span class="kr-ik">🗡️</span><span class="kr-zt"><b>${esc(L(["Číhat u téhle cesty", "Lie in wait on this road"]))}</b><small>${b.cihat.minut} min · ${esc(L(["přepadneš pocestné", "rob travellers"]))}</small></span></button>` : ""}<p class="muted small kr-pozn">${esc(L(["Čas je skutečný. Po cestě ubývá sytost a žízeň a může se přihodit cokoli.", "Real time. Hunger and thirst grow on the road."]))}</p>`
             : `<p class="kr-stav">${esc(L(["🏗️ Sídlo se teprve staví – brzy se sem půjde vydat.", "🏗️ Still being built – soon you can travel here."]))}</p>`}`}</div>`;
+    const bg = $("#kr-glejt");   // 1.1-24: glejt u rychtáře ve vsi
+    if (bg) bg.onclick = async () => { Zvuk.sfx("mince"); try { const r = await call("kraj_glejt", {}); KRAJ.st = r; KRAJ.vysl = ""; if (r.me) setMe(r.me); render(); } catch { /* chyba ukáže call */ } };
     box.querySelectorAll(".kr-zp").forEach((x) => x.onclick = async () => {
       Zvuk.sfx("klik");
       if (x.dataset.proc) { toast(x.dataset.proc, true); return; }
@@ -12540,6 +12553,7 @@ VIEWS.kraj = async (view) => {
     const tik = () => {
       const ted = Date.now() / 1000 - posun, fig = view.querySelector(".kr-fig"), cas = $("#kr-cas"), pruh = view.querySelector(".kr-jizda i");
       let p = ted <= cesta.start ? 0 : Math.min(1, (ted - cesta.start) / Math.max(1, cesta.konec - cesta.start));
+      p = (cesta.f0 || 0) + (1 - (cesta.f0 || 0)) * p;   // 1.1-24: návrat začíná z půli trasy
       const zast = cesta.situace ? null : (cesta.zastavky || []).find((f) => f <= p);
       if (cesta.situace) p = cesta.podil;
       if (zast != null) { p = zast; clearInterval(KRAJ.timer); KRAJ.znovu = true; KRAJ.vysl = ""; setTimeout(() => { if (S.tab === "kraj" || TAB_OF[S.tab] === "mesto") render(); }, 1200); }

@@ -1831,6 +1831,7 @@ body.mh-otevreno{overflow:hidden}
 
 /* r27-6: vyhlášky radnice — listiny přibité na dveřích */
 .vyh-info{margin:4px 0 10px}
+.vyh-povest{margin:4px 0 2px;color:var(--gold,#e8c27a)}   /* 1.1-24 */
 .vyh-desky{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}
 .vyh-list{position:relative;padding:22px 18px 14px;border-radius:4px;color:#2e1d0e;background:linear-gradient(160deg,#f4e6c4,#e6d1a0 60%,#d8bd85);
   box-shadow:0 6px 18px #000a,inset 0 0 40px #8a6a3c55;transform:rotate(var(--r,-.6deg));display:flex;flex-direction:column;gap:8px;transition:transform .2s}
@@ -6890,3 +6891,13 @@ html:not(.mobil) .pp-pas button.on{color:#2a1708;border-color:#6b4a1c;background
 .hd-nota.mimo{background:#5a4a35;box-shadow:none;opacity:.5}
 .hd-cara{position:absolute;left:0;right:0;top:86%;height:3px;background:var(--gold);box-shadow:0 0 10px var(--gold)}
 .hd-skore{position:absolute;right:10px;top:6px;font-weight:700;color:var(--gold2)}
+
+/* 1.1-24: glejt do Kutné Hory na mapě kraje */
+.kr-glejt{display:flex;gap:10px;align-items:center;margin:8px 0;padding:8px;border:1px solid rgba(232,194,122,.35);border-radius:6px;background:rgba(0,0,0,.25)}
+.kr-glejt img{width:48px;height:48px;object-fit:contain}
+.kr-glejt p{margin:0;flex:1}
+/* 1.1-24 (Pavel 13. 12.): náhledové obrázky způsobů cestování */
+.kr-zp{position:relative;overflow:hidden;flex-wrap:wrap}
+.kr-zp .kr-zp-obr{display:block;flex:0 0 100%;width:100%;aspect-ratio:3/2;object-fit:cover;border-radius:4px;margin-bottom:4px}
+.kr-zp .kr-zp-obr[style*="hidden"]{display:none}
+.kr-zp .kr-zp-obr:not([style*="hidden"]) + .kr-ik{display:none}

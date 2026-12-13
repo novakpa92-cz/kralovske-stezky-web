@@ -467,7 +467,7 @@ const Postava = (() => {
     const imgs = layers(me, base).filter((l) => l.cls !== "stin").map((l) => { const st = (l.filter && l.filter !== "none" ? `filter:${l.filter};` : "") + (l.clip ? `clip-path:${l.clip};` : "")
       + (l.maskIn ? `-webkit-mask-image:url('${l.maskIn}');mask-image:url('${l.maskIn}');-webkit-mask-size:100% 100%;mask-size:100% 100%;` : "");
       return `<img class="vrstva ${l.cls}" src="${l.src}" alt="" decoding="async"${st ? ` style="${st}"` : ""}>`; }).join("");
-    const side = (e, src) => e ? `<figure class="vyzbroj"><img src="${src}" alt="" loading="lazy" onerror="this.parentNode.remove()"><figcaption>${escH(e.name)}</figcaption></figure>` : "";
+    const side = (e, src) => e ? `<figure class="vyzbroj"><img src="${src}" alt="" loading="lazy" data-skryt-pri-chybe><figcaption>${escH(e.name)}</figcaption></figure>` : "";
     return `<div class="figura">
       <div class="figura-plocha"><div class="figura-telo">${stavba(me, base, imgs, kx, ky)}${naRameni ? `<div class="na-rameni"${kx !== 1 || ky !== 1 ? ` style="transform:scale(${kx},${ky})"` : ""}>${naRameni}</div>` : ""}</div><div class="figura-stin"></div></div>
       <div class="figura-zbrane">${side(weapon, weapon ? base + "predmety/zbrane/zbran-" + slug(weapon.id) + ".webp" : "")}
