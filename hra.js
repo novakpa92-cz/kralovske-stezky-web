@@ -569,7 +569,7 @@ setInterval(() => {
 /** 1.0-1-11: server běží na nové verzi → pruh nahoře „obnov okno“ (stránka má ještě starý kód). */
 const VERZE = { moje: null };
 // 1.1-10 (Pavel 10. 12.: hráč měl ve stránce starý kód z mezipaměti a nikdo mu neřekl, ať obnoví): stránka zná svou verzi
-const KLIENT_BUILD = "2026-12-13-v1.1-19";
+const KLIENT_BUILD = "2026-12-13-v1.1-21";
 const verzeKlic = (b) => (String(b).match(/\d+/g) || []).map(Number);
 const verzeNovejsi = (a, b) => { const x = verzeKlic(a), y = verzeKlic(b); for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0; } return false; };
 function novaVerze(b) {
@@ -12446,6 +12446,7 @@ VIEWS.kraj = async (view) => {
     try { KRAJ.st = await call("kraj", {}); KRAJ.vyb = null; KRAJ.znovu = false; } catch { go(jeVSidle() ? "mesto" : "misto/brana"); return; }
     if (KRAJ.st.dojel) { KRAJ.znovu = true; setMe(KRAJ.st.me); go("mesto"); return; }
   }
+  if (!KRAJ.st._prij) KRAJ.st._prij = Date.now() / 1000;   // 1.1-21 (Pavel 13. 12.): kdy stav přišel – po návratu z jiného panelu cesta nezačne znovu
   const st = KRAJ.st, maly = jeMobil(), src = (n, m = maly) => `${IMG_BASE}kraj/${n}${m ? "-m" : ""}.webp`, cesta = st.cesta, cih = !cesta && st.cihani;
   const body = st.sidla.map((s, i) => ({ ...s, i, ...(KRAJ_VR[s.id] || { x: s.x - 4, y: s.y - 4, w: 8, h: 8 }) }));
   if (KRAJ.vyb == null) KRAJ.vyb = (body.find((b) => cesta ? b.id === cesta.kam : b.tady) || body[0]).i;
@@ -12527,13 +12528,13 @@ VIEWS.kraj = async (view) => {
   ram.onclick = (ev) => { const k = mscKdo(ram, body, ev); if (k < 0) return; KRAJ.vyb = k; Zvuk.sfx("klik"); panel(); };
   panel(); mscVyska(); requestAnimationFrame(mscVyska);
   if (cih) {                                              // odpočet číhání
-    const posun = (Date.now() / 1000) - cih.ted;
+    const posun = (KRAJ.st._prij || Date.now() / 1000) - cih.ted;
     const tik = () => { const zb = cih.do - (Date.now() / 1000 - posun), cas = $("#kr-cas"); if (cas) cas.textContent = krCas(zb);
       if (zb <= 0) { clearInterval(KRAJ.timer); KRAJ.znovu = true; call("kraj", {}).then((r) => { if (r.me) setMe(r.me); }).catch(() => {}).finally(() => go("mesto")); } };
     tik(); KRAJ.timer = setInterval(tik, 1000);
   }
   if (cesta) {                                            // figurka jede po trase podle času (posun = stejný výpočet jako svet.poloha)
-    const posun = (Date.now() / 1000) - cesta.ted;          // rozdíl hodin prohlížeče a serveru
+    const posun = (KRAJ.st._prij || Date.now() / 1000) - cesta.ted;   // rozdíl hodin prohlížeče a serveru (1.1-21: v okamžiku, kdy stav přišel)
     const tik = () => {
       const ted = Date.now() / 1000 - posun, fig = view.querySelector(".kr-fig"), cas = $("#kr-cas"), pruh = view.querySelector(".kr-jizda i");
       let p = ted <= cesta.start ? 0 : Math.min(1, (ted - cesta.start) / Math.max(1, cesta.konec - cesta.start));
