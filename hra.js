@@ -569,7 +569,7 @@ setInterval(() => {
 /** 1.0-1-11: server běží na nové verzi → pruh nahoře „obnov okno“ (stránka má ještě starý kód). */
 const VERZE = { moje: null };
 // 1.1-10 (Pavel 10. 12.: hráč měl ve stránce starý kód z mezipaměti a nikdo mu neřekl, ať obnoví): stránka zná svou verzi
-const KLIENT_BUILD = "2026-12-13-v1.1-21";
+const KLIENT_BUILD = "2026-12-13-v1.1-22";
 const verzeKlic = (b) => (String(b).match(/\d+/g) || []).map(Number);
 const verzeNovejsi = (a, b) => { const x = verzeKlic(a), y = verzeKlic(b); for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0; } return false; };
 function novaVerze(b) {
@@ -1576,6 +1576,8 @@ VIEWS.admin = async (view) => {
         <div class="vl-box adm-upoz"><small>Upozornění — vyskočí hráči uprostřed obrazovky</small><div class="vl-form"><label>Nadpis <input id="a-up-n" maxlength="80" placeholder="Zpráva od správce"></label>
           <label>Text <textarea id="a-up-t" rows="3" maxlength="1500" placeholder="Co mu chceš vzkázat…"></textarea></label>
           <button class="btn primary" data-upoz="1">Poslat hráči</button><button class="btn" data-upoz="vsem">Poslat všem</button></div></div>
+        <div class="vl-box"><small>Odkaz z vpádu${vy && vy.odkaz ? " — " + esc(vy.odkaz) : " — žádný"}</small><div class="vl-form"><button class="btn primary" data-hr="odkaz_vpad">Předat znovu</button></div>
+          <span>Když hráč smazal postavu, odkaz za zásluhy z vpádu (výhody a odznak) dostala ta smazaná. Tímhle ho dostane jeho současná postava – jen jednou.</span></div>
         <div class="vl-box"><small>Jméno</small><div class="vl-form"><label>Nové jméno (2–32 znaků) <input id="a-jm" maxlength="32" value="${esc(vy ? vy.name : "")}"></label><button class="btn primary" data-hr="jmeno">Přejmenovat</button></div></div>
         <div class="vl-box"><small>Groše</small><div class="vl-form"><label>Počet (záporný ubere) <input type="number" class="adm-zn" id="a-gr" value="100"></label><button class="btn primary" data-hr="penize">Připsat</button></div></div>
         <div class="vl-box"><small>Zaseknutá výprava${vy && vy.vyprava ? " — " + esc(vy.vyprava) : ""}</small><div class="vl-form"><button class="btn primary" data-hr="uvolnit"${vy && vy.vyprava ? "" : " disabled"}>Vrátit do města</button></div>
