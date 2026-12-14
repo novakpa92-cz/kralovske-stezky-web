@@ -569,7 +569,7 @@ setInterval(() => {
 /** 1.0-1-11: server běží na nové verzi → pruh nahoře „obnov okno“ (stránka má ještě starý kód). */
 const VERZE = { moje: null };
 // 1.1-10 (Pavel 10. 12.: hráč měl ve stránce starý kód z mezipaměti a nikdo mu neřekl, ať obnoví): stránka zná svou verzi
-const KLIENT_BUILD = "2026-12-13-v1.1-24";
+const KLIENT_BUILD = "2026-12-14-v1.1-31";
 const verzeKlic = (b) => (String(b).match(/\d+/g) || []).map(Number);
 const verzeNovejsi = (a, b) => { const x = verzeKlic(a), y = verzeKlic(b); for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0; } return false; };
 function novaVerze(b) {
@@ -877,6 +877,8 @@ function go(route, zHistorie = false) {
   }
   let [tab, ...rest] = String(route || "").split("/");
   if (!VIEWS[tab]) { tab = "mesto"; rest = []; }
+  ohnisteZnic(); dulZnic(); miniOknoZavri();   // 1.1-29/31: běžící minihry při odchodu ukliď
+  document.documentElement.classList.toggle("hra-plna", ["hra", "hraci", "kohouti", "sazky", "pesti", "skopek", "snek", "hudba"].includes(tab));   // 1.1-31 (Pavel): hostinské hry a sázky přes celou obrazovku
   S.tab = tab; S.arg = decodeURIComponent(rest.join("/"));
   const r = S.arg ? tab + "/" + encodeURIComponent(S.arg) : tab;
   if (!zpet && NAV.cur && NAV.cur !== r && !NAV.cur.startsWith("panel/=")) { NAV.stack.push(NAV.cur); if (NAV.stack.length > 40) NAV.stack.shift(); }
@@ -2296,10 +2298,10 @@ VIEWS.loupez = async (view) => {
     }
     box.innerHTML = telo;
     box.querySelectorAll("[data-lp]").forEach((b) => b.onclick = () => { b.disabled = true; Zvuk.sfx("klik"); krok(b.dataset.lp); });
-    if (A && A.faze === "vniknout") {
-      const mb = box.querySelector("#lp-mini");
-      miniPostup(mb, { nazev: P.nazev + L([" — v noci", " — at night"]), ikona: ICON_SRC("Šperhák"), faze: POSTUP_LOUPEZ, t: P.poplach ? 0.75 : 0.62 })
-        .then((skore) => krok("vniknout", { skore }));
+    if (A && A.faze === "vniknout" && !MOKNO.loupez) {
+      MOKNO.loupez = true;
+      krokyHra("loupez", P.nazev + L([" — v noci", " — at night"]), ICON_SRC("Šperhák"), L(["Páčení", "Lockpicking"]))   // 1.1-31
+        .then((ok) => { MOKNO.loupez = false; if (ok) krok("vniknout", {}); });
     }
   };
   view.replaceChildren(h(`${sceneHead(kde === "lichvar" ? "mesto-banka" : "mesto-banka", kde === "lichvar" ? L(["Lichvář — v noci", "The usurer — at night"]) : L(["Směnárna — v noci", "Money changer — at night"]),
@@ -2317,12 +2319,20 @@ VIEWS.kapsa = async (view) => {
     const K = r.kapsa, box = view.querySelector("#ka-telo");
     const proc = !K.lapka ? L(["Sahat lidem do měšce umí jen lapka.", "Thieves only."]) : !K.uroven_ok ? L(["Na kapsářství si troufneš až od 4. úrovně.", "From level 4."]) : !K.zbyva ? L(["Dnes už jsi to zkusil třikrát — lidi si hlídají měšce. Zkus to další herní den.", "No tries left today."]) : "";
     box.innerHTML = `${text ? `<div class="panel notice${st === "chycen" ? " spatne" : ""}">${md(text)}</div>` : ""}
-      <div class="panel"><p class="muted small">${esc(L([`Hod k20 + Obratnost (${K.bonus >= 0 ? "+" : ""}${K.bonus}) proti 15 + Všímavost a úroveň okradeného; každý další pokus dnes je o 2 těžší (rozkřikne se to). Povede se: vezmeš 10–25 % z měšce (nejvýš 200 gr.) a nikdo neví, kdo to byl. Nepovede se: chytí tě za ruku a rozhodne, jestli tě nahlásí rychtáři. Dnes zbývá ${K.zbyva} z ${K.max} pokusů, každého jen jednou za den. Okrást jde jen hráče od 4. úrovně, kteří jsou teď ve městě (ne na výpravě).`, "Dexterity vs Perception."]))}</p>
+      <div class="panel"><p class="muted small">${esc(L([`Přibliž se k oběti a drž – nabíráš čas, který budeš mít s rukou v kapse. Čím déle držíš, tím víc času, ale tím spíš se oběť ohlédne. Pak rychle proklikej věci v kapse a vytáhni ruku dřív, než čas dojde. Obratnost (${K.bonus >= 0 ? "+" : ""}${K.bonus}) proti Všímavosti oběti určuje, jak rychle roste riziko. Chycen = oběť rozhodne, jestli tě nahlásí rychtáři. Dnes zbývá ${K.zbyva} z ${K.max} pokusů, každého jen jednou za den. Okrást jde jen hráče od 4. úrovně, kteří jsou teď ve městě (ne na výpravě).`, "Hold to build time, then grab and get out in time."]))}</p>
       <div class="items">${K.cile.map((c) => `<div class="item"><div><div class="nm">${esc(c.jm)}</div><div class="meta">${esc(L(["úr. ", "lvl "]) + c.uroven + " · " + L(["Všímavost ", "Perception "]) + (c.vsimavost >= 0 ? "+" : "") + c.vsimavost + (c.sance != null ? " · " + L(["šance ~", "chance ~"]) + c.sance + " %" : ""))}</div></div>
-        <div class="acts"><button class="btn small primary" data-ka="${esc(c.uid)}"${proc || c.dnes ? ` disabled data-proc="${esc(proc || L(["Tomuhle jsi dnes už do měšce sahal.", "Already tried today."]))}"` : ""}>${esc(c.dnes ? L(["dnes už ne", "not today"]) : L(["Sáhnout do měšce", "Pick pocket"]))}</button></div></div>`).join("")
+        <div class="acts"><button class="btn small primary" data-ka="${esc(c.uid)}"${proc || c.dnes ? ` disabled data-proc="${esc(proc || L(["Tomuhle jsi dnes už do měšce sahal.", "Already tried today."]))}"` : ""}>${esc(c.dnes ? L(["dnes už ne", "not today"]) : L(["Sáhnout do měšce", "Pick pocket"]))}</button>${K.preskocit && !proc && !c.dnes ? `<button class="btn small" data-kaskip="${esc(c.uid)}" title="${esc(L(["Bez minihry — výsledek podle dovednosti", "No minigame — result by skill"]))}">⏭ ${esc(L(["Přeskočit", "Skip"]))}</button>` : ""}</div></div>`).join("")
         || `<div class="empty">${esc(L(["Teď tu nikdo vhodný není — ve městě nejsou hráči od 4. úrovně (ti na výpravě se nepočítají).", "Nobody around."]))}</div>`}</div></div>`;
     box.querySelectorAll("[data-ka]").forEach((b) => b.onclick = async () => { b.disabled = true;
-      try { const x = await call("kapsa_okrast", { komu: b.dataset.ka }); Zvuk.sfx(x.stav === "ok" ? "mince" : x.stav === "chycen" ? "odrazeno" : "klik"); kresli(x, x.text, x.stav); } catch { b.disabled = false; } });
+      try { const x = await call("kapsa_hra", { komu: b.dataset.ka });
+        // 1.1-31 (Pavel): minihra v okně přes celou obrazovku
+        const ok = miniOkno({ nazev: L(["Do cizího měšce", "Pickpocketing"]), ikona: ICON_SRC("Měšec"), pomer: 1.2, zavrit: () => call("kapsa", {}, true).then((y) => kresli(y)).catch(() => {}) });
+        let vysl = null;
+        ok.poZavreni = () => (vysl ? kresli(vysl, vysl.text, vysl.stav) : call("kapsa", {}, true).then((y) => kresli(y)).catch(() => {}));
+        kapsaHra(ok.host, x, (y) => { vysl = y; ok.host.insertAdjacentHTML("beforeend", `<div class="panel notice${y.stav === "chycen" ? " spatne" : ""}">${md(y.text || "")}</div>`); ok.hotovo(); });
+      } catch { b.disabled = false; } });
+    box.querySelectorAll("[data-kaskip]").forEach((b) => b.onclick = async () => { b.disabled = true;   // 1.1-31: přeskočení od Páčení 5
+      try { const y = await call("kapsa_okrast", { komu: b.dataset.kaskip }); kresli(y, y.text, y.stav); } catch { b.disabled = false; } });
   };
   view.replaceChildren(h(`${sceneHead(kde === "trziste" ? "mesto-trziste" : "mesto-hostinec", L(["Do cizího měšce", "Pickpocketing"]), kde === "trziste" ? L(["V tlačenici mezi stánky si nikdo nevšimne jedné ruky navíc.", "In the crowd no one notices an extra hand."]) : L(["V plném lokálu se pije, zpívá a mačká.", "A crowded tavern."]), true)}
     <div id="ka-telo"></div><p><button class="btn" id="ka-zpet">← ${esc(t("back"))}</button></p>`));
@@ -2330,6 +2340,67 @@ VIEWS.kapsa = async (view) => {
   $("#ka-zpet").onclick = () => go("misto/" + kde);
   kresli(r);
 };
+// 1.1-27 (Pavel 14. 12.): kapsářství jako minihra – přiblížení (nabírání času a rizika) → ruka v kapse (odpočet, klikání) → ven
+function kapsaHra(box, x, konec) {
+  const H = x.hra; if (!H) { konec(x); return; }
+  let nabito = 0, riziko = 0, drz = false, faze = "priblizeni", raf = 0, posl = performance.now(), zbyva = 0, odeslano = false;
+  const vzal = new Set(), kliky = {};
+  box.innerHTML = `<div class="panel kh"><h3>🤏 ${esc(L(["Do měšce: ", "Pocket of "]) + H.obet)}</h3>
+    <p class="kh-pokyn" data-pok>${esc(L(["Drž tlačítko (nebo mezerník) a pomalu sahej po měšci. Čím déle držíš, tím víc času budeš mít v kapse – ale tím spíš se ohlédne.", "Hold to reach in. Longer = more time, more risk."]))}</p>
+    <div class="kh-mer"><div class="kh-cas" data-cas>0.0 s</div><div class="kh-riz"><i data-riz></i></div><small data-rizt></small></div>
+    <div class="kh-veci" data-veci></div>
+    <button class="btn big primary kh-tl" data-tl>✋ ${esc(L(["Drž: sáhnout po měšci", "Hold: reach for the purse"]))}</button></div>`;
+  const q = (s) => box.querySelector(s), tl = q("[data-tl]");
+  const vniknout = async () => {
+    if (odeslano) return; odeslano = true; drz = false;
+    try {
+      const r = await call("kapsa_vniknout", { nabito: Math.round(nabito * 100) / 100 });
+      if (r.stav !== "kapsa") { stop(); Zvuk.sfx(r.stav === "chycen" ? "odrazeno" : "klik"); konec(r); return; }
+      faze = "kapsa"; zbyva = r.hra.zbyva; odeslano = false; Zvuk.sfx("klik");
+      q("[data-pok]").textContent = L(["Prsty jsou v kapse! Proklikej věci (každá chce víc kliknutí) a vytáhni ruku dřív, než čas dojde.", "Click the items, then pull out in time."]);
+      q(".kh-riz").style.display = "none"; q("[data-rizt]").style.display = "none";
+      q("[data-veci]").innerHTML = r.hra.veci.map((v) => `<button class="kh-vec" data-v="${esc(v.id)}" data-k="${v.kliky}"><i data-fill></i>
+        <span class="ic">❓</span><span><b>${esc(L(["Něco v kapse", "Something"]))}</b><small>${esc(L(["klikni ", "click "]) + v.kliky + "×")}</small></span></button>`).join("");
+      box.querySelectorAll("[data-v]").forEach((b) => b.onclick = () => {
+        const id = b.dataset.v, k = +b.dataset.k; if (vzal.has(id) || faze !== "kapsa") return;
+        kliky[id] = (kliky[id] || 0) + 1; b.querySelector("[data-fill]").style.width = (kliky[id] / k * 100) + "%"; Zvuk.sfx("klik");
+        if (kliky[id] >= k) { vzal.add(id); b.classList.add("vzato"); const v = r.hra.veci.find((y) => y.id === id); b.querySelector(".ic").textContent = v.ic; b.querySelector("b").textContent = v.n; b.querySelector("small").textContent = L(["mám!", "got it!"]); }
+      });
+      tl.textContent = "🏃 " + L(["Vytáhnout ruku", "Pull out"]); tl.classList.remove("primary"); tl.classList.add("danger");
+    } catch { stop(); konec(x); }
+  };
+  const vytahnout = async (dosel) => {
+    if (odeslano) return; odeslano = true; stop();
+    try { const r = await call("kapsa_vytahnout", { vzal: [...vzal], dosel }); Zvuk.sfx(r.stav === "ok" ? "mince" : r.stav === "chycen" ? "odrazeno" : "klik"); konec(r); }
+    catch { konec(x); }
+  };
+  const dolu = (e) => { if (e) e.preventDefault(); if (faze === "priblizeni" && !odeslano) drz = true; else if (faze === "kapsa") vytahnout(false); };
+  const nahoru = () => { if (faze === "priblizeni" && drz) { drz = false; if (nabito > 0.3) vniknout(); } };
+  tl.addEventListener("pointerdown", (e) => { try { tl.setPointerCapture(e.pointerId); } catch { /* starší */ } dolu(e); });
+  tl.addEventListener("pointerup", nahoru); tl.addEventListener("pointercancel", nahoru);
+  tl.addEventListener("contextmenu", (e) => e.preventDefault());
+  const kd = (e) => { if (e.code === "Space" && !e.repeat && !e.target.closest("input,textarea")) dolu(e); };
+  const ku = (e) => { if (e.code === "Space") { e.preventDefault(); nahoru(); } };
+  addEventListener("keydown", kd); addEventListener("keyup", ku);
+  function stop() { cancelAnimationFrame(raf); removeEventListener("keydown", kd); removeEventListener("keyup", ku); }
+  function smycka(ted) {
+    const dt = Math.min(0.05, (ted - posl) / 1000); posl = ted;
+    if (!box.isConnected) { stop(); return; }
+    if (faze === "priblizeni" && drz) {
+      nabito += dt * H.nabijeni; riziko = Math.min(100, nabito / H.nabijeni * H.riziko_s);
+      q("[data-cas]").textContent = nabito.toFixed(1) + " s";
+      q("[data-riz]").style.width = riziko + "%";
+      q("[data-rizt]").textContent = L(["Riziko, že si tě všimne: ", "Risk of being noticed: "]) + Math.round(riziko) + " %";
+      if (riziko >= 100) { vniknout(); }
+    } else if (faze === "kapsa" && !odeslano) {
+      zbyva -= dt;
+      const c = q("[data-cas]"); c.textContent = Math.max(0, zbyva).toFixed(1) + " s"; c.classList.toggle("malo", zbyva < 2);
+      if (zbyva <= 0) { vytahnout(true); return; }
+    }
+    raf = requestAnimationFrame(smycka);
+  }
+  raf = requestAnimationFrame(smycka);
+}
 VIEWS.truhla = async (view) => {
   let T; try { T = (await call("truhla", {}, true)).truhla; } catch { return; }
   const C = T.chest;
@@ -3598,19 +3669,17 @@ VIEWS.dul = async (view) => {
     const tezba = radnice ? "" : `<div class="nm-sluzba${d.povoleni && d.krumpac ? "" : " ne"}"><span class="nm-obr">${IMG("domov/nahled-dul-tezba")}</span><div><b>${esc(L(["Šichta ve štole", "Shift in the shaft"]))}</b>
       <p class="muted small">${esc(L(["Krumpáčem do žíly: železná ruda, uhlí a s kusem štěstí stříbro (", "Ore, coal and with luck silver ("]) + d.stribro + L([" %). Šichty dnes ", " %). Shifts today "]) + d.sichty + "/" + d.sicht_max + ".")}
       ${d.krumpac ? "" : `<br><b>${esc(L(["Chybí krumpáč (kovář).", "You need a pickaxe."]))}</b>`}${d.rouska ? "" : `<br>${esc(L(["Bez roušky polykáš prach ze štol.", "Without a mask you breathe the dust."]))}`}</p></div>
-      <button class="btn small primary" data-dul="dul_tezit"${d.povoleni && d.krumpac && d.sichty < d.sicht_max && (r.coins || 0) >= d.poplatek ? "" : ` disabled data-proc="${esc(!d.povoleni ? L(["Nemáš horní povolení — kup ho na radnici.", "You need a mining permit."]) : !d.krumpac ? L(["Chybí ti krumpáč — prodává ho kovář.", "You need a pickaxe."]) : d.sichty >= d.sicht_max ? L([`Dnes už jsi odpracoval ${d.sicht_max} šichty — další až příští herní den.`, "No more shifts today."]) : L([`Šichta stojí ${d.poplatek} gr.`, "Not enough coins."]))}"`}>${esc(L(["Těžit · ", "Mine · "]) + d.poplatek + " gr.")}</button></div>
+      <button class="btn small primary" data-dul="dul_tezit"${d.rozdelana || (d.povoleni && d.krumpac && d.sichty < d.sicht_max && (r.coins || 0) >= d.poplatek) ? "" : ` disabled data-proc="${esc(!d.povoleni ? L(["Nemáš horní povolení — kup ho na radnici.", "You need a mining permit."]) : !d.krumpac ? L(["Chybí ti krumpáč — prodává ho kovář.", "You need a pickaxe."]) : d.sichty >= d.sicht_max ? L([`Dnes už jsi odpracoval ${d.sicht_max} šichty — další až příští herní den.`, "No more shifts today."]) : L([`Šichta stojí ${d.poplatek} gr.`, "Not enough coins."]))}"`}>${esc(d.rozdelana ? L(["Pokračovat v šichtě", "Resume shift"]) : L(["Těžit · ", "Mine · "]) + d.poplatek + " gr.")}</button>
+      ${d.hornictvi >= 5 && !d.rozdelana && d.povoleni && d.krumpac && d.sichty < d.sicht_max && (r.coins || 0) >= d.poplatek ? `<button class="btn small" data-dul="dul_preskocit" title="${esc(L(["Bez minihry — výsledek podle Hornictví", "No minigame — result by Mining"]))}">⏭ ${esc(L(["Přeskočit", "Skip"]))}</button>` : ""}</div>
       <div class="nm-sluzba"><span class="nm-obr">${IMG("domov/nahled-dul-havir")}</span><div><b>${esc(L(["Havíř — lekce hornictví", "Miner — mining lessons"]))}</b>
       <p class="muted small">${esc(L(["Hornictví ", "Mining "]) + d.hornictvi + "/10 · " + L(["víc rudy, krumpáč vydrží déle, méně prachu v plicích.", "more ore, less wear, less dust."]))}</p></div>
       <button class="btn small" data-go="lekce/dul">${esc(L(["K havíři", "To the miner"]))}</button></div>`;
     box.innerHTML = `${text ? `<div class="panel notice${ok === false ? " spatne" : ""}">${esc(text)}</div>` : ""}<div class="nm-sluzby jeden">${listina}${tezba}</div>`;
     box.querySelectorAll("[data-go]").forEach((b) => b.onclick = () => go(b.dataset.go));
     box.querySelectorAll("[data-dul]").forEach((b) => b.onclick = async () => { b.disabled = true;
-      let data = {};
-      if (b.dataset.dul === "dul_tezit") {                // 1.0-3-39 (Pavel): šichta jako minihra
-        const skore = await miniPostup(box, { nazev: L(["Šichta ve štole", "Shift in the shaft"]), ikona: ICON_SRC("Krumpáč"), faze: POSTUP_DUL, t: d.mini_t ?? 0.5 });
-        data = { skore };
-      }
-      try { const x = await call(b.dataset.dul, data); Zvuk.sfx(x.ok === false ? "odrazeno" : "mince"); kresli(x, x.text, x.ok); } catch { b.disabled = false; kresli(r); } });
+      if (b.dataset.dul === "dul_tezit") { dulSichta(box, kresli, r); return; }   // 1.1-30 (Pavel): šichta jako hledání žíly
+      if (b.dataset.dul === "dul_preskocit") { try { const y = await call("dul_tezit", {}); Zvuk.sfx(y.ok === false ? "odrazeno" : "mince"); kresli(y, y.text, y.ok); } catch { b.disabled = false; kresli(r); } return; }
+      try { const x = await call(b.dataset.dul, {}); Zvuk.sfx(x.ok === false ? "odrazeno" : "mince"); kresli(x, x.text, x.ok); } catch { b.disabled = false; kresli(r); } });
   };
   view.replaceChildren(h(`${sceneHead(radnice ? "mesto-radnice" : "mesto-dul", radnice ? L(["Radnice — horní povolení", "Town hall — mining permit"]) : L(["Stříbrný důl", "Silver mine"]),
       radnice ? L(["Písař: „Do štoly jen s pečetí města. Šedesát grošů a máš týden.“", "\"Sixty groschen and the shaft is yours for a week.\""]) : L(["Havíř: „Zdař Bůh! Bez listiny z radnice tě dovnitř nepustím.“", "\"Good luck below! Not without a permit.\""]), true)}
@@ -3619,6 +3688,100 @@ VIEWS.dul = async (view) => {
   $("#dul-zpet").onclick = () => go(radnice ? "misto/radnice" : "misto/dul");
   kresli(r);
 };
+// 1.1-31 (Pavel 14. 12.): každá minihra je samostatné okno přes celou obrazovku. Bez dovednosti je povinná,
+// od dovednosti 5 jde přeskočit (výsledek podle dovednosti spočítá server).
+const MOKNO = { cur: null };
+function miniOkno({ nazev = "", ikona = "", pomer = 16 / 9, dovednost = null, preskocit = null, zavrit = null, amb = null } = {}) {
+  miniOknoZavri();
+  let predAmb = null;                               // zvuky prostředí minihry (kovárna, krb, hostinec, pole…); po zavření se vrátí původní
+  if (amb) { try { predAmb = Zvuk.aktualni ? { ...Zvuk.aktualni() } : null; Zvuk.scene(amb, predAmb || {}, !!(predAmb && predAmb.inside)); } catch { /* bez zvuku */ } }
+  const el = document.createElement("div");
+  el.className = "mo-okno";
+  el.innerHTML = `<div class="mo-hlava">${ikona ? `<img class="mo-ik" src="${esc(ikona)}" alt="" data-skryt-pri-chybe>` : ""}<b class="mo-nazev">${esc(nazev)}</b>
+      ${dovednost ? `<span class="mo-dov">${esc(dovednost)}</span>` : ""}
+      ${preskocit ? `<button type="button" class="btn small mo-presk" title="${esc(L(["Výsledek podle tvé dovednosti", "Result by your skill"]))}">⏭ ${esc(L(["Přeskočit", "Skip"]))}</button>` : ""}
+      <button type="button" class="btn small mo-x" aria-label="${esc(L(["Zavřít", "Close"]))}">✕</button></div>
+    <div class="mo-telo"><div class="mo-hra"></div></div>`;
+  document.body.appendChild(el);
+  document.documentElement.classList.add("mo-otevreno");
+  const host = el.querySelector(".mo-hra");
+  host.style.setProperty("--mo-pomer", String(pomer));
+  const o = { el, host, zavreno: false,
+    zavri() { if (o.zavreno) return; o.zavreno = true; try { o.uklid && o.uklid(); } catch { /* nic */ } el.remove(); if (MOKNO.cur === o) MOKNO.cur = null;
+      if (predAmb) { try { Zvuk.scene(predAmb.amb, predAmb, predAmb.inside); } catch { /* bez zvuku */ } }
+      if (!MOKNO.cur) document.documentElement.classList.remove("mo-otevreno"); },
+    hotovo(text = L(["Hotovo", "Done"])) {          // po konci hry ukáže velké tlačítko k zavření
+      if (el.querySelector(".mo-hotovo")) return;
+      const b = document.createElement("button"); b.type = "button"; b.className = "btn primary mo-hotovo"; b.textContent = text;
+      b.onclick = () => { o.zavri(); o.poZavreni && o.poZavreni(); };
+      el.querySelector(".mo-telo").appendChild(b); b.focus(); } };
+  el.querySelector(".mo-x").onclick = () => { o.zavri(); (zavrit || o.poZavreni || (() => {}))(); };
+  const pb = el.querySelector(".mo-presk");
+  if (pb) pb.onclick = async () => { pb.disabled = true; try { await preskocit(o); } finally { pb.disabled = false; } };
+  MOKNO.cur = o;
+  return o;
+}
+function miniOknoZavri() { try { if (MOKNO.cur) MOKNO.cur.zavri(); } catch { /* ještě nenačteno */ } }
+// 1.1-31 (Pavel): řemeslné a pracovní minihry (kroky) — server je sestaví, prohlížeč je přehraje, server záznam přepočítá.
+// Vrací true, když je na serveru uložený ověřený výsledek (odehráno nebo přeskočeno), jinak false (zavřeno, chyba).
+const KROKY_SCENA = { vareni: ["domov/dum-kuchyne", ["fire"]], dilna: ["domov/dum-zbrojnice", ["fire"]], lazne: ["mesto-lazebnik", ["kapky", "murmur"]],
+  privydelek: ["mesto-hostinec", ["murmur", "fire"]], sklizen: ["statek/pole-zrale-obili", ["field", "birds"]], loupez: ["mesto-banka", ["night"]], smes: ["domov/podnik-apatyka", ["fire"]],
+  krejci: ["mesto-krejcovna", ["street"]], lovci: ["domov/podnik-strelmistrova-dilna", ["forest"]], apatykar: ["domov/podnik-apatyka", ["fire"]],
+  lapka: ["domov/podnik-doupe", ["night"]], sedlak: ["domov/podnik-usedlost", ["hens", "field"]], kovar: ["domov/podnik-kovarna", ["forge"]] };
+async function krokyHra(ucel, nazev, ikona = "", dovednostNazev = "", scena = null) {
+  const druh = ucel.split(":")[0];
+  const [pozadi, amb] = scena || KROKY_SCENA[["vyroba", "vylepseni", "oprava"].includes(druh) ? BIZT() : druh] || KROKY_SCENA.vareni;
+  let st; try { st = await call("kroky_start", { ucel }); } catch { return false; }
+  if (!window.KSKroky) { try { await nactiSkript("minihra-kroky.js"); } catch { /* níž */ } }
+  if (!window.KSKroky) return false;
+  return new Promise((hotovo) => {
+    let ok = false;
+    const w = miniOkno({ nazev, ikona, pomer: 960 / 600, dovednost: dovednostNazev ? dovednostNazev + " " + st.dovednost : "", amb,
+      preskocit: st.preskocit ? async (o) => { try { await call("kroky_preskocit", { ucel }); ok = true; } catch { /* toast */ } o.zavri(); hotovo(ok); } : null,
+      zavrit: () => hotovo(ok) });
+    const hra = window.KSKroky.hraj(w.host, { kroky: st.kroky, en: S.lang === "en", sfx: (n) => Zvuk.sfx(n), pozadi: ART_SRC(pozadi),
+      img: (n) => `${IMG_BASE}mini/prop-${n}.webp`, ikona: (n) => ICON_SRC(n),
+      konec: async (data) => { try { const r = await call("kroky_konec", { ucel, kroky: data }); ok = true; Zvuk.sfx(r.skore >= 3 ? "mince" : "klik"); } catch { /* toast */ }
+        w.hotovo(); w.poZavreni = () => hotovo(ok); } });
+    w.uklid = () => hra.znic();
+  });
+}
+// 1.1-31 (Pavel): kovárna — výheň, kovadlina, kalení; kování přepočítá server
+async function kovaniHra(druh, cil, nazev) {
+  let st; try { st = await call("kovani_start", { druh, cil: String(cil) }); } catch { return null; }
+  if (!window.KSKovani) { try { await nactiSkript("minihra-kovani.js"); } catch { /* níž */ } }
+  if (!window.KSKovani) return null;
+  return new Promise((hotovo) => {
+    let vysledek = null;
+    const ok = miniOkno({ nazev, ikona: ICON_SRC(druh === "vylepseni" ? String(nazev).split(" → ")[0] : druh === "oprava" ? cil : cil), pomer: 960 / 600, amb: ["forge", "fire"],
+      dovednost: L(["Kovařina ", "Smithing "]) + st.dovednost,
+      preskocit: st.preskocit ? (w) => { vysledek = { preskocit: true }; w.zavri(); hotovo(vysledek); } : null,
+      zavrit: () => hotovo(vysledek) });
+    const hra = window.KSKovani.vytvor(ok.host, { pozadi: ART_SRC("domov/podnik-kovarna"), par: st.par, nazev, en: S.lang === "en", sfx: (n) => Zvuk.sfx(n),
+      konec: (akce, konec) => { vysledek = { kovani: { akce, konec } }; ok.hotovo(L(["Hotovo — odnést výrobek", "Done"])); ok.poZavreni = () => hotovo(vysledek); } });
+    ok.uklid = () => hra.znic();
+  });
+}
+// 1.1-30 (Pavel): šichta ve štole — hledání žíly, stěnu zná jen server
+const DUL = { hra: null };
+function dulZnic() { try { if (DUL.hra) DUL.hra.znic(); DUL.hra = null; } catch { /* nic */ } }
+async function dulSichta(box, kresli, r) {
+  const d = r.dul || {};
+  const obnov = (vysl) => (vysl && vysl.dul ? kresli({ ...r, dul: vysl.dul, coins: vysl.coins }, vysl.text, vysl.ok) : call("dul", {}).then((y) => kresli(y)).catch(() => kresli(r)));
+  let st; try { st = await call("dul_sichta", {}); } catch { kresli(r); return; }
+  if (!window.KSDul) { try { await nactiSkript("minihra-dul.js"); } catch { /* níž */ } }
+  if (!window.KSDul) { kresli(r); return; }
+  let vysl = null;
+  const ok = miniOkno({ nazev: L(["Šichta ve štole", "Shift in the shaft"]), ikona: ICON_SRC("Krumpáč"), pomer: 960 / 600, amb: ["kapky"],
+    dovednost: L(["Hornictví ", "Mining "]) + (d.hornictvi || 0), preskocit: null, zavrit: () => obnov(vysl) });
+  ok.poZavreni = () => obnov(vysl);
+  ok.host.insertAdjacentHTML("afterbegin", `<p class="muted small dl-navod">${esc(L(["Klikej na skálu. Kde skála zvoní a třpytí se, je žíla hned vedle. Vlhká skála = žíla o kus dál. Šedomodrý kámen s křemenem je tvrdý na dva údery. Každý úder přidá pnutí stropu — včas podepři, jinak přijde zával.", "Tap the rock. Ringing, glinting rock = a vein next to it; damp rock = a little further. Blue-grey quartz rock takes two swings. Every swing strains the roof — prop it in time."]))}</p>`);
+  const hra = window.KSDul.vytvor(ok.host, { pozadi: ART_SRC("domov/nahled-dul-tezba"), hra: st.hra, en: S.lang === "en", sfx: (n) => Zvuk.sfx(n),
+    kop: (rr, cc) => call("dul_kop", { r: rr, c: cc }),
+    podeprit: () => call("dul_podeprit", {}),
+    konec: async () => { try { vysl = await call("dul_konec", {}); if (vysl.me) S.me = vysl.me; Zvuk.sfx(vysl.ok ? "mince" : "klik"); return vysl; } finally { ok.hotovo(); } } });
+  ok.uklid = () => hra.znic();
+}
 // 1.0-3-18: lekce u mistrů mimo hostinec — havíř (důl), dřevorubec a rolník (brána)
 const LEKCE_MISTR = { dul: ["mesto-dul", ["Havíř", "Miner"], ["Havíř: „Žíla se nečte očima, ale uchem. Poslouchej skálu.“", "\"Listen to the rock.\""], "domov/nahled-dul-havir", "misto/dul", ["Lekce hornictví", "Mining lessons"]],
   drevorubec: ["mesto-brana", ["Dřevorubec Matěj", "Matěj the woodcutter"], ["Matěj: „Sekeru nenes, nech ji padat. Zbytek udělá dřevo.“", "\"Let the axe fall.\""], "domov/nahled-brana-drevorubec", "obchod/Dřevorubec", ["🪵 Lekce dřevorubectví", "Woodcutting lessons"]],
@@ -3777,7 +3940,7 @@ VIEWS.hudba = async (view) => {
   const melod = () => nastroj !== "buben";
   const pocet = () => (melod() ? 8 : 4);
   const jmenoKlavesy = (i) => (melod() ? Hudba.TONY[i] : [L(["Dum", "Boom"]), L(["Ťuk", "Tak"]), L(["Dlaň", "Palm"]), L(["Tlum", "Mute"])][i]);
-  const zahraj = (i) => { Hudba.nota(nastroj, i); const k = box.querySelector(`[data-kl="${i}"]`); if (k) { k.classList.remove("zni"); void k.offsetWidth; k.classList.add("zni"); } };
+  const zahraj = (i) => { Hudba.nota(nastroj, i); const k = (hra && hra.okno ? hra.okno.host : box).querySelector(`[data-kl="${i}"]`); if (k) { k.classList.remove("zni"); void k.offsetWidth; k.classList.add("zni"); } };
   const kresli = () => {
     if (!r.nastroje.length) {
       box.innerHTML = `<div class="panel notice"><p>${esc(L(["Nemáš žádný nástroj. Loutnu, flétnu, buben i fidulu prodává vetešník na tržišti.", "You have no instrument. The junk dealer sells them."]))}</p>
@@ -3800,9 +3963,7 @@ VIEWS.hudba = async (view) => {
       ${rezim === "pisne" && !hra ? `<div class="panel"><h3>${esc(L(["Vyber píseň", "Pick a song"]))}</h3><div class="items">${pisne.map((p) => `<div class="item"><div><div class="nm">${esc(p.jm)}</div>
           <div class="meta">${p.noty.length} ${esc(L(["not", "notes"]))} · ${Math.round(p.noty.reduce((a, n) => a + n[1], 0) * p.doba / 1000)} s</div></div>
           <div class="acts"><button class="btn small primary" data-pisen="${p.id}">${esc(L(["Hrát", "Play"]))}</button></div></div>`).join("") || `<p class="muted">${esc(L(["Pro tenhle nástroj zatím žádná píseň.", "No songs for this one yet."]))}</p>`}</div></div>` : ""}
-      ${hra ? `<div class="hudba-deska" style="--n:${pocet()}">${Array.from({ length: pocet() }, (_, i) => `<div class="hd-draha" data-draha="${i}"></div>`).join("")}<div class="hd-cara"></div>
-          <div class="hd-skore">0 %</div></div>` : ""}
-      ${rezim === "volne" || hra ? `<div class="hudba-klavesy" style="--n:${pocet()}">${Array.from({ length: pocet() }, (_, i) => `<button class="hk${melod() ? "" : " buben"}" data-kl="${i}">
+      ${rezim === "volne" && !hra ? `<div class="hudba-klavesy" style="--n:${pocet()}">${Array.from({ length: pocet() }, (_, i) => `<button class="hk${melod() ? "" : " buben"}" data-kl="${i}">
           <b>${esc(jmenoKlavesy(i))}</b><small>${HUDBA_KLAVESY[i]}</small></button>`).join("")}</div>` : ""}`;
     box.querySelectorAll("[data-nastroj]").forEach((b) => b.onclick = () => { if (hra) return; nastroj = b.dataset.nastroj; store.set("nastroj", nastroj); Hudba.nacti(nastroj); kresli(); });
     box.querySelectorAll("[data-rezim]").forEach((b) => b.onclick = () => { if (hra) return; rezim = b.dataset.rezim; kresli(); });
@@ -3814,16 +3975,26 @@ VIEWS.hudba = async (view) => {
     zahraj(i);
     if (!hra) return;
     const ted = performance.now() - hra.t0;
+    hra.stisky.push([Math.round(ted), i]);           // 1.1-31: výsledek ze stisků spočítá server
     const n = hra.noty.find((x) => !x.hotovo && x.d === i && Math.abs(x.cas - ted) <= OKNO);
-    if (n) { n.hotovo = "ok"; hra.trefy++; if (n.el) n.el.classList.add("trefa"); }
+    if (n) { n.hotovo = "ok"; hra.trefy++; if (n.el) n.el.classList.add("trefa");
+      const dr = hra.okno && hra.okno.host.querySelector(`[data-draha="${i}"]`); if (dr) { dr.classList.remove("blesk"); void dr.offsetWidth; dr.classList.add("blesk"); } }
   };
   async function zacni(p) {
     try { await call("hudba_start", { nastroj, pisen: p.id }); } catch { return; }
     await Hudba.nacti(nastroj);
     let cas = PREDSTIH;
-    hra = { p, t0: 0, trefy: 0, noty: p.noty.map(([d, delka]) => { const x = { d, cas, delka }; cas += delka * p.doba; return x; }), konec: cas + 600 };
+    hra = { p, t0: 0, trefy: 0, stisky: [], noty: p.noty.map(([d, delka]) => { const x = { d, cas, delka }; cas += delka * p.doba; return x; }), konec: cas + 600 };
     vysledek = ""; kresli();
-    const deska = box.querySelector(".hudba-deska"), vys = () => deska.clientHeight * .86;
+    // 1.1-31 (Pavel): píseň v okně přes celou obrazovku — malovaný hostinec (nebo rynek), padající noty, klávesy dole
+    const h0 = hra;
+    hra.okno = miniOkno({ nazev: "🎶 " + p.jm + " · " + L(Hudba.JMENA[nastroj]), pomer: 1.4, amb: vHostinci ? ["murmur", "fire"] : ["crowd"],
+      zavrit: () => { if (hra === h0) { hra = null; } kresli(); } });
+    hra.okno.host.innerHTML = `<div class="hudba-deska mo-deska" style="--n:${pocet()};background-image:linear-gradient(#0d0906cc,#0d0906ee),url('${ART_SRC(vHostinci ? "mesto-hostinec" : "mesto-trziste")}')">
+        ${Array.from({ length: pocet() }, (_, i) => `<div class="hd-draha" data-draha="${i}"></div>`).join("")}<div class="hd-cara"></div><div class="hd-skore">0 %</div></div>
+      <div class="hudba-klavesy" style="--n:${pocet()}">${Array.from({ length: pocet() }, (_, i) => `<button class="hk${melod() ? "" : " buben"}" data-kl="${i}"><b>${esc(jmenoKlavesy(i))}</b><small>${HUDBA_KLAVESY[i]}</small></button>`).join("")}</div>`;
+    hra.okno.host.querySelectorAll("[data-kl]").forEach((b) => b.onpointerdown = (e) => { e.preventDefault(); stisk(Number(b.dataset.kl)); });
+    const deska = hra.okno.host.querySelector(".hudba-deska"), vys = () => deska.clientHeight * .86;
     hra.noty.forEach((n) => { n.el = document.createElement("i"); n.el.className = "hd-nota"; n.el.style.height = Math.max(14, n.delka * p.doba / PREDSTIH * vys() - 4) + "px";
       deska.querySelector(`[data-draha="${n.d}"]`).appendChild(n.el); });
     hra.t0 = performance.now();
@@ -3843,11 +4014,14 @@ VIEWS.hudba = async (view) => {
   async function dohraj() {
     const h0 = hra; hra = null;
     try {
-      const x = await call("hudba_konec", { skore: h0.trefy / h0.noty.length, hostinec: vHostinci, koncert });
+      const x = await call("hudba_konec", { stisky: h0.stisky, hostinec: vHostinci, koncert });
       vysledek = x.text; r = x.hudba; if (x.me) S.me = x.me;
       if (x.grose) Zvuk.sfx("mince");
     } catch { vysledek = ""; }
-    kresli();
+    if (h0.okno && !h0.okno.zavreno) {
+      h0.okno.host.insertAdjacentHTML("beforeend", `<div class="panel notice mo-vysl">${md(vysledek || "")}</div>`);
+      h0.okno.poZavreni = () => kresli(); h0.okno.hotovo();
+    } else kresli();
   }
   const klavesa = (e) => {
     if (!document.body.contains(box)) { removeEventListener("keydown", klavesa); return; }
@@ -8090,13 +8264,8 @@ VIEWS.vareni = async (view) => {
   const zp = $("#varzapal"); if (zp) zp.onclick = async () => { zp.disabled = true; try { toast((await call("domov_ohen", { kind: "oven" })).zprava); } catch { zp.disabled = false; return; } render(); };
   view.querySelectorAll("[data-var]").forEach((b) => b.onclick = async () => {
     const box = $("#varbox"), rec = b.dataset.var;
-    // 1.0-3-59: vaření jako živá scéna — plotna, hrnec, bubliny a pára (skóre 0–5 → 0–3 pro server)
-    const sk5 = await miniPostup(box, { nazev: rec, ikona: IMG_BASE + "domov/nab/pec.webp", t: Math.max(0.2, 0.5 - (V.skill || 0) * 0.03), scena: "vareni", faze: window.FAZE_VARENI || [
-      MPF("drz", ["Rozpálit plotnu", "Heat the stove"], ["Přikládej pod plotnu — hrnec má táhnout, ne překypět.", "Stoke the fire — simmer, don't boil over."], { b: ["Přiložit", "Stoke"] }),
-      MPF("terce", ["Zamíchat", "Stir"], ["Míchej tam, kde se začíná připékat.", "Stir where it starts to stick."], { vzhled: "hrnec", zvuk: "klik" }),
-      MPF("okamzik", ["Sundat včas", "Take it off"], ["Sundej z plotny, až je hotové — ne syrové, ne připálené.", "Take it off when it's done."], { vzhled: "peceni", b: ["Sundat z plotny", "Take off"] })] });
-    const skore = Math.round(sk5 * 3 / 5);
-    try { const x = await call("varit", { recept: rec, skore }); toast(x.zprava, !x.povedlo); } catch { /* toast */ }
+    if (!(await krokyHra("vareni:" + rec, rec, IMG_BASE + "domov/nab/pec.webp", L(["Vaření", "Cooking"])))) return;   // 1.1-31
+    try { const x = await call("varit", { recept: rec }); toast(x.zprava, !x.povedlo); } catch { /* toast */ }
     render();
   });
   vejdiObchod(".var-recepty");
@@ -8124,11 +8293,8 @@ VIEWS.dilnadoma = async (view) => {
   mountLive(view);
   $("#pback").onclick = () => go("domov/funkce");
   const hraj = async (item) => {
-    // 1.0-3-73: místo lišty skutečná práce — brus (kolo + ostří po čáře), ponk (údery v rytmu + lem), figurína (výpady + kryt)
-    const skore = window.FAZE_DILNA ? await miniPostup($("#dlbox"), { nazev: L(TXT[0]), ikona: IMG_BASE + "domov/nab/" + SPR + ".webp", faze: window.FAZE_DILNA[co], t: 0.45 })
-      : await miniTrefa($("#dlbox"), { kola: 5, zona: 20, uz: 0.88, rychlost: 1.2, ikona: IMG_BASE + "domov/nab/" + SPR + ".webp",
-      nazvy: Array.from({ length: 5 }, (_, i) => (co === "brus" ? L(["Tah ", "Stroke "]) : co === "ponk" ? L(["Úder ", "Blow "]) : L(["Výpad ", "Strike "])) + (i + 1) + " / 5") });
-    try { toast((await call("dilna_doma", { co, item, skore })).zprava); } catch { /* toast */ }
+    if (!(await krokyHra("dilna:" + co + ":" + item, L(TXT[0]) + (item ? " · " + item : ""), IMG_BASE + "domov/nab/" + SPR + ".webp", L(["Řemeslo", "Craft"])))) return;   // 1.1-31
+    try { toast((await call("dilna_doma", { co, item, hotovo: 1 })).zprava); } catch { /* toast */ }
     render();
   };
   const st = $("#dlstart"); if (st) st.onclick = () => hraj("");
@@ -8276,29 +8442,36 @@ VIEWS.podnikprace = async (view) => {
   view.querySelectorAll("[data-pz2]").forEach((b) => b.onclick = () => { PZAL.z = b.dataset.pz2; Zvuk.sfx("klik"); render(); });
   const orig = BIZT(), box = () => $("#ppbox");
   const postup = (druh) => POSTUPY[druh][orig] || POSTUPY[druh].kovar;
+  const kovarna = BIZT() === "kovar";
   view.querySelectorAll("[data-vyrob]").forEach((b) => b.onclick = async () => {
+    if (kovarna) { const kv = await kovaniHra("vyroba", b.dataset.vyrob, b.dataset.vyrob); if (!kv) return;   // 1.1-31: kovárna
+      try { const x = await call("podnik_vyrob", { product: b.dataset.vyrob, ...kv }); toast(x.zprava, !x.povedlo); Zvuk.sfx(x.povedlo ? "vyhra" : "odrazeno"); } catch { /* toast */ }
+      render(); return; }
     // 1.0-3-45 (Pavel): minihra je těžší, s řemeslnou dovedností (kovařina, lovectví…) se zlehčuje
-    const need = +b.dataset.need, tt = 0.72 + need * 0.015 - (P.dov || 0) * 0.045 - Math.max(0, P.skill - need) * 0.015;
-    const skore = await miniPostup(box(), { nazev: b.dataset.vyrob, ikona: ICON_SRC(b.dataset.vyrob), faze: postup("vyroba"), t: tt, scena: BIZT() === "kovar" ? "kovar" : "" });
-    try { const x = await call("podnik_vyrob", { product: b.dataset.vyrob, skore }); toast(x.zprava, !x.povedlo); Zvuk.sfx(x.povedlo ? "vyhra" : "odrazeno"); } catch { /* toast */ }
+    if (!(await krokyHra("vyroba:" + b.dataset.vyrob, b.dataset.vyrob, ICON_SRC(b.dataset.vyrob), L(["Řemeslo", "Craft"])))) return;   // 1.1-31
+    try { const x = await call("podnik_vyrob", { product: b.dataset.vyrob }); toast(x.zprava, !x.povedlo); Zvuk.sfx(x.povedlo ? "vyhra" : "odrazeno"); } catch { /* toast */ }
     render(); });
   view.querySelectorAll("[data-vyl]").forEach((b) => b.onclick = async () => {
-    const st = +b.dataset.st, tt = 0.45 + st * 0.14 - Math.max(0, P.skill - +b.dataset.dov) * 0.03;
-    const skore = await miniPostup(box(), { nazev: b.dataset.vyl + " → +" + st, ikona: ICON_SRC(b.dataset.vyl), faze: postup("vylepseni"), t: tt, scena: BIZT() === "kovar" ? "kovar" : "" });
-    try { const x = await call("podnik_vylepsit", { item: b.dataset.vyl, skore }); toast(x.zprava, /Nepovedlo/.test(x.zprava)); Zvuk.sfx(/Povedlo/.test(x.zprava) ? "vyhra" : "odrazeno"); } catch { /* toast */ }
+    if (kovarna) { const kv = await kovaniHra("vylepseni", b.dataset.st, b.dataset.vyl + " → +" + b.dataset.st); if (!kv) return;   // 1.1-31
+      try { const x = await call("podnik_vylepsit", { item: b.dataset.vyl, stupen: b.dataset.st, ...kv }); toast(x.zprava, /Nepovedlo/.test(x.zprava)); Zvuk.sfx(/Povedlo/.test(x.zprava) ? "vyhra" : "odrazeno"); } catch { /* toast */ }
+      render(); return; }
+    if (!(await krokyHra("vylepseni:" + b.dataset.vyl, b.dataset.vyl + " → +" + b.dataset.st, ICON_SRC(b.dataset.vyl), L(["Řemeslo", "Craft"])))) return;   // 1.1-31
+    try { const x = await call("podnik_vylepsit", { item: b.dataset.vyl }); toast(x.zprava, /Nepovedlo/.test(x.zprava)); Zvuk.sfx(/Povedlo/.test(x.zprava) ? "vyhra" : "odrazeno"); } catch { /* toast */ }
     render(); });
   view.querySelectorAll("[data-sm]").forEach((b) => b.onclick = () => { if (PZAL.smes.length < 3) PZAL.smes.push(b.dataset.sm); Zvuk.sfx("klik"); render(); });   // 1.0-3-41: díly (poměr)
   { const vy = $("#pkvysypat"); if (vy) vy.onclick = () => { PZAL.smes = []; Zvuk.sfx("klik"); render(); }; }
   view.querySelectorAll("[data-rec]").forEach((b) => b.onclick = () => { PZAL.smes = JSON.parse(b.dataset.rec).flatMap(([s, q]) => Array(q).fill(s)); Zvuk.sfx("klik"); render(); });
   const pm = $("#pkmichat"); if (pm) pm.onclick = async () => {
-    const skore = await miniPostup(box(), { nazev: PZAL.smes.join(" + "), ikona: ICON_SRC("Byliny"), faze: POSTUPY.vyroba.apatykar, t: 0.45 });
-    try { toast((await call("apatyka_pokus", { suroviny: PZAL.smes, skore })).zprava); } catch { /* toast */ }
+    if (!(await krokyHra("smes", PZAL.smes.join(" + "), ICON_SRC("Byliny"), L(["Řemeslo", "Craft"])))) return;   // 1.1-31
+    try { toast((await call("apatyka_pokus", { suroviny: PZAL.smes })).zprava); } catch { /* toast */ }
     PZAL.smes = []; render(); };
   if (P.pokus) loadIcons([...P.pokus.suroviny.map((x) => x.name), ...P.pokus.objevy.map((o) => o.name)]);
   view.querySelectorAll("[data-prace]").forEach((b) => b.onclick = async () => {
-    const tt = Math.max(0.2, Math.min(0.85, 0.8 - P.skill * 0.05));
-    const skore = await miniPostup(box(), { nazev: b.dataset.prace, ikona: ICON_SRC(b.dataset.prace), faze: postup("oprava"), t: tt, scena: BIZT() === "kovar" ? "kovar" : "" });
-    try { toast((await call("podnik_prace", { co: PZAL.z, item: b.dataset.prace, skore })).zprava); } catch { /* toast */ }
+    if (kovarna) { const kv = await kovaniHra("oprava", b.dataset.prace, b.dataset.prace); if (!kv) return;   // 1.1-31
+      try { toast((await call("podnik_prace", { co: PZAL.z, item: b.dataset.prace, ...kv })).zprava); } catch { /* toast */ }
+      render(); return; }
+    if (!(await krokyHra("oprava:" + b.dataset.prace, b.dataset.prace, ICON_SRC(b.dataset.prace), L(["Řemeslo", "Craft"])))) return;   // 1.1-31
+    try { toast((await call("podnik_prace", { co: PZAL.z, item: b.dataset.prace })).zprava); } catch { /* toast */ }
     render(); });
   loadIcons([...P.recepty.map((r) => r.name), ...(pr ? pr.veci.map((v) => v.name) : []), ...(V ? V.veci.map((v) => v.name) : [])]);
   vejdiObchod(".pp-vnitr");
@@ -8502,11 +8675,8 @@ VIEWS.lazne_sluzby = async (view) => {
     lsNabidkaNapoj(box, d, kresli);
     const b = box.querySelector("#pv-prace");
     if (b) b.onclick = async () => { b.disabled = true;
-      const hra = view.querySelector(".pv-hra"); hra.hidden = false; box.hidden = true; hra.scrollIntoView({ behavior: "smooth", block: "center" });
-      MP_TYPY.telo._host = lsHost();   // 1.0-3-133: nový host ve škopku
-      const skore = await miniPostup(hra, { nazev: D.prace_n, faze: LS_FAZE[D.prace] || LS_FAZE[0], t: 0.55 });
-      hra.hidden = true; hra.innerHTML = ""; box.hidden = false;
-      try { const x = await call("lazne_sluzby_prace", { skore }); if (x.me) S.me = x.me; Zvuk.sfx(skore >= 3 ? "mince" : "klik"); kresli(x); } catch { b.disabled = false; } };
+      if (!(await krokyHra("lazne", D.prace_n, ""))) { b.disabled = false; return; }   // 1.1-31
+      try { const x = await call("lazne_sluzby_prace", {}); if (x.me) S.me = x.me; Zvuk.sfx((x.vysledek || {}).skore >= 3 ? "mince" : "klik"); kresli(x); } catch { b.disabled = false; } };
   };
   view.replaceChildren(h(`${sceneHead("mesto-lazebnik", L(["Posluha v lázni", "Bath maid"]), L(["Lazebník: „Hosté chtějí čistá záda, horkou vodu a hezkou tvář. A když se ti líbí, tak i trochu víc.“", "Barber: \"Guests want clean backs, hot water and a pretty face.\""]))}
     <div class="dpanel"><div class="pv-box"><p class="muted">…</p></div><div class="pv-hra" hidden></div></div>
@@ -8586,10 +8756,8 @@ VIEWS.privydelek = async (view) => {
     loadIcons(v ? Object.keys(v.jidlo) : []);
     const b = box.querySelector("#pv-prace");
     if (b) b.onclick = async () => { b.disabled = true;
-      const hra = view.querySelector(".pv-hra"); hra.hidden = false; box.hidden = true; hra.scrollIntoView({ behavior: "smooth", block: "center" });
-      const skore = await miniPostup(hra, { nazev: D.prace_n, faze: PV_FAZE[D.prace] || PV_FAZE[0], t: 0.55 });
-      hra.hidden = true; hra.innerHTML = ""; box.hidden = false;
-      try { const x = await call("privydelek_prace", { skore }); if (x.me) S.me = x.me; Zvuk.sfx(skore >= 3 ? "mince" : "klik"); kresli(x); } catch { b.disabled = false; } };
+      if (!(await krokyHra("privydelek", D.prace_n, ""))) { b.disabled = false; return; }   // 1.1-31
+      try { const x = await call("privydelek_prace", {}); if (x.me) S.me = x.me; Zvuk.sfx((x.vysledek || {}).skore >= 3 ? "mince" : "klik"); kresli(x); } catch { b.disabled = false; } };
   };
   view.replaceChildren(h(`${sceneHead("mesto-hostinec", L(["Přivýdělek", "Odd jobs"]), L(["Hostinský: „Ruce navíc se vždycky hodí. Ale zázraky za to nečekej.“", "Innkeeper: \"An extra pair of hands is always welcome.\""]))}
     <div class="dpanel"><div class="pv-box"><p class="muted">…</p></div><div class="pv-hra" hidden></div></div>
@@ -8604,7 +8772,10 @@ const OH_FAZE = [
   MPF("drz", ["Otáčet nad ohněm", "Turn over the fire"], ["Drž maso nad žárem — ne moc blízko, ať nechytne.", "Keep it over the embers, not too close."], { b: ["Otáčet rožněm", "Turn the spit"] }),
   MPF("okamzik", ["Sejmout", "Take off"], ["Sejmi maso, až je dozlatova — ne dřív, ne pozdě.", "Take it off when golden."], { vzhled: "odvar", b: ["Sejmout z ohně", "Take off"] }),
 ];
+const OHNISTE = { hra: null };
+function ohnisteZnic() { try { if (OHNISTE.hra) OHNISTE.hra.znic(); OHNISTE.hra = null; } catch { /* nic */ } }
 VIEWS.ohniste = async (view) => {
+  ohnisteZnic();
   const obr = artReady("domov/nahled-brana-ohniste") ? "domov/nahled-brana-ohniste" : "mesto-brana";
   const kresli = (d, text) => { const box = view.querySelector(".oh-box"); if (!box) return;
     const n = Math.min(d.syrove, d.max);
@@ -8617,12 +8788,21 @@ VIEWS.ohniste = async (view) => {
     loadIcons(["Syrové maso", "Opečené maso"]);
     box.querySelectorAll("[data-oh]").forEach((b) => b.onclick = async () => {
       b.disabled = true;
-      // 1.0-3-68 (Pavel): minihra — čím líp otáčíš a sejmeš, tím méně se připálí
-      // 1.0-3-121 (Pavel): na PC se scéna při minihře zmenší na pásek, aby se minihra vešla bez posouvání
-      const hra = view.querySelector(".oh-hra"); hra.hidden = false; box.hidden = true; view.querySelector(".scene")?.classList.add("oh-hraje"); hra.scrollIntoView({ behavior: "smooth", block: "start" });
-      const skore = await miniPostup(hra, { nazev: L(["Opékání masa", "Roasting meat"]), ikona: ICON_SRC("Syrové maso"), faze: OH_FAZE, t: 0.55 });
-      hra.hidden = true; hra.innerHTML = ""; box.hidden = false; view.querySelector(".scene")?.classList.remove("oh-hraje");
-      try { const x = await call("ohniste_opect", { kolik: +b.dataset.oh, skore }); if (x.me) S.me = x.me; Zvuk.sfx(skore >= 3 ? "mince" : "klik"); kresli(x, (x.text + ` (${skore}/5)`).trim()); } catch { b.disabled = false; }
+      // 1.1-29 (Pavel): pečení na rožni — živá minihra, výsledek přepočítá a určí server; 1.1-31: v okně přes celou obrazovku
+      const kolik = +b.dataset.oh;
+      let st; try { st = await call("ohniste_start", { kolik }); } catch { b.disabled = false; return; }
+      if (!window.KSPecene) { try { await nactiSkript("minihra-pecene.js"); } catch { /* níž */ } }
+      if (!window.KSPecene) { b.disabled = false; return; }
+      let x = null;
+      const obnov = () => (x && !x.chyba ? kresli(x, x.text) : call("ohniste", {}).then((dd) => kresli(dd)).catch(() => {}));
+      const ok = miniOkno({ nazev: L(["Pečení na rožni", "Roasting on the spit"]) + (kolik > 1 ? " · " + kolik + "×" : ""), ikona: ICON_SRC("Syrové maso"), pomer: 960 / 540, amb: ["fire", "birds"],
+        dovednost: L(["Vaření ", "Cooking "]) + (d.vareni || 0),
+        preskocit: d.vareni >= 5 ? async (w) => { try { x = await call("ohniste_preskocit", { kolik }); if (x.me) S.me = x.me; } catch { /* toast */ } w.zavri(); obnov(); } : null,
+        zavrit: obnov });
+      ok.poZavreni = obnov;
+      const hra = window.KSPecene.vytvor(ok.host, { pozadi: ART_SRC(obr), par: st.par, kolik: st.kolik, en: S.lang === "en", sfx: (n) => Zvuk.sfx(n),
+        konec: async (akce, konec) => { try { x = await call("ohniste_konec", { akce, konec }); if (x.me) S.me = x.me; Zvuk.sfx(x.skore >= 4 ? "mince" : "klik"); ok.hotovo(); return x; } catch { ok.hotovo(); return { chyba: true }; } } });
+      ok.uklid = () => hra.znic();
     });
   };
   view.replaceChildren(h(`${sceneHead(obr, L(["Ohniště u brány", "Campfire by the gate"]), L(["Strážný: „Přilož si, ale ať nám nevyhoří brána.“", "Guard: \"Help yourself, just don't burn the gate down.\""]))}
@@ -10679,10 +10859,12 @@ function showRaidPanel(p) {
   // 1.0-3-67 (Pavel: „text lovu je ošklivý a nepřehledný“): úvod lovu jako přehledná karta se čtyřmi kroky
   if ((p.controls || []).some((c) => /^ks:hunt:track:/.test(c.id || ""))) {
     const misto = (/Lov\s*·\s*([^\n]+)/.exec(noEmoji(p.content || "")) || [])[1] || "";
-    const K = [["🐾", L(["Najdi stopy", "Find tracks"]), L(["Všímavost — čím lepší hod, tím vzácnější zvěř", "Perception — better roll, rarer game"])],
-      ["🌬️", L(["Připliž se", "Sneak up"]), L(["proti větru a potichu, ne po suchém listí", "upwind and quietly"])],
-      ["🧍", L(["Ztuhni", "Freeze"]), L(["když zvíře zvedne hlavu a větří", "when it raises its head"])],
-      ["🎯", L(["Vystřel", "Shoot"]), L(["podrž, zamiř, pusť — až stojí bokem", "hold, aim, release when broadside"])]];
+    // 1.1-25 (Pavel 14. 12.): na webu nový lov – hra ve hře o pěti fázích
+    p = { ...p, controls: (p.controls || []).map((c) => /^ks:hunt:track:/.test(c.id || "") ? { ...c, id: c.id.replace("ks:hunt:track:", "ks:hunt:track2:") } : c) };
+    const K = [["🐾", L(["Přečti stopy", "Read the tracks"]), L(["3 kola – vyber čerstvou stopu (Všímavost a Lovectví napoví)", "3 rounds – pick the fresh trail"])],
+      ["🌿", L(["Připliž se", "Sneak up"]), L(["drž a jdi · při ❓ pusť, při ❗ stůj · vítr do zad = čekej · přes listí pomalu (Shift / tlačítko Pomalu)", "hold to move · stop at ❗ · wait out bad wind"])],
+      ["🎯", L(["Vystřel", "Shoot"]), L(["drž = napnout a zadržet dech · pusť, když stojí bokem a muška je na komoře", "hold to draw · release when broadside and on the heart"])],
+      ["🩸", L(["Dohledej", "Track the blood"]), L(["postřelené zvíře uteče – jdi po krvi", "a wounded animal runs – follow the blood"])]];
     box.innerHTML = `<div class="vmodal"><div class="panel vyp-pergamen vp-okno lov-uvod">
       <h3>🦌 ${esc(L(["Lov", "Hunt"]))}${misto ? ` <small>· ${esc(misto.replace(/\*\*/g, "").trim())}</small>` : ""}</h3>
       <ol class="lov-kroky">${K.map(([ic, n, d], i) => `<li><i aria-hidden="true">${ic}</i><span><b>${i + 1}. ${esc(n)}</b><small>${esc(d)}</small></span></li>`).join("")}</ol>
@@ -10875,8 +11057,8 @@ async function farmClick(id, values = [], el = null) {
   const parts = id.split(":"), act = parts[2] === "act" || parts[2] === "animal" ? (values[0] || "").split("|")[0] : parts[2];
   if (parts[2] === "act" && act === "harvest") {             // 1.0-3-59: sklizeň jako minihra — úroda −15 % až +15 % podle výsledku
     const i = Number((values[0] || "").split("|")[1]), fl = ((FARM.st || {}).fields || [])[i] || {};
-    const sk = await sklizenMinihra(fl);
-    values = [`harvest|${i}|${sk}`];
+    if (!(await krokyHra("sklizen:" + i, L(["Sklizeň", "Harvest"]) + (fl.item ? " — " + fl.item : ""), ICON_SRC("Srp"), L(["Rolnictví", "Farming"]), ["statek/pole-zrale-" + (fl.crop || "obili"), ["field", "birds"]]))) { FARM.busy = false; if (el) el.disabled = false; return; }   // 1.1-31
+    values = [`harvest|${i}|0`];
   }
   Zvuk.sfx(FARM_SFX[act] || "klik");
   if (ANIMAL_IC && act === "buyanimal") setTimeout(() => Zvuk.sfx("zvire-" + values[0]), 350);
@@ -11118,7 +11300,7 @@ function miniZavri() {
   MINI.el = null; MINI.kind = null; MINI.st = null; MINI.prev = null;
   document.removeEventListener("keydown", miniKlavesa);
   document.removeEventListener("keyup", miniKlavesaPust);
-  zamekZnic(); ZAMEK3.otvira = false; lovZnic(); LOV3.konci = false; rybaZnic(); RYBA3.konci = false;
+  zamekZnic(); zamek2Znic(); ryba2Znic(); ZAMEK3.otvira = false; lovZnic(); lov2Znic(); LOV3.konci = false; rybaZnic(); RYBA3.konci = false;
   document.body.classList.remove("mh-otevreno");
   if (MINI.ctx === "raid" && S.tab === "vyprava") { RAID.panel = (RAID.panel && (RAID.panel.controls || []).length) ? RAID.panel : null; drawRaid($("#view")); }
 }
@@ -11168,7 +11350,9 @@ function miniHlidej(ms = 220) {
 function miniKlavesa(e) {
   if (!MINI.el || e.target.closest("input,textarea,select")) return;
   const k = e.key;
-  if (MINI.kind === "lock" && ZAMEK3.scena) {
+  if (MINI.kind === "lock" && MINI.st && MINI.st.lock && MINI.st.lock.uhel) {
+    // 1.1-26: nové páčení si šipky a mezerník řeší samo
+  } else if (MINI.kind === "lock" && ZAMEK3.scena) {
     if (k === "ArrowUp" || k === "ArrowRight") { ZAMEK3.scena.posunH(1); e.preventDefault(); }
     else if (k === "ArrowDown" || k === "ArrowLeft") { ZAMEK3.scena.posunH(-1); e.preventDefault(); }
     else if ((k === " " || k === "Enter") && !e.repeat) { e.preventDefault(); ZAMEK3.scena.napni(); }
@@ -11178,6 +11362,8 @@ function miniKlavesa(e) {
     else if (k === "ArrowDown" || k === "ArrowLeft") { MINI.sel = Math.max(1, MINI.sel - 1); miniKresli(); e.preventDefault(); }
     else if (/^[1-9]$/.test(k)) { MINI.sel = +k; miniKresli(); }
     else if (k === "Enter" || k === " ") { e.preventDefault(); miniZkus(MINI.sel); }
+  } else if (MINI.kind === "fish" && MINI.st.fish && MINI.st.fish.web2) {
+    // 1.1-28: nové rybaření si mezerník řeší samo
   } else if (MINI.kind === "fish") {
     const f = MINI.st.fish;
     if (f.stage === "wait" && (k === " " || k === "Enter")) { e.preventDefault(); if (RYBA3.scena) rybaZasekni(); else miniAct("ks:fish:hook"); }
@@ -11202,9 +11388,25 @@ function miniKresli() {
   if (!MINI.el) return;
   const k = MINI.kind;
   if (k === "lock") miniZamek();
+  else if (k === "fish" && MINI.st.fish && MINI.st.fish.web2) miniRyba2();
   else if (k === "fish") miniRyba();
-  else if (k === "fishpre") miniNavnada();
+  else if (k === "fishpre") miniRyba2();
   else if (k === "hunt") miniLov();
+  miniPreskok();
+}
+// 1.1-31 (Pavel): od dovednosti 5 jde minihru na výpravě přeskočit (výsledek podle dovednosti spočítá server)
+function miniPreskok() {
+  const st = MINI.st || {}, hl = MINI.el && MINI.el.querySelector(".mh-hlava");
+  if (!hl) return;
+  let cid = "";
+  if (MINI.kind === "lock" && st.lock) cid = st.lock.preskocit || "";
+  else if (MINI.kind === "fish" && st.fish && st.fish.web2 && st.fish.stage === "nahod" && st.fish.skill >= 5) cid = "ks:fish:skip";
+  else if (MINI.kind === "hunt" && st.hunt && st.hunt.web2 && ["stopy", "plizeni", "strelba"].includes(st.hunt.stage) && st.hunt.lov >= 5) cid = "ks:hunt:skip";
+  let b = hl.querySelector(".mh-presk");
+  if (!cid) { if (b) b.remove(); return; }
+  if (!b) { b = document.createElement("button"); b.type = "button"; b.className = "btn small mh-presk"; b.textContent = "⏭ " + L(["Přeskočit", "Skip"]);
+    b.title = L(["Výsledek podle tvé dovednosti", "Result by your skill"]); hl.appendChild(b); }
+  b.onclick = () => miniAct(cid, b);
 }
 
 // ---------------------------------------------------------------- páčení zámku
@@ -11323,7 +11525,56 @@ function zamekZnic() {
   if (ZAMEK3.scena) ZAMEK3.scena.znic();
   ZAMEK3.scena = null; ZAMEK3.host = null;
 }
+// 1.1-26 (Pavel 14. 12.: „budeme předělávat všechny minihry“): páčení natáčením šperháku (styl Skyrim), plátno 2D
+const ZAMEK2 = { scena: null, host: null };
+function zamek2Znic() { if (ZAMEK2.scena) ZAMEK2.scena.znic(); ZAMEK2.scena = null; ZAMEK2.host = null; }
+function miniZamek2() {
+  const Z = MINI.st.lock;
+  if (!ZAMEK2.host || !MINI.el.contains(ZAMEK2.host)) {
+    zamek2Znic(); zamekZnic();
+    const cizi = Z.src === "burgle";
+    MINI.el.innerHTML = `<div class="mh mh-zamek zk2">${miniBg(cizi ? "vloupani" : "zamek")}
+      <header class="mh-hlava"><h2>${esc(cizi ? L(["Cizí truhla", "Someone's chest"]) : L(["Zamčená truhla", "Locked chest"]))}</h2>
+        <div class="mh-cisla"><span>${esc(L(["kolík ", "pin "]))}<b data-kol></b></span><span>${esc(L(["pokusy ", "tries "]))}<b data-pok></b></span>
+        <span>🗝️ <b data-pak></b></span></div></header>
+      <div class="zk2-scena"></div>
+      <p class="mh-text zk2-zprava" data-zpr></p>
+      <div class="lv2-tlac"><button class="btn big primary" data-otoc>🔓 ${esc(L(["Otočit zámkem (drž)", "Turn the lock (hold)"]))}</button>
+        <button class="btn" data-pryc>${esc(cizi ? L(["Utéct", "Run"]) : L(["Nechat truhlu být", "Leave the chest"]))}</button></div>
+      <p class="mh-leg">${esc(L(["Natoč šperhák: na počítači myší (šipky doladí), na telefonu táhni prstem po zámku. Pak otoč zámkem – levé tlačítko myši, mezerník nebo tlačítko Otočit. Čím blíž jsi, tím víc se váleček pootočí. Když se zasekne, pusť – jinak šperhák praskne. Zlatá výseč = Všímavost napovídá, kde kolík je; tečky = tvoje dřívější pokusy (červená žhne, oranžová teplo, modrá zima).",
+        "Aim the pick (mouse or drag), then turn the lock (click, Space or the button). The closer, the further it turns. Gold arc = hint, dots = earlier tries."]))}${cizi ? " " + esc(L(["Každá chyba dělá hluk.", "Every miss makes noise."])) : ""}</p></div>`;
+    const host = MINI.el.querySelector(".zk2-scena"), tl = MINI.el.querySelector("[data-otoc]");
+    ZAMEK2.host = host;
+    tl.addEventListener("pointerdown", (e) => { e.preventDefault(); try { tl.setPointerCapture(e.pointerId); } catch { /* starší */ } if (ZAMEK2.scena) ZAMEK2.scena.otoc(); });
+    ["pointerup", "pointercancel"].forEach((k) => tl.addEventListener(k, () => { if (ZAMEK2.scena) ZAMEK2.scena.povol(); }));
+    tl.addEventListener("contextmenu", (e) => e.preventDefault());
+    MINI.el.querySelector("[data-pryc]").onclick = (e) => miniAct(MINI.st.lock.give, e.target);
+    (async () => {
+      try {
+        if (!window.KSZamek2) await nactiSkript("minihra-zamek2.js");
+        if (ZAMEK2.host !== host) return;
+        ZAMEK2.scena = window.KSZamek2.vytvor(host, {
+          en: S.lang === "en",
+          zkus: (u) => { const Zs = MINI.st && MINI.st.lock; if (Zs && Zs.uhel && !MINI.busy) miniAct(Zs.uhel.prefix + u); },
+          sfx: (n) => { try { Zvuk.sfx(n); } catch { /* bez zvuku */ } },
+          zprava: (t) => { const el = MINI.el && MINI.el.querySelector("[data-zpr]"); if (el) el.textContent = t; },
+        });
+        ZAMEK2.scena.update(MINI.st.lock);
+      } catch (err) { console.warn("Páčení: hra nejde načíst", err); }
+    })();
+  }
+  const q = (x) => MINI.el.querySelector(x);
+  q("[data-kol]").textContent = `${Math.min(Z.pins, Z.done.length + 1)}/${Z.pins}`;
+  q("[data-pok]").textContent = Z.left;
+  q("[data-pak]").textContent = Z.picks;
+  const F = { hot: ["🔥 Žhne – kolík je hned vedle.", "🔥 Hot – right next to it."], warm: ["🌡️ Teplo – kolík je blízko.", "🌡️ Warm – close."],
+    cold: ["❄️ Zima – kolík je daleko.", "❄️ Cold – far away."], hit: ["✅ Cvak! Kolík zapadl – další.", "✅ Click! Next pin."] };
+  const zpr = Z.last ? L(F[Z.last] || ["", ""]) + (Z.broke ? " " + L(["💥 Šperhák praskl!", "💥 The pick broke!"]) : "") : "";
+  if (zpr) q("[data-zpr]").textContent = zpr;
+  if (ZAMEK2.scena) ZAMEK2.scena.update(Z);
+}
 function miniZamek() {
+  if (MINI.st.lock && MINI.st.lock.uhel) return miniZamek2();
   if (nejdeTed(ZAMEK3) || !webglJde()) { ZAMEK3.nejde = ZAMEK3.nejde || Date.now(); miniZamekSvg(); return; }
   const Z = MINI.st.lock;
   if (!ZAMEK3.host || !MINI.el.contains(ZAMEK3.host)) {
@@ -11473,6 +11724,62 @@ function rybaZajisti() {
   })();
   return true;
 }
+// 1.1-28 (Pavel 14. 12.): rybaření jako živá minihra – nahození silou, splávek, zásek, zdolávání (plátno 2D)
+const RYBA2 = { scena: null, host: null, klic: "" };
+function ryba2Znic() { if (RYBA2.scena) RYBA2.scena.znic(); RYBA2.scena = null; RYBA2.host = null; RYBA2.klic = ""; }
+function miniRyba2() {
+  const f = MINI.kind === "fish" ? MINI.st.fish : null;
+  if (!RYBA2.host || !MINI.el.contains(RYBA2.host)) {
+    ryba2Znic(); try { rybaZnic(); } catch { /* nic */ }
+    MINI.el.innerHTML = `<div class="mh mh-ryba ry2"><header class="mh-hlava"><h2 data-nazev>${esc(L(["Rybaření", "Fishing"]))}</h2><div class="mh-cisla" data-cisla></div></header>
+      <div class="ry2-scena"></div><p class="mh-text ry2-zprava" data-zprava></p><div data-dole></div></div>`;
+    const host = MINI.el.querySelector(".ry2-scena");
+    RYBA2.host = host;
+    (async () => {
+      try {
+        if (!window.KSRyba2) await nactiSkript("minihra-ryba2.js");
+        if (RYBA2.host !== host) return;
+        RYBA2.scena = window.KSRyba2.vytvor(host, {
+          pozadi: `${IMG_BASE}mini/rybnik.webp`, en: S.lang === "en",
+          sfx: (n) => { try { Zvuk.sfx(n); } catch { /* bez zvuku */ } },
+          hod: (sila) => miniAct(`ks:fish:hod:${sila}`),
+          zasek: () => miniAct("ks:fish:hook"),
+          vysledek: (ok) => setTimeout(() => miniAct(`ks:fish:zdolat:${ok ? 1 : 0}`), 400),
+        });
+        if (MINI.kind === "fish" && MINI.st.fish) RYBA2.scena.update(MINI.st.fish);
+      } catch (err) { console.warn("Rybaření: hra nejde načíst", err); }
+    })();
+  }
+  if (RYBA2.scena && f) RYBA2.scena.update(f);
+  const q = (x) => MINI.el.querySelector(x);
+  if (MINI.panel && MINI.panel.content && f) q("[data-zprava]").textContent = noEmoji(String(MINI.panel.content).replace(/^#+[^\n]*\n?/, "").replace(/^-#\s*/gm, "").replace(/\*\*/g, "")).trim();
+  q("[data-cisla]").innerHTML = f ? `<span>🪱 ${esc(f.bait)}</span>` : "";
+  const klic = MINI.kind + "|" + (f ? f.stage : "");
+  if (RYBA2.klic === klic) return;
+  RYBA2.klic = klic;
+  const dole = q("[data-dole]");
+  if (!f) {
+    const c = ((MINI.panel && MINI.panel.controls) || []).filter((x) => x.id.startsWith("ks:fish:cast:"));
+    dole.innerHTML = `<p class="mh-text">${esc(L(["Vyber návnadu. Lepší návnada láká větší ryby.", "Choose bait. Better bait draws bigger fish."]))}</p>
+      <div class="mh-volby">${c.map((x) => `<button class="mh-volba" data-cid="${esc(x.id.replace("ks:fish:cast:", "ks:fish:cast2:"))}"><span class="ic">🪱</span><b>${esc(noEmoji(x.label).replace(/^Nahodit:\s*/, ""))}</b><small>${esc(L(["nasadit", "bait"]))}</small></button>`).join("")
+        || `<p class="mh-text">${esc(L(["Nemáš návnadu nebo tu už nejde nahodit.", "No bait, or no more casts here."]))}</p>`}</div>
+      <div class="mh-ovl"><button class="btn" data-konec>${esc(L(["Zpět", "Back"]))}</button></div>`;
+    dole.querySelectorAll("[data-cid]").forEach((b) => b.onclick = () => miniAct(b.dataset.cid, b));
+    dole.querySelector("[data-konec]").onclick = () => { if (MINI.ctx === "raid") RAID.panel = null; miniZavri(); };
+    return;
+  }
+  const T = { nahod: ["🎣 Drž a pusť ve správnou chvíli (nahodit)", "🎣 Hold and release (cast)"], wait: ["❗ Zaseknout", "❗ Strike"], fight: ["🌀 Drž: navíjet · pusť při vzpouzení", "🌀 Hold: reel · release when it fights"] };
+  const N = { nahod: ["Drž tlačítko nebo mezerník – ukazatel síly kmitá. Pusť ve správnou chvíli: čím dál nahodíš, tím víc velkých ryb.", "Hold, release at the right moment."],
+    wait: ["Sleduj splávek. Jen ťukne = ještě ne. Když zajede pod vodu, hned zasekni. Moc brzy ryby vyplaší.", "Strike only when it goes under."],
+    fight: ["Drž = navíjíš. Když se ryba vzpouzí (cáká), pusť, jinak vlasec praskne. Přitáhni ji až ke břehu.", "Hold to reel, release when it fights."] };
+  dole.innerHTML = `<div class="lv2-tlac"><button class="btn big ${f.stage === "wait" ? "danger" : "primary"}" data-drz>${esc(L(T[f.stage] || ["", ""]))}</button></div>
+    <p class="mh-leg">${esc(L(N[f.stage] || ["", ""]))} ${esc(L(["Na počítači mezerník nebo kliknutí do obrazu.", "Space or click on PC."]))}</p>`;
+  const b = dole.querySelector("[data-drz]");
+  b.addEventListener("pointerdown", (e) => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch { /* starší */ } if (RYBA2.scena) RYBA2.scena.dolu(); });
+  b.addEventListener("pointerup", () => { if (RYBA2.scena) RYBA2.scena.nahoru(); });
+  b.addEventListener("pointercancel", () => { if (RYBA2.scena) RYBA2.scena.nahoru(); });
+  b.addEventListener("contextmenu", (e) => e.preventDefault());
+}
 function miniNavnada() {
   if (nejdeTed(RYBA3) || !webglJde()) { RYBA3.nejde = RYBA3.nejde || Date.now(); miniNavnadaSvg(); return; }
   rybaZajisti();
@@ -11602,7 +11909,78 @@ function miniLovSvg() {
 // při míření se luk natahuje podržením (zadržený dech zklidní mušku), puštěním se střílí. Bez WebGL zůstává dřívější kresba.
 const LOV3 = { scena: null, host: null, nejde: false, konci: false, klic: "" };
 function lovZnic() { if (LOV3.scena) LOV3.scena.znic(); LOV3.scena = null; LOV3.host = null; LOV3.klic = ""; }
+// 1.1-25 (Pavel 14. 12.): nový lov – hra ve hře (stopy → plížení → výstřel → krev), plátno 2D, telefon i počítač
+const LOV2 = { scena: null, host: null, klic: "" };
+function lov2Znic() { if (LOV2.scena) LOV2.scena.znic(); LOV2.scena = null; LOV2.host = null; LOV2.klic = ""; }
+function miniLov2() {
+  const a = MINI.st.hunt;
+  if (!LOV2.host || !MINI.el.contains(LOV2.host)) {
+    lov2Znic(); lovZnic();
+    MINI.el.innerHTML = `<div class="mh mh-lov lv2"><header class="mh-hlava"><h2 data-nazev></h2><div class="mh-cisla" data-cisla></div></header>
+      <div class="lv2-scena"></div><p class="mh-text lv2-zprava" data-zprava></p><div class="lv3-dole" data-dole></div></div>`;
+    const host = MINI.el.querySelector(".lv2-scena");
+    LOV2.host = host;
+    (async () => {
+      try {
+        if (!window.KSLov2) await nactiSkript("minihra-lov2.js");
+        if (LOV2.host !== host) return;
+        LOV2.scena = window.KSLov2.vytvor(host, {
+          pozadi: `${IMG_BASE}mini/lov${innerWidth < 700 ? "-m" : ""}.webp`, zvire: (n) => `${IMG_BASE}bytosti/lov-${n}.webp`, en: S.lang === "en",
+          sfx: (n) => { try { Zvuk.sfx(n); } catch { /* bez zvuku */ } },
+          zprava: (t) => lov2Zprava(t),
+          hotovo: (druh, d) => {
+            if (druh === "dosel" || druh === "utek") miniAct(`ks:hunt:sneak:${druh === "dosel" ? 1 : 0}:${d.podezreni || 0}`);
+            else if (druh === "vystrel") miniAct(`ks:hunt:shot2:${d.zona}:${d.bokem ? 1 : 0}`);
+            else if (druh === "pryc") miniAct("ks:hunt:shot2:pryc:0");
+          },
+        });
+        LOV2.scena.update(MINI.st.hunt);
+      } catch (err) { console.warn("Lov: hra nejde načíst", err); lov2Zprava(L(["Lov se nepodařilo načíst – zkus obnovit stránku.", "The hunt failed to load."])); }
+    })();
+  }
+  if (LOV2.scena) LOV2.scena.update(a);
+  lov2Hud(a);
+}
+function lov2Zprava(t) {
+  const el = MINI.el && MINI.el.querySelector("[data-zprava]");
+  if (el) { el.textContent = t; el.classList.remove("lv-vedle"); void el.offsetWidth; el.classList.add("lv-vedle"); }
+}
+function lov2Hud(a) {
+  const q = (x) => MINI.el.querySelector(x);
+  q("[data-nazev]").textContent = L(["Lov", "Hunt"]) + " · " + a.animal;
+  const FAZE = { stopy: ["🐾 Stopy", "🐾 Tracks"], plizeni: ["🌿 Plížení", "🌿 Stalking"], strelba: ["🎯 Výstřel", "🎯 Shot"], krev: ["🩸 Po krvi", "🩸 Blood trail"] };
+  q("[data-cisla]").innerHTML = `<span>${esc(L(FAZE[a.stage] || ["", ""]))}${a.volby ? ` · ${a.kolo}/${a.kol}` : ""}</span>` + lovSipy(a);
+  if (MINI.panel && MINI.panel.content) lov2Zprava(noEmoji(String(MINI.panel.content).replace(/^#+[^\n]*\n?/, "").replace(/^-#\s*/gm, "").replace(/\*\*/g, "")).trim());
+  const klic = [a.stage, a.kolo, (a.volby || []).map((v) => v.t).join("|")].join("#");
+  if (LOV2.klic === klic) return;
+  LOV2.klic = klic;
+  const dole = q("[data-dole]");
+  if (a.stage === "stopy" || a.stage === "krev") {
+    const HINT = { pravda: ["✨ Tohle vypadá čerstvě", "✨ Looks fresh"], klam: ["✖ Tohle nikam nevede", "✖ Leads nowhere"] };
+    dole.innerHTML = `<p class="mh-text">${esc(a.stage === "stopy" ? L(["Která stopa je čerstvá? Vyber, kudy půjdeš.", "Which trail is fresh?"]) : L(["Postřelené zvíře utíká. Kudy vede krev?", "Which way does the blood lead?"]))}</p>
+      <div class="mh-volby tri">${a.volby.map((v, i) => `<button class="mh-volba lv2-stopa${v.h ? " h-" + v.h : ""}" data-cid="${esc(v.cid)}"><span class="ic">${a.stage === "stopy" ? "🐾" : "🩸"}</span>
+        <b>${esc(L(["Stopa ", "Trail "]) + "ABC"[i])}</b><small>${esc(v.t)}</small>${v.h ? `<em>${esc(L(HINT[v.h]))}</em>` : ""}</button>`).join("")}</div>`;
+    dole.querySelectorAll("[data-cid]").forEach((b) => b.onclick = () => miniAct(b.dataset.cid, b));
+  } else if (a.stage === "plizeni") {
+    dole.innerHTML = `<div class="lv2-tlac"><button class="btn big primary" data-drz="0">🌿 ${esc(L(["Plížit se (drž)", "Sneak (hold)"]))}</button>
+      <button class="btn big" data-drz="1">🐢 ${esc(L(["Pomalu (drž)", "Slowly (hold)"]))}</button></div>
+      <p class="mh-leg">${esc(L(["Drž a jdi. Když nad zvířetem bliká ? – pusť. ! = dívá se, nehýbej se. Vítr do zad = čekej, až se stočí. Přes oranžové listí jdi pomalu (Shift). Na počítači mezerník.",
+        "Hold to move. Release at ?, stay still at !. Wait out wind at your back. Go slowly over leaves (Shift). Space on PC."]))}</p>`;
+  } else if (a.stage === "strelba") {
+    dole.innerHTML = `<div class="lv2-tlac"><button class="btn big danger" data-drz="0">🏹 ${esc(L(["Napnout luk (drž) · pusť = výstřel", "Draw (hold) · release = shoot"]))}</button></div>
+      <p class="mh-leg">${esc(L(["Drž, dokud není luk napnutý – zadržíš dech a muška se zklidní. Pusť, když zvíře stojí bokem a muška je na komoře (za plecí). Když dojde dech, ruka se roztřese. Na počítači mezerník.",
+        "Hold until fully drawn – you hold your breath. Release when broadside and on the heart. Space on PC."]))}</p>`;
+  } else dole.innerHTML = "";
+  dole.querySelectorAll("[data-drz]").forEach((b) => {
+    b.addEventListener("pointerdown", (e) => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch { /* starší prohlížeč */ } if (LOV2.scena) LOV2.scena.dolu(b.dataset.drz === "1"); });
+    b.addEventListener("pointerup", () => { if (LOV2.scena) LOV2.scena.nahoru(); });
+    b.addEventListener("pointercancel", () => { if (LOV2.scena) LOV2.scena.nahoru(); });
+    b.addEventListener("contextmenu", (e) => e.preventDefault());
+  });
+}
 function miniLov() {
+  if (MINI.st.hunt && MINI.st.hunt.web2) { clearTimeout(MINI.poll); return miniLov2(); }
+  lov2Znic();
   if (nejdeTed(LOV3) || !webglJde()) { LOV3.nejde = LOV3.nejde || Date.now(); miniLovSvg(); return; }
   const a = MINI.st.hunt;
   if (!LOV3.host || !MINI.el.contains(LOV3.host)) {

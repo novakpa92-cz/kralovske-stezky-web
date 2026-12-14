@@ -222,6 +222,14 @@ const Zvuk = (() => {
     odrazeno: ["efekty/mec-stret-1", "efekty/mec-stret-2"], uder: ["efekty/stit", "efekty/mec-stit"], hrom: ["efekty/hrom-1"],
     zvon: ["efekty/zvon-1", "efekty/zvon-2"], kovadlina: ["efekty/kovadlina"], dvere: ["efekty/dvere"],
     kosa: ["efekty/kosa"], seti: ["efekty/seti"], kladivo: ["efekty/kladivo-drevo"],                 // r27: statek
+    // 1.1-31 (Pavel): řemeslné a pracovní minihry — nahrávky z boje a efektů
+    latka: ["boj/latka-1", "boj/latka-2"], nuz: ["boj/nuz-1", "boj/nuz-2"], plech: ["boj/plech-1", "boj/plech-2", "boj/plech-3", "boj/plech-4"],
+    kov: ["boj/kov-1", "boj/kov-2", "boj/kov-3", "boj/kov-4"], drevo: ["boj/drevo-praska", "boj/stitdrevo-1", "boj/stitdrevo-2"],
+    vrzani: ["boj/vrzani"], retez: ["boj/retez"], ohen: ["boj/ohen"], piti: ["boj/piti"], zatka: ["boj/zatka"], sklo: ["boj/sklo2"],
+    nalevani: ["efekty/nalevani"], rez: ["boj/rez-1"], trhani: ["boj/trhani"], kuze: ["boj/kuze"], pisek: ["boj/pisek"], kameni: ["boj/kameni"],
+    cvak: ["boj/cvak-1", "boj/cvak-2", "boj/cvak-3"], tetiva: ["boj/tetiva-1"], svih: ["boj/svih-1", "boj/svih-2", "boj/svih-3", "boj/svih-4"],
+    krok: ["boj/krok-1", "boj/krok-2", "boj/krok-3", "boj/krok-4"], dech: ["boj/dech"], tezky: ["boj/tezky-1", "boj/tezky-2"], mimo: ["boj/vedle-1", "boj/vedle-2"],
+    vrceni: ["boj/vrceni-1", "boj/vrceni-2", "boj/vrceni-3", "boj/vrceni-4"], trefa: ["boj/stitzasah-1", "boj/stitzasah-2"],
     "zvire-slepice": ["efekty/slepice"], "zvire-koza": ["efekty/koza"], "zvire-ovce": ["efekty/ovce"],
     "zvire-prase": ["efekty/prase"], "zvire-krava": ["efekty/krava"],
     // r27-41: sázky v hostinci (kohoutí jáma, u soudku, na pěsti)
@@ -467,5 +475,5 @@ const Zvuk = (() => {
   const state = () => ({ ctx: mctx, deck: decks[deckIdx] && { src: decks[deckIdx].a.src, paused: decks[deckIdx].a.paused, t: decks[deckIdx].a.currentTime }, loops: [...running.keys()], bufs: [...bufs.entries()].filter(([, b]) => b && !(b instanceof Promise)).map(([k]) => k) });
   /** Načte zvuk dopředu (bez přehrání), aby zazněl hned napoprvé. */
   function predem(name) { if (init() && FILE_SFX[name]) FILE_SFX[name].forEach(load); }
-  return { scene, sfx, predem, music, set, setBase, V, state };
+  return { scene, sfx, predem, music, set, setBase, V, state, aktualni: () => want };
 })();
