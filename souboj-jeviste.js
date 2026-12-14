@@ -854,7 +854,7 @@
         pop: strel ? "Střela přes celou bojovou scénu, zdarma. Na nepřítele hned vedle tebe s nevýhodou (hod 2× k20, platí horší)." : `Úder zblízka, zdarma. Dosah ${ja.dosah} ${ja.dosah > 1 ? "pole (ratiště)" : "pole – jen soused"}; když je cesta volná, k nepříteli dojdeš o pole.` });
       { const up = ja.utok_puvodu || { druh: strel ? "mirena" : "silny", jm: strel ? "Mířená střela" : "Silný úder", pop: "", nejde: null, dalka: strel };   // 1.1-12: útok původu
         z.push({ k: up.druh, akce: "heavy", jm: up.jm, sk: "utok", tr: up.dalka || strel ? "p" : "u", cena: ceny.heavy ?? up.cena ?? 3, cil: "nepr", kroky: up.dalka ? 0 : 1,
-          pop: up.pop, nejde: up.nejde }); }
+          pop: up.pop + (up.rust ? " " + up.rust : ""), nejde: up.nejde }); }   // 1.1-32: co útok s úrovní umí navíc
       z.push({ k: "vypad", akce: "quick", jm: "Výpad", sk: "utok", tr: strel ? "p" : "u", cena: ceny.quick ?? 2, cil: "nepr", kroky: strel ? 0 : 2,
         pop: strel ? "Rychlá střela: +2 k zásahu, slabší rána." : "Rozběhne se až o 2 pole k nepříteli a bodne: +2 k zásahu, −2 zranění." });
       (ja.schop || []).forEach((a) => z.push({ k: a.k, akce: "ab-" + a.k, jm: a.jm, sk: a.cil === "nepr" ? "spec" : "podpora", tr: "k", cena: a.cena, cil: a.cil === "nepr" ? "nepr" : "ja", kroky: a.strela || a.cil !== "nepr" ? 0 : 1,

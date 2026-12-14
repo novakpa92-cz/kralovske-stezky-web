@@ -6999,14 +6999,14 @@ html.mobil .kr-lista .btn{flex:1;min-width:0}
 html.hra-plna body{overflow:hidden}
 html.hra-plna #view{position:fixed!important;inset:0;z-index:850;overflow-y:auto!important;max-width:none!important;width:100vw!important;margin:0!important;
   padding:max(10px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))!important;
-  background:radial-gradient(ellipse at 50% 30%,#2a1f16 0%,#0b0705 85%);animation:mo-in .18s ease-out}
+  background:radial-gradient(ellipse at 50% 30%,#2a1f16 0%,#0b0705 85%)}
 html.hra-plna #view>*{max-width:1200px;margin-left:auto;margin-right:auto}
 html.hra-plna #view .scene{max-height:34dvh}
 /* 1.1-31 (Pavel): boj jako samostatné okno přes celou obrazovku, větší ovládání */
 html.boj-jev body{overflow:hidden}
 html.boj-jev .vyp.v2.jev{position:fixed;inset:0;z-index:860;margin:0!important;max-width:none!important;width:100vw;height:100dvh;overflow:auto;
   background:radial-gradient(ellipse at 50% 35%,#24190f 0%,#070504 85%);
-  padding:max(6px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));animation:mo-in .2s ease-out}
+  padding:max(6px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))}
 @media (min-width:900px) and (min-height:600px){
   html.boj-jev .vyp.v2.jev .vscene{width:min(70vw,calc((100dvh - 230px)*16/9))!important;margin:0 auto}
   html.boj-jev .vyp.v2.jev .vyp-akce .jev-ak{width:64px;height:64px;font-size:11px}
@@ -7070,7 +7070,7 @@ html.hra-plna .stul-scena.hry-duel{min-height:0!important;max-height:100dvh!impo
 /* 1.1-31 (Pavel): boj v příběhu (bez bojiště výpravy) také přes celou obrazovku, bez posouvání */
 .kp-boj{position:fixed!important;inset:0!important;z-index:860;margin:0!important;display:flex;flex-direction:column;gap:10px;justify-content:center;
   padding:max(10px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));
-  background:radial-gradient(ellipse at 50% 35%,#2a1d12 0%,#070504 85%);overflow:hidden;animation:mo-in .2s ease-out}
+  background:radial-gradient(ellipse at 50% 35%,#2a1d12 0%,#070504 85%);overflow:hidden}
 .kp-boj .kp-mini-hl{font-size:1.25rem;text-align:center;color:#f2c46d}
 .kp-boj .kp-nepratele{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;flex:1 1 auto;min-height:0;align-items:center}
 .kp-boj .kp-nep{flex:0 1 220px;min-width:120px}
@@ -7097,3 +7097,9 @@ html.hra-plna .stul-scena.hry-duel{min-height:0!important;max-height:100dvh!impo
   .kp-boj .kp-nep-obr{height:min(24dvh,220px)!important}
   .kp-boj .row .btn{min-width:0;flex:1 1 40%}
 }
+
+/* 1.1-32 (Pavel): Ohniště u brány bez zbytečného posouvání — obrázek se přizpůsobí výšce okna */
+html:not(.mobil) .oh-v .scene.live.short{height:clamp(150px,calc(100dvh - 470px),340px)!important;min-height:0!important;max-height:none!important}
+html:not(.mobil) .oh-v .scene.live.short img{height:100%!important}
+.oh-v .dpanel{margin-top:10px}
+.oh-v>p:last-child{margin:8px 0 0}

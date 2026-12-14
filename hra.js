@@ -502,6 +502,14 @@ const CelaObr = {
   const zmena = () => { document.body.classList.toggle("cela", CelaObr.je()); if (b) b.title = CelaObr.je() ? L(["Ukončit celou obrazovku (F)", "Exit fullscreen (F)"]) : L(["Celá obrazovka (F)", "Fullscreen (F)"]); };
   document.addEventListener("fullscreenchange", zmena); document.addEventListener("webkitfullscreenchange", zmena);
   document.addEventListener("keydown", (e) => { if ((e.key === "f" || e.key === "F") && !e.ctrlKey && !e.metaKey && !e.altKey && !/INPUT|TEXTAREA|SELECT/.test((e.target || {}).tagName || "") && !e.target.isContentEditable && !document.querySelector(".mh")) CelaObr.prepni(); });
+  // 1.1-32 (Pavel): klávesové zkratky — I výbava, P postava, O deník, U mazlíček (ne při psaní, v minihře ani v boji)
+  document.addEventListener("keydown", (e) => {
+    const kam = { i: "bag", p: "hero", o: "denik", u: "pet" }[(e.key || "").toLowerCase()];
+    if (!kam || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+    if (/INPUT|TEXTAREA|SELECT/.test((e.target || {}).tagName || "") || (e.target && e.target.isContentEditable)) return;
+    if (!S.me || document.querySelector(".mh, .mo-okno, .modal-bg, dialog[open]") || document.documentElement.classList.contains("boj-jev") || document.documentElement.classList.contains("hra-plna")) return;
+    e.preventDefault(); go(kam);
+  });
 }
 $("#code").addEventListener("input", (e) => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""); });
 document.querySelectorAll("[data-lang]").forEach((b) => b.addEventListener("click", () => setLang(b.dataset.lang)));
@@ -569,7 +577,7 @@ setInterval(() => {
 /** 1.0-1-11: server běží na nové verzi → pruh nahoře „obnov okno“ (stránka má ještě starý kód). */
 const VERZE = { moje: null };
 // 1.1-10 (Pavel 10. 12.: hráč měl ve stránce starý kód z mezipaměti a nikdo mu neřekl, ať obnoví): stránka zná svou verzi
-const KLIENT_BUILD = "2026-12-14-v1.1-31";
+const KLIENT_BUILD = "2026-12-14-v1.1-32";
 const verzeKlic = (b) => (String(b).match(/\d+/g) || []).map(Number);
 const verzeNovejsi = (a, b) => { const x = verzeKlic(a), y = verzeKlic(b); for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0; } return false; };
 function novaVerze(b) {
@@ -3636,6 +3644,12 @@ VIEWS.nemoc = async (view) => {
     box.innerHTML = `${nemocKarta(n)}${text ? `<div class="panel notice">${esc(text)}</div>` : ""}
       <div class="nm-sluzby jeden">${sluzby.map((s) => `<div class="nm-sluzba${s.ok ? "" : " ne"}"><span class="nm-obr">${IMG(s.ik)}</span><div><b>${esc(L(s.jm))}</b><p class="muted small">${esc(L(s.d))}</p></div>
         <button class="btn small primary" data-nm="${s.co}"${s.ok && (s.cena || 0) <= (r.coins || 0) ? "" : ` disabled data-proc="${esc(!s.ok ? L(s.d) : L(["Nemáš dost grošů.", "Not enough coins."]))}"`}>${esc((s.cena || 0) + " gr.")}</button></div>`).join("")}</div>`;
+    // 1.1-32 (Pavel): ranhojič se umí léčit sám — šance roste s Bylinkářstvím a Učeností, jistota to není nikdy
+    if (r.sam && n && n.k !== "plice") box.querySelector(".nm-sluzby").insertAdjacentHTML("beforeend", `<div class="nm-sluzba${r.sam.dnes ? " ne" : ""}"><span class="nm-obr">${IMG("nemoci/lecba-apatykar")}</span><div><b>${esc(L(["Vyléčit se sám (ranhojič)", "Treat yourself (healer)"]))}</b>
+      <p class="muted small">${esc(r.sam.dnes ? L(["Dnes už ses léčil — byliny potřebují čas.", "Already treated yourself today."]) : n.st >= 1 ? L([`Namícháš si lék sám. Šance, že pomůže: asi ${r.sam.sance} %. Roste s Bylinkářstvím a Učeností. Jednou za herní den, zdarma.`, `About ${r.sam.sance} % to help. Once a day.`]) : L(["Něco na tebe leze — zkus to poznat a zahnat, než se to rozjede. Jednou za herní den.", "Try to catch it early. Once a day."]))}</p></div>
+      <button class="btn small primary" data-nmsam="1"${r.sam.dnes ? " disabled" : ""}>${esc(L(["Léčit se", "Treat"]))}</button></div>`);
+    box.querySelectorAll("[data-nmsam]").forEach((b) => b.onclick = async () => { b.disabled = true;
+      try { const x = await call("nemoc_sam", {}); Zvuk.sfx("klik"); kresli(x, x.text); } catch { b.disabled = false; } });
     if ((r.nemocni || []).length || S.me.origin === "apatykar") box.insertAdjacentHTML("beforeend", `<div class="panel"><h3>${esc(L(["Ošetřit nemocné (ranhojič)", "Tend the sick (healer)"]))}</h3>
       <p class="muted small">${esc(L(["Jako ranhojič můžeš nemocnému hráči jednou za herní den přidat +4 k rannímu hodu na uzdravení.", "Once a game day, give a sick player +4 to their recovery roll."]))}</p>
       ${(r.nemocni || []).length ? (r.nemocni || []).map((p) => `<div class="pb-vec"><div><div class="nm">${esc(p.name)}</div><div class="meta">${esc(p.jm + (p.st >= 2 ? L([" · upoutaný na lůžko", " · bedridden"]) : ""))}</div></div>
@@ -8805,9 +8819,9 @@ VIEWS.ohniste = async (view) => {
       ok.uklid = () => hra.znic();
     });
   };
-  view.replaceChildren(h(`${sceneHead(obr, L(["Ohniště u brány", "Campfire by the gate"]), L(["Strážný: „Přilož si, ale ať nám nevyhoří brána.“", "Guard: \"Help yourself, just don't burn the gate down.\""]))}
+  view.replaceChildren(h(`<div class="oh-v">${sceneHead(obr, L(["Ohniště u brány", "Campfire by the gate"]), L(["Strážný: „Přilož si, ale ať nám nevyhoří brána.“", "Guard: \"Help yourself, just don't burn the gate down.\""]), true)}
     <div class="dpanel"><div class="oh-box"><p class="muted">…</p></div><div class="oh-hra" hidden></div></div>
-    <p><button class="btn" id="pback">← ${esc(t("back"))}</button></p>`));
+    <p><button class="btn" id="pback">← ${esc(t("back"))}</button></p></div>`));
   mountLive(view);
   $("#pback").onclick = () => go("misto/brana");
   try { kresli(await call("ohniste", {})); } catch {}
@@ -9904,7 +9918,13 @@ function jevVejdi() {
   const r = vs.getBoundingClientRect(), t = telo.getBoundingClientRect();
   if (!naVysku && t.top < r.bottom - 10) { vs.style.removeProperty("width"); vs.style.removeProperty("aspect-ratio"); if (JEV.scena) JEV.scena.pomer(.5625); return; }   // telefon na šířku: panel vedle jeviště
   const nad = r.top + scrollY, mezera = Math.max(0, t.top - r.bottom), rodic = vs.parentElement.clientWidth;
-  const obsah = [...telo.children].filter((e) => e.offsetParent).reduce((a, e) => a + e.offsetHeight, 0) + 6 * Math.max(0, telo.children.length - 1);   // telo může být natažené – počítá se jen obsah
+  let obsah = [...telo.children].filter((e) => e.offsetParent).reduce((a, e) => a + e.offsetHeight, 0) + 6 * Math.max(0, telo.children.length - 1);   // telo může být natažené – počítá se jen obsah
+  // 1.1-32 (Pavel: „musí to pořád měnit velikost, je to rušivé“): místo pod jevištěm se pamatuje největší (s tlačítky),
+  // takže když se tlačítka na chvíli schovají („Probíhá tah…“), jeviště se nezvětší a pak zase nezmenší
+  { const kl = "jev-obsah-" + innerWidth + "x" + innerHeight;
+    const drive = JEV.obsahKl === kl ? JEV.obsahMax : +(store.get(kl) || 0);
+    if (obsah > drive) { try { store.set(kl, String(obsah)); } catch { /* bez úložiště */ } }
+    obsah = Math.max(obsah, drive || 0); JEV.obsahKl = kl; JEV.obsahMax = obsah; }
   let vyska = innerHeight - nad - mezera - obsah - 18;
   if (naVysku) {   // 1.0-3-109 (Pavel: jeviště jednou normální, jednou přes tlačítka): během boje se jeviště jen zmenšuje – když na chvíli chybí panely, nenaroste
     const kl = innerWidth + "x" + innerHeight;
