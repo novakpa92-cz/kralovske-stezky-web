@@ -797,8 +797,10 @@
     async function prehraj(a) {
       if (!a || !a.ev || a.seq === seq) return;
       seq = a.seq; anim = true; hrac = false; vybrano = null; kresliMenu();
+      window.JEVISTE_HRAJE = (window.JEVISTE_HRAJE || 0) + 1;   // 1.1-35 (Pavel): zprávy (např. o prohře) počkají, až boj doběhne
       try { for (const ev of a.ev) { if (!zivy) break; await prehrajKrok(ev); await sleep(220); } }
       catch (err) { console.warn("Jeviště: krok animace", err); }
+      finally { setTimeout(() => { window.JEVISTE_HRAJE = Math.max(0, (window.JEVISTE_HRAJE || 1) - 1); }, 2600); }
       // 1.1-0 (Pavel): po posledním tahu nápis Vítězství / Prohra
       const nep = U.filter((u) => u.strana === "n"), druz = U.filter((u) => u.strana === "d" && !u.pet);
       if (zivy && !TITUL && nep.length && nep.every((u) => u.mrtvy)) { titul("Vítězství", "Bojiště patří vám", "vyhra"); await sleep(2300); }

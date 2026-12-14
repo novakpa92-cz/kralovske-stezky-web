@@ -608,7 +608,7 @@ setInterval(() => {
 /** 1.0-1-11: server běží na nové verzi → pruh nahoře „obnov okno“ (stránka má ještě starý kód). */
 const VERZE = { moje: null };
 // 1.1-10 (Pavel 10. 12.: hráč měl ve stránce starý kód z mezipaměti a nikdo mu neřekl, ať obnoví): stránka zná svou verzi
-const KLIENT_BUILD = "2026-12-14-v1.1-34";
+const KLIENT_BUILD = "2026-12-14-v1.1-35";
 const verzeKlic = (b) => (String(b).match(/\d+/g) || []).map(Number);
 const verzeNovejsi = (a, b) => { const x = verzeKlic(a), y = verzeKlic(b); for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0; } return false; };
 function novaVerze(b) {
@@ -695,11 +695,11 @@ function vzkazyUkaz(seznam) {
   call("vzkazy_precteno", {}, true).catch(() => {});
   nove.filter((v) => !v.nadpis).forEach((v, i) => setTimeout(() => toast(noEmoji(v.text)), 400 + i * 300));
   VZK.fronta.push(...nove.filter((v) => v.nadpis));
-  vzkazOkno();
+  setTimeout(vzkazOkno, 400);   // 1.1-35: nejdřív ať se rozběhne dohrávka boje (drawRaid), pak teprve okno
 }
 function vzkazOkno() {
   if (!VZK.fronta.length || document.querySelector(".vzk-obal")) return;
-  if (JEV.dohrava) { setTimeout(vzkazOkno, 600); return; }   // 1.1-8: okno počká, až se dohraje konec boje
+  if (JEV.dohrava || (window.JEVISTE_HRAJE || 0) > 0) { setTimeout(vzkazOkno, 600); return; }   // 1.1-8/1.1-35: okno počká, až se dohraje boj (i nápis Prohra)
   const v = VZK.fronta.shift();
   const o = document.createElement("div");
   o.className = "rekap-obal vysv-obal vzk-obal";
@@ -10278,6 +10278,8 @@ function drawRaid(view) {
     sc0.prehraj(st.vpad_anim).then(() => new Promise((ok) => setTimeout(ok, 900))).finally(() => { JEV.dohrava = false; jevKonec(); RAID.st = null; go("vpad"); });
     return;
   }
+  if (m && m.status === "active") RAID.melAktivni = true;    // 1.1-35 (Pavel): po konci výpravy hned pergamen s rekapitulací (ne až v hospodě)
+  else if (!m && RAID.melAktivni) { RAID.melAktivni = false; call("me", {}, true).then((x) => { if (x && x.name) setMe(x); }).catch(() => {}); }
   const sc = raidScene(m);
   if (!m || m.phase !== "combat") jevKonec();
   if (!m || !m.stret) stretKonec();
@@ -13034,10 +13036,12 @@ VIEWS.kraj = async (view) => {
       if (si) {                                           // situace na cestě: cesta stojí, dokud hráč nevybere
         box.innerHTML = `${hl}<div class="kr-sit"><img src="${IMG_BASE}${si.obr}${maly ? "-m" : ""}.webp" alt="">
           <div class="kr-info"><h3>${esc(si.n)}</h3><p>${esc(si.t)}</p>
-          <div class="kr-volby">${si.volby.map((v) => `<button class="btn" data-volba="${v.k}">${esc(v.n)}</button>`).join("")}</div></div></div>`;
+          <div class="kr-volby">${si.volby.map((v) => `<button class="btn" data-volba="${v.k}"${v.jm ? ` data-jm="${esc(v.jm)}"` : ""}>${esc(v.n)}</button>`).join("")}</div></div></div>`;
         box.querySelectorAll("[data-volba]").forEach((x) => x.onclick = async () => {
           Zvuk.sfx("klik"); box.querySelectorAll("[data-volba]").forEach((y) => y.disabled = true);
-          try { const r = await call("kraj_volba", { volba: x.dataset.volba }); KRAJ.st = r; KRAJ.vysl = r.vysledek || ""; if (r.me) setMe(r.me); render(); }
+          try { const r = await call("kraj_volba", { volba: x.dataset.volba }); KRAJ.st = r; KRAJ.vysl = r.vysledek === "obchod" ? "" : r.vysledek || ""; if (r.me) setMe(r.me);
+            if (r.vysledek === "obchod" && x.dataset.jm) { POSTA.tab = "napsat"; POSTA.napsat = { komu: x.dataset.jm, pril: "nab" }; go("posta"); return; }   // 1.1-35: obchod při setkání
+            render(); }
           catch { box.querySelectorAll("[data-volba]").forEach((y) => y.disabled = false); }
         });
         return stav();
@@ -13092,9 +13096,12 @@ VIEWS.kraj = async (view) => {
   // 1.1-34 (Pavel): pocestní v dohledu – obnova polohy každých 6 s
   clearInterval(KRAJ.htimer);
   KRAJ.htimer = setInterval(async () => {
-    if (S.tab !== "kraj" || document.hidden) { if (S.tab !== "kraj") clearInterval(KRAJ.htimer); return; }
+    const naMape = () => !!document.querySelector("#view .kr-mapa");   // 1.1-35: na cestě je mapa i pod záložkou Město
+    if (!naMape() || document.hidden) { if (!naMape()) clearInterval(KRAJ.htimer); return; }
     let r; try { r = await call("kraj", {}, true); } catch { return; }
-    if (S.tab !== "kraj" || !KRAJ.st) return;
+    if (!naMape() || !KRAJ.st) return;
+    if (r.cesta && r.cesta.situace && !(KRAJ.st.cesta || {}).situace) {   // 1.1-35: potkali jste se – cesta se zastavila
+      r._prij = Date.now() / 1000; KRAJ.st = r; KRAJ.vysl = ""; Zvuk.sfx("klik"); render(); return; }
     const pred = JSON.stringify([(KRAJ.st.hraci || []).filter((x) => x.blizko).map((x) => x.uid), KRAJ.st.pozvanka && KRAJ.st.pozvanka.od, KRAJ.st.v_druzine]);
     KRAJ.st.hraci = r.hraci; KRAJ.st.pozvanka = r.pozvanka; KRAJ.st.v_druzine = r.v_druzine;
     const hr = view.querySelector(".kr-hraci"); if (hr) hr.innerHTML = krHraciHtml(r.hraci);
