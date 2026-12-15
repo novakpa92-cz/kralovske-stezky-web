@@ -624,7 +624,7 @@ setInterval(() => {
 /** 1.0-1-11: server běží na nové verzi → pruh nahoře „obnov okno“ (stránka má ještě starý kód). */
 const VERZE = { moje: null };
 // 1.1-10 (Pavel 10. 12.: hráč měl ve stránce starý kód z mezipaměti a nikdo mu neřekl, ať obnoví): stránka zná svou verzi
-const KLIENT_BUILD = "2026-12-15-v1.1-48";
+const KLIENT_BUILD = "2026-12-15-v1.1-49";
 const verzeKlic = (b) => (String(b).match(/\d+/g) || []).map(Number);
 const verzeNovejsi = (a, b) => { const x = verzeKlic(a), y = verzeKlic(b); for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0; } return false; };
 function novaVerze(b) {
@@ -3856,7 +3856,7 @@ VIEWS.nemoc = async (view) => {
       { co: "studena", ik: "nemoci/lecba-lazen", jm: ["Studená koupel", "Cold plunge"], d: [`Vyžene opici: opilost −30 %. Jednou denně.${r.opilost ? " Teď máš " + r.opilost + " %." : ""}${r.studena_dnes ? " Dnes už jsi byl." : ""}`, "Sobers you up: −30 % drunkenness. Once a day."], cena: ceny.studena, ok: (r.opilost || 0) >= 1 && !r.studena_dnes },   // 1.0-3-38
     ];
     const box = view.querySelector("#nemoc-telo");
-    box.innerHTML = `${nemocKarta(n)}${text ? `<div class="panel notice${vyslTrida(r.ok)}">${esc(text)}</div>` : ""}
+    box.innerHTML = `${nemocKarta(n)}${text ? `<div class="panel notice${vyslTrida(r.vysl)}">${esc(text)}</div>` : ""}
       <div class="nm-sluzby jeden">${sluzby.map((s) => `<div class="nm-sluzba${s.ok ? "" : " ne"}"><span class="nm-obr">${IMG(s.ik)}</span><div><b>${esc(L(s.jm))}</b><p class="muted small">${esc(L(s.d))}</p></div>
         <button class="btn small primary" data-nm="${s.co}"${s.ok && (s.cena || 0) <= (r.coins || 0) ? "" : ` disabled data-proc="${esc(!s.ok ? L(s.d) : L(["Nemáš dost grošů.", "Not enough coins."]))}"`}>${esc((s.cena || 0) + " gr.")}</button></div>`).join("")}</div>`;
     // 1.1-32 (Pavel): ranhojič se umí léčit sám — šance roste s Bylinkářstvím a Učeností, jistota to není nikdy
@@ -3907,8 +3907,8 @@ VIEWS.dul = async (view) => {
     box.querySelectorAll("[data-go]").forEach((b) => b.onclick = () => go(b.dataset.go));
     box.querySelectorAll("[data-dul]").forEach((b) => b.onclick = async () => { b.disabled = true;
       if (b.dataset.dul === "dul_tezit") { dulSichta(box, kresli, r); return; }   // 1.1-30 (Pavel): šichta jako hledání žíly
-      if (b.dataset.dul === "dul_preskocit") { try { const y = await call("dul_tezit", {}); Zvuk.sfx(y.ok === false ? "odrazeno" : "mince"); kresli(y, y.text, y.ok); } catch { b.disabled = false; kresli(r); } return; }
-      try { const x = await call(b.dataset.dul, {}); Zvuk.sfx(x.ok === false ? "odrazeno" : "mince"); kresli(x, x.text, x.ok); } catch { b.disabled = false; kresli(r); } });
+      if (b.dataset.dul === "dul_preskocit") { try { const y = await call("dul_tezit", {}); Zvuk.sfx(y.vysl === false ? "odrazeno" : "mince"); kresli(y, y.text, y.vysl); } catch { b.disabled = false; kresli(r); } return; }
+      try { const x = await call(b.dataset.dul, {}); Zvuk.sfx(x.vysl === false ? "odrazeno" : "mince"); kresli(x, x.text, x.vysl); } catch { b.disabled = false; kresli(r); } });
   };
   view.replaceChildren(h(`${sceneHead(radnice ? "mesto-radnice" : "mesto-dul", radnice ? L(["Radnice — horní povolení", "Town hall — mining permit"]) : L(["Stříbrný důl", "Silver mine"]),
       radnice ? L(["Písař: „Do štoly jen s pečetí města. Šedesát grošů a máš týden.“", "\"Sixty groschen and the shaft is yours for a week.\""]) : L(["Havíř: „Zdař Bůh! Bez listiny z radnice tě dovnitř nepustím.“", "\"Good luck below! Not without a permit.\""]), true)}
@@ -3997,7 +3997,7 @@ const DUL = { hra: null };
 function dulZnic() { try { if (DUL.hra) DUL.hra.znic(); DUL.hra = null; } catch { /* nic */ } }
 async function dulSichta(box, kresli, r) {
   const d = r.dul || {};
-  const obnov = (vysl) => (vysl && vysl.dul ? kresli({ ...r, dul: vysl.dul, coins: vysl.coins }, vysl.text, vysl.ok) : call("dul", {}).then((y) => kresli(y)).catch(() => kresli(r)));
+  const obnov = (vysl) => (vysl && vysl.dul ? kresli({ ...r, dul: vysl.dul, coins: vysl.coins }, vysl.text, vysl.vysl) : call("dul", {}).then((y) => kresli(y)).catch(() => kresli(r)));
   let st; try { st = await call("dul_sichta", {}); } catch { kresli(r); return; }
   if (!window.KSDul) { try { await nactiSkript("minihra-dul.js"); } catch { /* níž */ } }
   if (!window.KSDul) { kresli(r); return; }
