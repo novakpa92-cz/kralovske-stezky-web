@@ -7230,3 +7230,17 @@ html.hra-plna .stul-scena:not(.hry-duel)>:not(.stage):not(.stul){position:relati
 @keyframes krBitka{0%,100%{transform:rotate(-8deg)}50%{transform:rotate(8deg) scale(1.08)}}
 .kr-bitka-karta{border-color:#9a1c12}
 .kr-kresba{position:absolute;z-index:0;pointer-events:none}
+
+/* 1.1-40: dělení kořisti po střetu u cesty */
+.korist { max-width: 560px; max-height: 88vh; overflow: auto; }
+.korist-gr { display: flex; align-items: center; gap: 8px; justify-content: center; font-weight: 600; }
+.korist-gr .icon, .korist-seznam .icon { width: 36px; height: 36px; flex: none; }
+.korist-seznam { list-style: none; margin: 10px 0; padding: 0; display: grid; gap: 6px; }
+.korist-seznam li, .korist-seznam label { display: flex; align-items: center; gap: 10px; }
+.korist-seznam li { padding: 6px 8px; border: 1px solid rgba(90, 60, 20, .25); border-radius: 6px; background: rgba(255, 245, 220, .35); }
+.korist-seznam b { flex: 1; text-align: left; }
+.korist-seznam label { width: 100%; cursor: pointer; }
+.korist-seznam input { width: 20px; height: 20px; accent-color: #7a3b16; }
+.korist-chci { font-size: .9em; }
+.korist-seznam span small { opacity: .75; }
+.korist-seznam b { color: #3a2410; }

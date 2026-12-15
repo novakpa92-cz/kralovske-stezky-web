@@ -200,7 +200,7 @@ const KP_LIDE = {   // portréty lidí z příběhu (jméno tučně v textu → 
   "Benedikt": "kampan/kp-npc-benedikt",
   // 1.1-11: kapitola 4 Obvinění
   "Lukáš": "kampan/kp-npc-lukas", "Hrnčíř": "kampan/kp-npc-hrncir", "Kunc": "bytosti/boss-kunc", "Imre": "bytosti/boss-hejtman-imre" };
-function kpPortret(jm, cls = "") { const o = KP_LIDE[jm]; return o ? `<span class="kp-portret ${cls}"><img alt="" src="${IMG_BASE}${o}-m.webp" onerror="this.parentNode.remove()"><b>${esc(jm.replace(/ z Míšně$/, "").replace(/^Ulricha$/, "Ulrich"))}</b></span>` : ""; }
+function kpPortret(jm, cls = "") { const o = KP_LIDE[jm]; return o ? `<span class="kp-portret ${cls}"><img alt="" src="${IMG_BASE}${o}-m.webp" data-pryc-pri-chybe><b>${esc(jm.replace(/ z Míšně$/, "").replace(/^Ulricha$/, "Ulrich"))}</b></span>` : ""; }
 function kpLide(R) {      // kdo je ve scéně: jména tučně v posledním kroku deníku
   const posl = (R.log || []).slice(-3).map((x) => x.t || "").join(" ");
   const jm = [...new Set([...posl.matchAll(/\*\*([^*]+)\*\*/g)].map((m) => m[1]).filter((n) => KP_LIDE[n]))].slice(0, 3);

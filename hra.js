@@ -608,7 +608,7 @@ setInterval(() => {
 /** 1.0-1-11: server běží na nové verzi → pruh nahoře „obnov okno“ (stránka má ještě starý kód). */
 const VERZE = { moje: null };
 // 1.1-10 (Pavel 10. 12.: hráč měl ve stránce starý kód z mezipaměti a nikdo mu neřekl, ať obnoví): stránka zná svou verzi
-const KLIENT_BUILD = "2026-12-15-v1.1-39";
+const KLIENT_BUILD = "2026-12-15-v1.1-40";
 const verzeKlic = (b) => (String(b).match(/\d+/g) || []).map(Number);
 const verzeNovejsi = (a, b) => { const x = verzeKlic(a), y = verzeKlic(b); for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0; } return false; };
 function novaVerze(b) {
@@ -1242,7 +1242,7 @@ async function ctiKnihu(nazev) {
   const kresli = () => {
     o.innerHTML = `<div class="kniha vyp-pergamen" role="dialog" aria-label="${esc(r.nazev)}">
       ${n === 0 && (r.pozn || []).length ? `<div class="kn-pozn">${r.pozn.map((x) => `<p>${dmdInline(noEmoji(String(x)).replace(/^-#\s*/, ""))}</p>`).join("")}</div>` : ""}
-      <div class="kn-text">${(r.ilustrace || {})[n] ? `<figure class="kn-obr"><img alt="" src="${IMG_BASE}${r.ilustrace[n]}${jeMobil() ? "-m" : ""}.webp" onerror="this.closest('figure').remove()"></figure>` : ""}${dmd(strany[n])}</div>
+      <div class="kn-text">${(r.ilustrace || {})[n] ? `<figure class="kn-obr"><img alt="" src="${IMG_BASE}${r.ilustrace[n]}${jeMobil() ? "-m" : ""}.webp" data-pryc-pri-chybe></figure>` : ""}${dmd(strany[n])}</div>
       <div class="kn-dole">${strany.length > 1 ? `<button class="btn small" data-kn="-1"${n === 0 ? " disabled" : ""}>← ${esc(L(["Předchozí", "Previous"]))}</button>
         <span class="kn-str">${esc(L(["strana ", "page "]) + (n + 1) + " / " + strany.length)}</span>
         <button class="btn small${n < strany.length - 1 ? " primary" : ""}" data-kn="1"${n >= strany.length - 1 ? " disabled" : ""}>${esc(L(["Další", "Next"]))} →</button>` : "<span></span>"}
@@ -5883,7 +5883,7 @@ VIEWS.vpad = async (view) => {
       <section class="panel vpad-stav"><div class="vpad-odpocet"><small>${esc(V.bezi ? L(["Hora padne za", "The town falls in"]) : L(["Hora padla", "The town has fallen"]))}</small><b>${esc(V.bezi ? vpadCas(V.zbyva_s) : "")}</b></div>
         <div class="vpad-zasluhy"><b>${V.body}</b><span>/ ${V.max} ${esc(L(["bodů", "points"]))}</span></div>
         <p class="vpad-vyh">${esc(L(["Nová postava začne s: ", "Your new character starts with: "]))}<em>${esc(V.vyhoda)}</em></p>
-        <div class="vpad-odznak${V.odznak ? " ma" : ""}"><img src="${IMG_BASE}odznaky/obrance-hory-1403.webp" alt="" onerror="this.style.visibility='hidden'"><span><b>${esc(V.odznak_jm)}</b>
+        <div class="vpad-odznak${V.odznak ? " ma" : ""}"><img src="${IMG_BASE}odznaky/obrance-hory-1403.webp" alt="" data-skryt-pri-chybe><span><b>${esc(V.odznak_jm)}</b>
           <small>${esc(V.odznak ? L(["Získáno. Přejde i na novou postavu – už ho nikdo jiný nezíská.", "Earned. It carries over to your new character."]) : L([`Limitovaný odznak – jen za tenhle vpád. Získáš ho od ${V.odznak_body} bodů.`, `Limited badge – from ${V.odznak_body} points.`]))}</small></span></div>
         <h4>${esc(L(["Body a výhody", "Points and rewards"]))}</h4>
         <ul class="vpad-stupne"><li class="${V.body === 0 ? "on" : ""}"><b>0</b>${esc(L(["útěcha: 30 gr. a pamětní groš", "consolation"]))}</li>${V.prahy.map(([p, txt], k) => { const dal = V.prahy[k + 1];
@@ -5897,7 +5897,7 @@ VIEWS.vpad = async (view) => {
           ${k.stav === "bezi" && V.dary_druh ? `<div class="vk-dary"><h4>${esc(V.dary_druh === "sypka" ? L(["Odevzdat do sýpky", "Give to the granary"]) : V.dary_druh === "spital" ? L(["Odevzdat do špitálu", "Give to the hospital"]) : L(["Odevzdat do zbrojnice", "Give to the armoury"]))}</h4>
             <div class="items">${V.dary.length ? V.dary.map(dar).join("") : `<div class="empty">${esc(V.dary_druh === "sypka" ? L(["U sebe nemáš jídlo, pití ani suroviny.", "Nothing to give."]) : V.dary_druh === "spital" ? L(["U sebe nemáš léky, masti, odvary, obvazy ani byliny.", "No remedies to give."]) : L(["U sebe nemáš volnou zbraň, zbroj, přilbu ani štít za 20 gr. a víc (nasazené se nepočítají).", "No spare arms."]))}</div>`}</div></div>` : ""}
           ${k.stav === "bezi" && !V.dary_druh && HB && HB.druh ? `<div class="vk-hradby"><p>${esc(HB.popis)}</p>${HB.muze ? "" : `<small class="muted">${esc(HB.proc)}</small>`}
-            <div class="vh-useky">${(HB.useky || []).map((u) => `<div class="vh-usek${u.prorazeno ? " prorazeno" : ""}"><img src="${IMG_BASE}${u.obr}-m.webp" alt="" loading="lazy" onerror="this.style.visibility='hidden'">
+            <div class="vh-useky">${(HB.useky || []).map((u) => `<div class="vh-usek${u.prorazeno ? " prorazeno" : ""}"><img src="${IMG_BASE}${u.obr}-m.webp" alt="" loading="lazy" data-skryt-pri-chybe>
               <div class="vh-tx"><b>${esc(u.jm)}</b><small>${esc(u.popis)}</small>
                 <i class="vh-bar" title="${esc(L(["Síla obléhatelů", "Besiegers' strength"]))}"><b style="width:${Math.round(100 * u.sila / Math.max(1, u.max))}%"></b></i>
                 <small class="vh-st">${esc(u.prorazeno ? L(["✓ Proraženo – úsek je volný do konce kapitoly", "✓ Broken through"]) : L([`Obléhatelé: ${u.sila}/${u.max} · bránilo ${u.obranci} · tvých ${u.moje}`, `Besiegers ${u.sila}/${u.max}`]))}</small></div>
@@ -9455,7 +9455,7 @@ VIEWS.obchod = async (view) => {
   const grain = shopId === "Mlynář" ? ((data.mine || []).find((i) => i.id === "Obilí") || {}).count || 0 : 0;
   box.replaceChildren(h(`${shopId === "Mlynář" ? `<div class="panel notice" style="margin-bottom:12px">⚙️ ${esc(L(["Mlynář ti semele obilí na mouku za 1 groš za pytel.", "The miller grinds your grain into flour for 1 groschen a sack."]))}
       <button class="btn small primary" id="mill"${grain ? "" : " disabled"}>${esc(L(["Semlít obilí", "Grind grain"]))}${grain ? ` (${grain}×)` : ""}</button></div>` : ""}
-    <div class="panel truhla-stav obchod-stav"><div class="ob-podobizna">${u.npc ? `<img src="${IMG_BASE}bytosti/${u.npc}-m.webp" alt="" loading="lazy" onerror="this.onerror=null;this.src='${IMG_BASE}${u.img}-m.webp'">` : IMG(u.img)}</div><div class="ts-info"><b>${esc(u.jm ? L(u.jm) : data.name)}</b>${u.say && L(u.say) ? `<i class="ob-rec">${esc(L(u.say))}</i>` : ""}
+    <div class="panel truhla-stav obchod-stav"><div class="ob-podobizna">${u.npc ? `<img src="${IMG_BASE}bytosti/${u.npc}-m.webp" alt="" loading="lazy" data-nahrada="${IMG_BASE}${u.img}-m.webp">` : IMG(u.img)}</div><div class="ts-info"><b>${esc(u.jm ? L(u.jm) : data.name)}</b>${u.say && L(u.say) ? `<i class="ob-rec">${esc(L(u.say))}</i>` : ""}
       <span>${esc(L(["Měšec: ", "Purse: "]) + t("coins", S.me.coins))}</span>${data.pokladna != null ? `<span class="dim">${esc(L(["Na výkup má ", "Buying budget "]) + t("coins", data.pokladna))}</span>` : ""}${data.smuggler ? `<span class="dim">${esc(data.night ? L(["Každou noc jiné zboží · vykupuje jen cennosti a trofeje", "New goods every night · buys only valuables and trophies"]) : L([`Pašerák tu není — přijde v noci (21–5), asi za ${Math.floor(data.opens_min / 60)} h ${data.opens_min % 60} min.`, "The smuggler comes at night (9 pm–5 am)."]))}</span>` : `<span class="dim">🔄 ${esc(t("restock", left))}</span>`}</div>
       ${data.vztah ? `<div class="ob-vztah ${esc(data.vztah.st)}" title="${esc(L(["Deník → Vztahy → Lidé ve městě", "Journal → Relationships"]))}"><small>${esc(L(["Vztah k tobě", "Attitude to you"]))}</small>
         <b>${esc(data.vztah.jm + (data.vztah.zap ? " 🔒" : ""))}</b><span class="li-body ob-hodn ${esc(data.vztah.st)}" data-hodn="${esc(L(["Vztah ", "Attitude "]) + ((data.vztah.b || 0) > 0 ? "+" : "") + (data.vztah.b || 0) + L([" (od −100 do +100)", " (−100 to +100)"]))}"><i style="left:50%;width:${Math.abs(data.vztah.b || 0) / 2}%;${(data.vztah.b || 0) < 0 ? "transform:translateX(-100%)" : ""}"></i></span><em>${esc(data.vztah.txt)}</em>${data.vztah.souper ? `<em class="ob-souper">⚔️ ${esc(data.vztah.souper)}</em>` : ""}${data.vztah.dalsi && !data.vztah.zap ? `<em class="dim">${esc(L([`do stupně ${data.vztah.dalsi.jm} chybí ${data.vztah.dalsi.chybi}`, `${data.vztah.dalsi.chybi} to ${data.vztah.dalsi.jm}`]))}</em>` : ""}</div>` : ""}
@@ -10101,6 +10101,11 @@ function jevLogHtml(m) {
   return log.map((t) => `<p>${esc(t)}</p>`).join("");
 }
 function jevNaTahuHtml(m) {
+  if (m.stret) {                                                  // 1.1-40: střet hráčů – obě strany volí naráz, pořadí úderů dá iniciativa
+    const S_ = m.stret, ja = (S_.my || []).find((x) => x.id === m.me) || {}, st = ja.stamina || [], ceka = (S_.acted || []).includes(m.me);
+    return `<h3>${esc(ceka ? L(["Čekáš, až vyberou ostatní…", "Waiting for the others…"]) : ja.health > 0 ? L(["Vyber akci – obě strany volí naráz", "Pick an action – both sides choose at once"]) : L(["Ležíš na zemi…", "You are down…"]))}</h3>
+      <p class="mut">${esc(L(["Kolo ", "Round "]))}${S_.round || 1} · ${esc(L(["pořadí úderů určuje iniciativa", "initiative sets the order"]))}${ja.max_health ? ` · ${esc(L(["životy ", "HP "]))}${ja.health}/${ja.max_health}` : ""}${st.length ? ` · ⚡ ${st[0]}/${st[1]}` : ""}</p>`;
+  }
   const p = (m.members || []).find((x) => x.id === m.turn);
   if (!p) return `<h3>${esc(L(["Tah nepřítele…", "Enemy turn…"]))}</h3>`;
   const zbr = ((p.postava && p.postava.equipped) || []).find((x) => x.slot === "zbraň");
@@ -13099,7 +13104,7 @@ VIEWS.kraj = async (view) => {
       ${body.filter((b) => KRAJ_KRESBA.includes(b.id)).map((b) => `<img class="kr-kresba" src="${src(b.id)}" style="left:${b.x}%;top:${b.y}%;width:${b.w}%;height:${b.h}%" alt="">`).join("")}
       ${body.map((b) => `<img class="msc-vr${b.tady && !cesta ? " ma kr-tady" : ""}" data-bod="${b.i}" crossorigin="anonymous" src="${src(b.id)}" style="left:${b.x}%;top:${b.y}%;width:${b.w}%;height:${b.h}%" alt="">`).join("")}
       ${body.map((b) => `<span class="msc-jm" data-jm="${b.i}" style="left:${Math.min(90, Math.max(10, b.x + b.w / 2))}%;top:${Math.max(8, b.y)}%">${esc(b.n)}</span>`).join("")}
-      ${cesta ? `<div class="kr-fig z-${cesta.zpusob}" style="left:${cesta.x}%;top:${cesta.y}%"><img src="${IMG_BASE}kraj/fig-${cesta.zpusob}${maly ? "-m" : ""}.webp" alt="" onerror="this.replaceWith(Object.assign(document.createElement('b'),{textContent:'${KR_IK[cesta.zpusob] || "🚶"}'}))"></div>` : ""}
+      ${cesta ? `<div class="kr-fig z-${cesta.zpusob}" style="left:${cesta.x}%;top:${cesta.y}%"><img src="${IMG_BASE}kraj/fig-${cesta.zpusob}${maly ? "-m" : ""}.webp" alt="" data-skryt-pri-chybe></div>` : ""}
       ${Object.entries({ ...(st.vliv || {}), ...(st.panstvi || {}) }).filter(([, v]) => v.drzi || v.obleh).map(([kk, v]) => { const r = KRAJ_VR[kk]; return r ? `<span class="kr-prapor${v.obleh ? " obleh" : ""}" style="left:${r.x + r.w / 2}%;top:${r.y + 1}%">${v.obleh ? "⚔️ " : "🚩 "}${esc(v.zk || v.drzi || L(["obléhání", "siege"]))}</span>` : ""; }).join("")}
       ${cih ? `<div class="kr-fig z-pesky kr-cihac" style="left:${cih.bod[0]}%;top:${cih.bod[1]}%"><img src="${src("fig-pesky")}" alt=""></div>` : ""}
       ${krDoupeHtml(st.doupe)}
@@ -13151,11 +13156,12 @@ VIEWS.kraj = async (view) => {
           <div class="kr-info"><h3>${esc(si.n)}</h3><p>${esc(si.t)}</p>
           <div class="kr-volby">${si.volby.map((v) => `<button class="btn" data-volba="${v.k}"${v.jm ? ` data-jm="${esc(v.jm)}"` : ""}>${esc(v.n)}</button>`).join("")}</div></div></div>`;
         box.querySelectorAll("[data-volba]").forEach((x) => x.onclick = async () => {
-          if (x.dataset.volba === "boj" && si.bitka) { go(String(si.bitka).startsWith("d") ? "hraci" : "vyprava"); return; }   // 1.1-38: bojiště / souboj
+          if (x.dataset.volba === "boj" && si.bitka) { go(String(si.bitka).startsWith("d") ? "hraci" : "vyprava"); return; }   // 1.1-40: střet hráčů (b…) taky výprava   // 1.1-38: bojiště / souboj
           if (x.dataset.volba === "napadnout" && !confirm(L(["Opravdu se s ním porvat? Napadnout poctivého pocestného je zločin.", "Really attack?"]))) return;   // 1.1-38
           Zvuk.sfx("klik"); box.querySelectorAll("[data-volba]").forEach((y) => y.disabled = true);
           try { const r = await call("kraj_volba", { volba: x.dataset.volba }); KRAJ.st = r; KRAJ.vysl = r.vysledek === "obchod" ? "" : r.vysledek || ""; if (r.me) setMe(r.me);
             if (r.vysledek === "obchod" && x.dataset.jm) { POSTA.tab = "napsat"; POSTA.napsat = { komu: x.dataset.jm, pril: "nab" }; go("posta"); return; }   // 1.1-35: obchod při setkání
+            if (x.dataset.volba === "napadnout" && /Střet u cesty/.test(r.vysledek || "")) { go("vyprava"); return; }   // 1.1-40
             render(); }
           catch { box.querySelectorAll("[data-volba]").forEach((y) => y.disabled = false); }
         });
@@ -13208,6 +13214,7 @@ VIEWS.kraj = async (view) => {
       if (zb <= 0) { clearInterval(KRAJ.timer); KRAJ.znovu = true; call("kraj", {}).then((r) => { if (r.me) setMe(r.me); }).catch(() => {}).finally(() => go("mesto")); } };
     tik(); KRAJ.timer = setInterval(tik, 1000);
   }
+  krKorist(st.korist);                                    // 1.1-40: dělení kořisti po vyhraném střetu
   // 1.1-34 (Pavel): pocestní v dohledu – obnova polohy každých 6 s
   clearInterval(KRAJ.htimer);
   KRAJ.htimer = setInterval(async () => {
@@ -13227,6 +13234,7 @@ VIEWS.kraj = async (view) => {
     { const U = ((r.doupe || {}).utok || {}).utok; if (U && U.ja && U.boj && !U.ja_vudce) { go("vyprava"); return; } }   // 1.1-38: družina vyrazila na doupě
     const dPred = JSON.stringify(((KRAJ.st.doupe || {}).utok) || null), dPo = JSON.stringify(((r.doupe || {}).utok) || null);
     KRAJ.st.hraci = r.hraci; KRAJ.st.pozvanka = r.pozvanka; KRAJ.st.v_druzine = r.v_druzine; KRAJ.st.npc = r.npc; KRAJ.st.doupe = r.doupe;
+    KRAJ.st.korist = r.korist; krKorist(r.korist);   // 1.1-40
     const hr = view.querySelector(".kr-hraci"); if (hr) hr.innerHTML = krHraciHtml(r.hraci);
     { const np = view.querySelector(".kr-npcs"); if (np) krNpcPosun(np, r.npc); }   // 1.1-38: NPC se posunou plynule
     const po = JSON.stringify([(r.hraci || []).filter((x) => x.blizko).map((x) => x.uid), r.pozvanka && r.pozvanka.od, r.v_druzine]);
@@ -13361,6 +13369,45 @@ function krDoupeHtml(d) {
     <button class="kr-doupe" data-doupe style="left:${d.x}%;top:${d.y}%;width:${d.w}%;height:${d.h}%" title="${esc(d.n)}"><i>🏴</i><img src="${IMG_BASE}kraj/doupe${jeMobil() ? "-m" : ""}.webp" alt="" data-skryt-pri-chybe></button>
     <span class="msc-jm v kr-doupe-jm" style="left:${Math.min(86, d.x)}%;top:${d.y - 2.5}%">${esc(d.n)}</span>`;
 }
+// 1.1-40 (Pavel 15. 12.): vítězové střetu u cesty hlasují o kořist – každý označí, co chce; víc chtějících = hod k20, groše rovným dílem
+const KORIST = { id: "", hotovo: false, vyb: null };
+function krKorist(k) {
+  const staré = document.querySelector(".korist-obal");
+  if (!k) { if (staré) staré.remove(); return; }
+  if (document.querySelector(".vzk-obal") || (window.JEVISTE_HRAJE || 0) > 0) { setTimeout(() => krKorist(k), 700); return; }
+  if (staré && KORIST.id === k.id && KORIST.hotovo === k.hotovo && !k.hotovo) {   // jen kdo už hlasoval a čas
+    const c = staré.querySelector(".korist-ceka"); if (c) c.textContent = krKoristCeka(k); return; }
+  if (KORIST.id !== k.id) KORIST.vyb = new Set(k.moje || []);
+  KORIST.id = k.id; KORIST.hotovo = k.hotovo;
+  const o = staré || document.createElement("div");
+  o.className = "rekap-obal vysv-obal korist-obal";
+  const ik = (n) => `<img class="icon malovana" alt="" data-skryt-pri-chybe src="${IMG_BASE}predmety/ikony/${slugPredmetu(n)}.webp">`;
+  const gr = k.gr ? `<p class="korist-gr">${ik("Groše")} ${esc(k.vitezove.length > 1 ? L([`Groše poražených: ${k.gr} gr. – každý z vás dostal ${k.kazdy} gr.`, `Coins: ${k.gr} – ${k.kazdy} each.`]) : L([`Groše poražených: ${k.gr} gr. – všechny jsou tvoje.`, `Coins: ${k.gr} – all yours.`]))}</p>` : "";
+  const hlasoval = k.moje != null;
+  o.innerHTML = `<div class="rekap vyp-pergamen vysv vzk-svitek korist"><i class="vzk-pecet" aria-hidden="true"></i>
+    <h2>${esc(k.hotovo ? L(["Kořist je rozdělená", "Loot divided"]) : L(["Dělení kořisti", "Dividing the loot"]))}</h2>
+    <p class="mut">${esc(L([`Střet ${k.kde} – vítězové: ${k.vitezove.join(", ")}`, `Fight ${k.kde}`]))}</p>${gr}
+    ${k.hotovo
+      ? `<ul class="korist-seznam">${k.vysledek.map((v) => `<li>${ik(v.vec)}<b>${esc(v.vec)}</b><span>${v.kdo ? esc(v.jm) : esc(L(["nikdo neunesl – zůstalo u cesty", "left behind"]))}${Object.keys(v.hody || {}).length ? ` <small>(${esc(Object.entries(v.hody).map(([j, x]) => j + " " + x).join(", "))})</small>` : v.chteli || k.vitezove.length < 2 ? "" : ` <small>${esc(L(["(nikdo nechtěl – na střídačku)", "(nobody wanted)"]))}</small>`}</span></li>`).join("")}</ul>
+         <div class="row" style="justify-content:center;margin-top:12px"><button class="btn primary" data-korist-ok>${esc(L(["Rozumím", "OK"]))}</button></div>`
+      : `<p>${esc(L(["Označ věci, které chceš. O věc, kterou chce víc z vás, rozhodne hod kostkou. Co nikdo nechce, rozdělí se na střídačku.", "Mark what you want."]))}</p>
+         <ul class="korist-seznam">${k.veci.map((v, i) => `<li><label>${ik(v)}<b>${esc(v)}</b><input type="checkbox" data-korist-i="${i}"${KORIST.vyb.has(i) ? " checked" : ""}${hlasoval ? " disabled" : ""}><span class="korist-chci">${esc(L(["Chci", "Want"]))}</span></label></li>`).join("")}</ul>
+         <p class="mut korist-ceka">${esc(krKoristCeka(k))}</p>
+         <div class="row" style="justify-content:center;margin-top:10px;gap:8px">${hlasoval ? "" : `<button class="btn primary" data-korist-hlas>${esc(L(["Potvrdit volbu", "Confirm"]))}</button><button class="btn" data-korist-nic>${esc(L(["Nechci nic", "Nothing"]))}</button>`}</div>`}
+  </div>`;
+  o.querySelectorAll("[data-korist-i]").forEach((x) => x.onchange = () => { const i = +x.dataset.koristI; if (x.checked) KORIST.vyb.add(i); else KORIST.vyb.delete(i); });
+  const posli = async (chci) => { o.querySelectorAll("button").forEach((b) => { b.disabled = true; });
+    try { const r = await call("kraj_korist", { chci }); if (r && r.korist) { KORIST.hotovo = null; krKorist(r.korist); } if (r.me) setMe(r.me); }
+    catch { o.querySelectorAll("button").forEach((b) => { b.disabled = false; }); } };
+  const hl = o.querySelector("[data-korist-hlas]"); if (hl) hl.onclick = () => { Zvuk.sfx("klik"); posli([...KORIST.vyb]); };
+  const nic = o.querySelector("[data-korist-nic]"); if (nic) nic.onclick = () => { Zvuk.sfx("klik"); posli([]); };
+  const ok = o.querySelector("[data-korist-ok]"); if (ok) ok.onclick = () => { o.remove(); KORIST.id = ""; call("kraj_korist", { videl: 1 }, true).catch(() => {}); };
+  if (!staré) document.body.appendChild(o);
+}
+function krKoristCeka(k) {
+  const zb = k.vitezove.filter((j) => !k.hlasovali.includes(j));
+  return zb.length ? L([`Čeká se na: ${zb.join(", ")} · nejvýš ${Math.ceil(k.zbyva / 60)} min`, `Waiting for: ${zb.join(", ")}`]) : "";
+}
 function krDoupeWire(box) {
   box.querySelectorAll("[data-doupe-akce]").forEach((b) => b.onclick = async () => {
     Zvuk.sfx("klik");
@@ -13459,7 +13506,9 @@ function krSetkaniWire(box) {
     if (akce === "prepadnout" && !confirm(L(["Opravdu ho přepadnout? Budeš hledaný a pověst klesne.", "Really rob them?"]))) return;
     if (akce === "napadnout" && !confirm(L(["Opravdu se s ním porvat? Kdo prohraje, přijde o zdraví a desetinu měšce. Napadnout poctivého pocestného je zločin.", "Really attack?"]))) return;   // 1.1-38
     b.disabled = true;
-    try { const r = await call("kraj_setkani", { uid: b.dataset.u, akce }); KRAJ.st = r; KRAJ.vysl = r.vysledek || ""; if (r.me) setMe(r.me); render(); }
+    try { const r = await call("kraj_setkani", { uid: b.dataset.u, akce }); KRAJ.st = r; KRAJ.vysl = r.vysledek || ""; if (r.me) setMe(r.me);
+      if (akce === "napadnout" && /Střet u cesty/.test(r.vysledek || "")) { go("vyprava"); return; }   // 1.1-40: střet v bojové scéně
+      render(); }
     catch { b.disabled = false; }
   });
 }

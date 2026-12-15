@@ -265,7 +265,7 @@
     const rec = sc.querySelector(".po-recept"), volby = [...sc.querySelectorAll(".po-volby .po-s")];
     pokyn(ovl, ["Zapamatuj si, v jakém pořadí se suroviny přidávají. Pak je přidej sám.", "Remember the order, then add them yourself."]);
     let i = 0;
-    const ik = (j) => `<img alt="" src="${ICON_SRC(S[j][0])}" onerror="this.replaceWith(document.createTextNode('${S[j][1]}'))">`;
+    const ik = (j) => `<img alt="" src="${ICON_SRC(S[j][0])}" data-skryt-pri-chybe title="${S[j][1]}">`;
     const ukaz = () => { if (i < poradi.length) { rec.innerHTML = poradi.slice(0, i + 1).map((j, n) => `<span class="po-krok${n === i ? " nove" : ""}">${ik(j)}</span>`).join("<b>→</b>"); i++; tim = setTimeout(ukaz, 900 - t * 250); }
       else tim = setTimeout(() => { faze = "hraj"; rec.innerHTML = poradi.map(() => `<span class="po-krok skryty">?</span>`).join("<b>→</b>"); volby.forEach((b) => b.disabled = false); }, 900); };
     volby.forEach((b) => { b.disabled = true; b.onclick = () => { if (faze !== "hraj") return; const j = +b.dataset.j, sp = rec.querySelectorAll(".po-krok");
