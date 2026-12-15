@@ -608,7 +608,7 @@ setInterval(() => {
 /** 1.0-1-11: server běží na nové verzi → pruh nahoře „obnov okno“ (stránka má ještě starý kód). */
 const VERZE = { moje: null };
 // 1.1-10 (Pavel 10. 12.: hráč měl ve stránce starý kód z mezipaměti a nikdo mu neřekl, ať obnoví): stránka zná svou verzi
-const KLIENT_BUILD = "2026-12-15-v1.1-38";
+const KLIENT_BUILD = "2026-12-15-v1.1-39";
 const verzeKlic = (b) => (String(b).match(/\d+/g) || []).map(Number);
 const verzeNovejsi = (a, b) => { const x = verzeKlic(a), y = verzeKlic(b); for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0; } return false; };
 function novaVerze(b) {
@@ -1061,7 +1061,8 @@ async function zalozitPostavu(view) {
 // 1.0-3-65: stav se bere i z dotazu každých 10 s a z načtení výpravy — dřív se záložka ukázala až s opožděným profilem
 function vypravaTab(st) {
   if (!S.me) return;
-  if (st) { S.me.on_raid = !!st.on_raid; S.me.v_lobby = !!st.v_lobby; }
+  if (st) { const dosud = !!S.me.on_raid; S.me.on_raid = !!st.on_raid; S.me.v_lobby = !!st.v_lobby;
+    if (!dosud && S.me.on_raid && TAB_OF[S.tab] !== "vyprava" && !MOKNO.cur) setTimeout(() => go("vyprava"), 50); }   // 1.1-38: družina vyrazila (doupě, bitka) – rovnou na bojiště
   const vb = document.querySelector('.tabs [data-tab="vyprava"]');
   if (!vb) return;
   const ma = !!(S.me.has_character && (S.me.on_raid || S.me.v_lobby || TAB_OF[S.tab] === "vyprava"));   // 1.0-3-65 (Pavel): už při volbě výpravy na bráně
@@ -13224,11 +13225,12 @@ VIEWS.kraj = async (view) => {
       if (pred !== po && !view.querySelector("[data-volba]")) { panel(); } }
     const pred = JSON.stringify([(KRAJ.st.hraci || []).filter((x) => x.blizko).map((x) => x.uid), KRAJ.st.pozvanka && KRAJ.st.pozvanka.od, KRAJ.st.v_druzine]);
     { const U = ((r.doupe || {}).utok || {}).utok; if (U && U.ja && U.boj && !U.ja_vudce) { go("vyprava"); return; } }   // 1.1-38: družina vyrazila na doupě
+    const dPred = JSON.stringify(((KRAJ.st.doupe || {}).utok) || null), dPo = JSON.stringify(((r.doupe || {}).utok) || null);
     KRAJ.st.hraci = r.hraci; KRAJ.st.pozvanka = r.pozvanka; KRAJ.st.v_druzine = r.v_druzine; KRAJ.st.npc = r.npc; KRAJ.st.doupe = r.doupe;
     const hr = view.querySelector(".kr-hraci"); if (hr) hr.innerHTML = krHraciHtml(r.hraci);
     { const np = view.querySelector(".kr-npcs"); if (np) krNpcPosun(np, r.npc); }   // 1.1-38: NPC se posunou plynule
     const po = JSON.stringify([(r.hraci || []).filter((x) => x.blizko).map((x) => x.uid), r.pozvanka && r.pozvanka.od, r.v_druzine]);
-    if (pred !== po && !view.querySelector("[data-volba]")) panel();
+    if ((pred !== po || (KRAJ.poklad === "doupe" && dPred !== dPo)) && !view.querySelector("[data-volba]")) panel();   // 1.1-38: kdo se přidal k útoku na doupě
   }, 6000);
   if (cesta) {                                            // figurka jede po trase podle času (posun = stejný výpočet jako svet.poloha)
     const posun = (KRAJ.st._prij || Date.now() / 1000) - cesta.ted;   // rozdíl hodin prohlížeče a serveru (1.1-21: v okamžiku, kdy stav přišel)
@@ -13378,7 +13380,7 @@ function krDoupePanel(d) {
   else if (U) akce = `<div class="kr-setk kr-bitka-karta"><p>⚔️ ${esc(L([`Útok na doupě svolává ${U.vudce}`, `${U.vudce} calls an assault`]))} · ${U.clenove.length}/${u.max}: <b>${esc(U.clenove.join(", "))}</b></p>
       ${U.boj ? `<p class="muted small">${esc(L(["Družina už bojuje.", "The party is fighting."]))}</p>` : `<div class="kr-volby">
         ${!U.ja ? `<button class="btn small danger" data-doupe-akce="pridat"${u.proc ? ` data-proc="${esc(u.proc)}"` : ""}>${esc(L(["Přidat se k útoku", "Join the assault"]))}</button>` : ""}
-        ${U.ja_vudce ? `<button class="btn small primary" data-doupe-akce="vyrazit"${U.clenove.length < u.min ? ` data-proc="${esc(L([`Potřebujete aspoň ${u.min} (ideálně ${u.max}).`, `At least ${u.min}.`]))}"` : ""}>${esc(L(["Vyrazit na doupě!", "Attack!"]))}</button>` : ""}
+        ${U.ja_vudce ? `<button class="btn small primary" data-doupe-akce="vyrazit">${esc(L(["Vyrazit na doupě!", "Attack!"]))}</button>` : ""}
         ${U.ja ? `<button class="btn small" data-doupe-akce="odejit">${esc(L([U.ja_vudce ? "Odvolat útok" : "Odejít z družiny", "Leave"]))}</button>` : ""}</div>`}</div>`;
   else akce = `<button class="kr-zp kr-cihat${u.proc || u.pauza ? " zamceno" : ""}" data-doupe-akce="zalozit"${u.proc || u.pauza ? ` data-proc="${esc(u.pauza ? L([`Rytíř se po posledním útoku opevnil – znovu za ${cas(u.pauza)}.`, "Wait."]) : u.proc)}"` : ""}><span class="kr-ik">🏴</span><span class="kr-zt"><b>${esc(L(["Svolat útok na doupě", "Call an assault on the lair"]))}</b><small>${esc(L([`Endgame boss · družina ${u.min}–${u.max} hráčů od ${u.uroven}. úrovně · sraz v Malešově`, `Endgame boss · party of ${u.min}-${u.max}, level ${u.uroven}+`]))}</small></span></button>`;
   return `<div class="msc-hl"><div><b>🏴 ${esc(d.n)}</b><small>${esc(d.rytir)}</small></div></div>
