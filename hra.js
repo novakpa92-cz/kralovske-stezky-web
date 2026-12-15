@@ -608,7 +608,7 @@ setInterval(() => {
 /** 1.0-1-11: server běží na nové verzi → pruh nahoře „obnov okno“ (stránka má ještě starý kód). */
 const VERZE = { moje: null };
 // 1.1-10 (Pavel 10. 12.: hráč měl ve stránce starý kód z mezipaměti a nikdo mu neřekl, ať obnoví): stránka zná svou verzi
-const KLIENT_BUILD = "2026-12-15-v1.1-41";
+const KLIENT_BUILD = "2026-12-15-v1.1-42";
 const verzeKlic = (b) => (String(b).match(/\d+/g) || []).map(Number);
 const verzeNovejsi = (a, b) => { const x = verzeKlic(a), y = verzeKlic(b); for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0; } return false; };
 function novaVerze(b) {
@@ -11545,7 +11545,7 @@ function miniZavri() {
   MINI.el = null; MINI.kind = null; MINI.st = null; MINI.prev = null;
   document.removeEventListener("keydown", miniKlavesa);
   document.removeEventListener("keyup", miniKlavesaPust);
-  zamekZnic(); zamek2Znic(); ryba2Znic(); ZAMEK3.otvira = false; lovZnic(); lov2Znic(); LOV3.konci = false; rybaZnic(); RYBA3.konci = false;
+  zamekZnic(); zamek2Znic(); ryba2Znic(); ZAMEK3.otvira = false; lovZnic(); lov2Znic(); LOV3.konci = false;
   document.body.classList.remove("mh-otevreno");
   if (MINI.ctx === "raid" && S.tab === "vyprava") { RAID.panel = (RAID.panel && (RAID.panel.controls || []).length) ? RAID.panel : null; drawRaid($("#view")); }
 }
@@ -11607,14 +11607,8 @@ function miniKlavesa(e) {
     else if (k === "ArrowDown" || k === "ArrowLeft") { MINI.sel = Math.max(1, MINI.sel - 1); miniKresli(); e.preventDefault(); }
     else if (/^[1-9]$/.test(k)) { MINI.sel = +k; miniKresli(); }
     else if (k === "Enter" || k === " ") { e.preventDefault(); miniZkus(MINI.sel); }
-  } else if (MINI.kind === "fish" && MINI.st.fish && MINI.st.fish.web2) {
-    // 1.1-28: nové rybaření si mezerník řeší samo
   } else if (MINI.kind === "fish") {
-    const f = MINI.st.fish;
-    if (f.stage === "wait" && (k === " " || k === "Enter")) { e.preventDefault(); if (RYBA3.scena) rybaZasekni(); else miniAct("ks:fish:hook"); }
-    if (f.stage === "fight" && /^[1-3]$/.test(k)) { clearTimeout(MINI.ryCas); miniAct(f.actions[+k - 1].cid); }
-    const sip = { ArrowLeft: "povolit", ArrowUp: "pritahnout", ArrowDown: "drzet" }[k];
-    if (f.stage === "fight" && sip) { e.preventDefault(); const b = MINI.el.querySelector(`.mh-ryba.boj [data-k="${sip}"], .ry3 [data-k="${sip}"]`); if (b) b.click(); }
+    // 1.1-28: rybaření si mezerník řeší samo (minihra-ryba2.js)
   } else if (MINI.kind === "hunt") {
     const a = MINI.st.hunt;
     if (a.stage === "aim" && (k === " " || k === "Enter")) { e.preventDefault(); if (LOV3.scena) { if (!e.repeat) LOV3.scena.napni(); } else miniStrel(); }
@@ -11633,9 +11627,7 @@ function miniKresli() {
   if (!MINI.el) return;
   const k = MINI.kind;
   if (k === "lock") miniZamek();
-  else if (k === "fish" && MINI.st.fish && MINI.st.fish.web2) miniRyba2();
-  else if (k === "fish") miniRyba();
-  else if (k === "fishpre") miniRyba2();
+  else if (k === "fish" || k === "fishpre") miniRyba2();     // 1.1-42: jediné rybaření (staré po kolech odstraněno)
   else if (k === "hunt") miniLov();
   miniPreskok();
 }
@@ -11743,7 +11735,7 @@ addEventListener("error", (e) => {
   if (!/pixi-ks\.js/.test(e.filename || "") || PIXI_SELHALO) return;
   PIXI_SELHALO = true;
   console.warn("PixiJS selhalo — kreslené verze scén", e.message);
-  try { LOV3.nejde = Date.now(); lovZnic(); RYBA3.nejde = Date.now(); rybaZnic(); ZAMEK3.nejde = Date.now(); zamekZnic(); } catch { /* nic */ }
+  try { LOV3.nejde = Date.now(); lovZnic(); ZAMEK3.nejde = Date.now(); zamekZnic(); } catch { /* nic */ }
   try { if (MINI.el && MINI.kind) miniSync(MINI.st, MINI.panel, MINI.ctx); else if (S.tab === "vyprava") drawRaid($("#view")); } catch { /* nic */ }
 });
 // 1.0-3-64: když prohlížeč (hlavně v mobilu) scéně sebere grafiku, scéna by zčernala — přepne se na kreslenou verzi
@@ -11883,99 +11875,12 @@ function zamekHud(Z) {
 }
 
 // ---------------------------------------------------------------- rybaření
-function miniNavnadaSvg() {
-  const c = (MINI.panel.controls || []).filter((x) => x.id.startsWith("ks:fish:cast:"));
-  MINI.el.innerHTML = `<div class="mh mh-ryba">${miniBg("rybnik")}<div class="ry-voda"><i class="ry-kruh"></i><i class="ry-kruh d2"></i></div>
-    <header class="mh-hlava"><h2>${esc(L(["Rybaření", "Fishing"]))}</h2></header>
-    <p class="mh-text">${esc(L(["Vyber návnadu a nahoď. Lepší návnada láká větší ryby.", "Choose bait and cast. Better bait draws bigger fish."]))}</p>
-    <div class="mh-volby">${c.map((x) => `<button class="mh-volba" data-cid="${esc(x.id)}"><span class="ic">🪱</span><b>${esc(noEmoji(x.label).replace(/^Nahodit:\s*/, ""))}</b><small>${esc(L(["nahodit", "cast"]))}</small></button>`).join("")
-      || `<p class="mh-text">${esc(L(["Nemáš návnadu nebo tu už nejde nahodit.", "No bait, or no more casts here."]))}</p>`}</div>
-    <div class="mh-ovl"><button class="btn" data-konec>${esc(L(["Zpět", "Back"]))}</button></div></div>`;
-  MINI.el.querySelectorAll("[data-cid]").forEach((b) => b.onclick = () => { Zvuk.sfx("voda"); miniAct(b.dataset.cid, b); });
-  MINI.el.querySelector("[data-konec]").onclick = () => { if (MINI.ctx === "raid") RAID.panel = null; miniZavri(); };
-}
-
-function miniRybaSvg() {
-  const f = MINI.st.fish, P = MINI.prev && MINI.prev.fish;
-  if (f.stage === "wait") {
-    const zaber = !!f.bite;
-    if (zaber && !(P && P.bite)) { Zvuk.sfx("voda"); if (navigator.vibrate) navigator.vibrate(120); }
-    // r27-22: při čekání se okno nepřekresluje celé (obraz blikal) — jen se přepne záběr
-    const ted = MINI.el.querySelector(".mh-ryba:not(.boj)");
-    if (ted && ted.dataset.zaber === String(zaber)) { miniHlidej(zaber ? 300 : 200); return; }
-    MINI.el.innerHTML = `<div class="mh mh-ryba${zaber ? " zaber" : ""}" data-zaber="${zaber}">${miniBg("rybnik")}
-      <div class="ry-voda" data-hook><i class="ry-kruh"></i><i class="ry-kruh d2"></i>${zaber ? `<i class="ry-strik"></i><i class="ry-strik s2"></i>` : ""}
-        <i class="ry-vlasec"></i><i class="ry-splavek"></i></div>
-      <header class="mh-hlava"><h2>${esc(zaber ? L(["ZÁBĚR!", "A BITE!"]) : L(["Čekáš na záběr…", "Waiting for a bite…"]))}</h2>
-        <div class="mh-cisla"><span>🪱 ${esc(f.bait)}</span></div></header>
-      <p class="mh-text">${esc(zaber ? L(["Splávek je pod vodou — zasekni!", "The float went under — strike!"]) : L(["Sleduj splávek. Až se ponoří, hned zasekni. Moc brzy ryby vyplaší.", "Watch the float. Strike the moment it dips — too early scares the fish."]))}</p>
-      <div class="mh-ovl"><button class="btn big ${zaber ? "danger pulz" : ""}" data-hook>${esc(zaber ? L(["ZASEKNOUT!", "STRIKE!"]) : L(["Zaseknout", "Strike"]))}</button></div>
-      <p class="mh-leg">${esc(L(["Mezerník nebo klik na vodu = zaseknout.", "Space or click the water = strike."]))}</p></div>`;
-    MINI.el.querySelectorAll("[data-hook]").forEach((b) => b.onclick = (e) => { e.stopPropagation(); Zvuk.sfx("voda"); miniAct("ks:fish:hook"); });
-    miniHlidej(zaber ? 300 : 200);
-    return;
-  }
-  clearTimeout(MINI.poll);
-  const pohyb = ["utika", "skok", "unava", "dno", "koreny", "kmne"][f.move] || "utika";
-  const chyba = P && P.stage === "fight" && f.slack > P.slack, dobre = P && P.stage === "fight" && f.round > P.round && !chyba;
-  const napeti = Array.from({ length: f.allowed + 1 }, (_, i) => `<i class="${i < f.slack ? "plne" : ""}"></i>`).join("");
-  const ikona = { povolit: "↶", pritahnout: "⇡", drzet: "✊" };
-  MINI.el.innerHTML = `<div class="mh mh-ryba boj${chyba ? " trhl" : ""}">${miniBg("rybnik")}
-    <div class="ry-voda"><i class="ry-vlasec napnuty ${pohyb}"></i><i class="ry-ryba ${pohyb}"></i><i class="ry-kruh"></i>${pohyb === "skok" ? `<i class="ry-strik"></i>` : ""}</div>
-    <header class="mh-hlava"><h2>${esc(L([`Zdolávání ${f.round + 1}/${f.rounds}`, `Reeling ${f.round + 1}/${f.rounds}`]))}</h2>
-      <div class="mh-cisla"><span class="ry-napeti" title="${esc(L(["Napětí vlasce", "Line tension"]))}">${napeti}</span></div></header>
-    ${chyba ? `<p class="zk-zprava cold">⚠️ ${esc(L(["Vlasec se napnul k prasknutí!", "The line nearly snapped!"]))}</p>` : dobre ? `<p class="zk-zprava ok">✅ ${esc(L(["Správně!", "Right!"]))}</p>` : ""}
-    <p class="mh-text velky">${esc(f.text)}</p>
-    ${f.hint ? `<p class="mh-pozn">🧠 ${esc(L(["Rybářský cit: ", "Angler's feel: "]) + f.hint)}</p>` : ""}
-    <div class="ry-cas" title="${esc(L(["Čas na reakci", "Time to react"]))}"><i></i></div>
-    <div class="mh-volby tri">${f.actions.map((a, i) => `<button class="mh-volba" data-cid="${esc(a.cid)}" data-k="${a.k}"><span class="ic">${ikona[a.k]}</span><b>${esc(a.n)}</b><small>${{ povolit: "←", pritahnout: "↑", drzet: "↓" }[a.k] || i + 1}</small></button>`).join("")}</div>
-    <p class="mh-leg">${esc(L(["Na rozhodnutí máš chvilku — když nestihneš, prostě držíš. Šipky: ← povolit · ↑ přitáhnout · ↓ držet. ", "React in time or you just hold. "]))}${esc(L(["Utíká nebo skáče → povol. Je unavená nebo u dna → přitáhni. Míří ke kořenům nebo k tobě → drž.", "Runs or jumps → let out. Tired or deep → reel in. Heads for roots or to you → hold."]))}</p></div>`;
-  MINI.el.querySelectorAll("[data-cid]").forEach((b) => b.onclick = () => { clearTimeout(MINI.ryCas); miniAct(b.dataset.cid, b); });
-  clearTimeout(MINI.ryCas);                     // 1.0-1: odpočet — kdo nestihne, drží prut (a ryba se může utrhnout)
-  const tC = Math.max(2600, 4200 - f.round * 300);
-  const pr = MINI.el.querySelector(".ry-cas i"); if (pr) { pr.style.animationDuration = tC + "ms"; }
-  MINI.ryCas = setTimeout(() => { const d = MINI.el && MINI.el.querySelector('.mh-ryba.boj [data-k="drzet"]'); if (d && MINI.kind === "fish") d.click(); }, tC);
-  if (chyba) Zvuk.sfx("odrazeno");
-}
-
-// 1.0-3-57: rybaření jako živá scéna (PixiJS) — hladina se třpytí, splávek se pohupuje a při záběru zmizí pod vodou,
-// prut se ohýbá podle napětí vlasce, ryba pod hladinou dělá to, co hlásí server (utíká, skáče, je u dna…). Bez WebGL zůstává kresba.
-const RYBA3 = { scena: null, host: null, nejde: false, konci: false, klic: "" };
-function rybaZnic() { if (RYBA3.scena) RYBA3.scena.znic(); RYBA3.scena = null; RYBA3.host = null; RYBA3.klic = ""; }
-function rybaFaze() { return MINI.kind === "fishpre" ? "pre" : (MINI.st.fish && MINI.st.fish.stage === "wait") ? "wait" : "fight"; }
-function rybaZasekni() { if (MINI.kind === "fish" && MINI.st.fish && MINI.st.fish.stage === "wait") { if (RYBA3.scena) RYBA3.scena.zaseknout(); miniAct("ks:fish:hook"); } }
-function rybaZajisti() {
-  if (RYBA3.host && MINI.el.contains(RYBA3.host)) return true;
-  rybaZnic();
-  MINI.el.innerHTML = `<div class="mh mh-ryba ry3"><div class="lv3-scena ry3-scena"><p class="zk3-nacita">${esc(L(["Rozkládáš si prut u vody…", "Setting up by the water…"]))}</p></div>
-    <header class="mh-hlava"><h2 data-nazev></h2><div class="mh-cisla" data-cisla></div></header>
-    <div class="lv3-dole" data-dole></div></div>`;
-  const host = MINI.el.querySelector(".ry3-scena");
-  RYBA3.host = host;
-  (async () => {
-    try {
-      if (!window.PIXI) await nactiSkript("lib/pixi-ks.js");
-      if (!window.KSRyba) await nactiSkript("minihra-ryba.js");
-      if (RYBA3.host !== host) return;
-      const sc = await window.KSRyba.vytvor(host, { pozadi: `${IMG_BASE}mini/rybnik${innerWidth < 700 ? "-m" : ""}.webp`, sfx: (n) => Zvuk.sfx(n), klik: rybaZasekni });
-      if (RYBA3.host !== host) { sc.znic(); return; }
-      RYBA3.scena = sc;
-      host.querySelector(".zk3-nacita")?.remove();
-      sc.update(MINI.st && MINI.st.fish, rybaFaze());
-    } catch (err) {
-      console.warn("Rybaření: živá scéna nejde, kreslené rybaření", err);
-      RYBA3.nejde = Date.now(); rybaZnic(); if (MINI.el) { if (MINI.kind === "fishpre") miniNavnadaSvg(); else if (MINI.kind === "fish") miniRybaSvg(); }
-    }
-  })();
-  return true;
-}
-// 1.1-28 (Pavel 14. 12.): rybaření jako živá minihra – nahození silou, splávek, zásek, zdolávání (plátno 2D)
 const RYBA2 = { scena: null, host: null, klic: "" };
 function ryba2Znic() { if (RYBA2.scena) RYBA2.scena.znic(); RYBA2.scena = null; RYBA2.host = null; RYBA2.klic = ""; }
 function miniRyba2() {
   const f = MINI.kind === "fish" ? MINI.st.fish : null;
   if (!RYBA2.host || !MINI.el.contains(RYBA2.host)) {
-    ryba2Znic(); try { rybaZnic(); } catch { /* nic */ }
+    ryba2Znic();
     MINI.el.innerHTML = `<div class="mh mh-ryba ry2"><header class="mh-hlava"><h2 data-nazev>${esc(L(["Rybaření", "Fishing"]))}</h2><div class="mh-cisla" data-cisla></div></header>
       <div class="ry2-scena"></div><p class="mh-text ry2-zprava" data-zprava></p><div data-dole></div></div>`;
     const host = MINI.el.querySelector(".ry2-scena");
@@ -12024,61 +11929,6 @@ function miniRyba2() {
   b.addEventListener("pointerup", () => { if (RYBA2.scena) RYBA2.scena.nahoru(); });
   b.addEventListener("pointercancel", () => { if (RYBA2.scena) RYBA2.scena.nahoru(); });
   b.addEventListener("contextmenu", (e) => e.preventDefault());
-}
-function miniNavnada() {
-  if (nejdeTed(RYBA3) || !webglJde()) { RYBA3.nejde = RYBA3.nejde || Date.now(); miniNavnadaSvg(); return; }
-  rybaZajisti();
-  const q = (s) => MINI.el.querySelector(s), c = (MINI.panel.controls || []).filter((x) => x.id.startsWith("ks:fish:cast:"));
-  q("[data-nazev]").textContent = L(["Rybaření", "Fishing"]); q("[data-cisla]").innerHTML = "";
-  RYBA3.klic = "pre";
-  q("[data-dole]").innerHTML = `<p class="mh-text">${esc(L(["Vyber návnadu a nahoď. Lepší návnada láká větší ryby.", "Choose bait and cast. Better bait draws bigger fish."]))}</p>
-    <div class="mh-volby">${c.map((x) => `<button class="mh-volba" data-cid="${esc(x.id)}"><span class="ic">🪱</span><b>${esc(noEmoji(x.label).replace(/^Nahodit:\s*/, ""))}</b><small>${esc(L(["nahodit", "cast"]))}</small></button>`).join("")
-      || `<p class="mh-text">${esc(L(["Nemáš návnadu nebo tu už nejde nahodit.", "No bait, or no more casts here."]))}</p>`}</div>
-    <div class="mh-ovl"><button class="btn" data-konec>${esc(L(["Zpět", "Back"]))}</button></div>`;
-  MINI.el.querySelectorAll("[data-cid]").forEach((b) => b.onclick = () => miniAct(b.dataset.cid, b));
-  q("[data-konec]").onclick = () => { if (MINI.ctx === "raid") RAID.panel = null; miniZavri(); };
-  if (RYBA3.scena) RYBA3.scena.update(null, "pre");
-}
-function miniRyba() {
-  if (nejdeTed(RYBA3) || !webglJde()) { RYBA3.nejde = RYBA3.nejde || Date.now(); miniRybaSvg(); return; }
-  rybaZajisti();
-  const f = MINI.st.fish, P = MINI.prev && MINI.prev.fish, q = (s) => MINI.el.querySelector(s), dole = q("[data-dole]");
-  if (RYBA3.scena) RYBA3.scena.update(f, rybaFaze());
-  if (f.stage === "wait") {
-    clearTimeout(MINI.ryCas);
-    const zaber = !!f.bite;
-    q("[data-nazev]").textContent = zaber ? L(["ZÁBĚR!", "A BITE!"]) : L(["Čekáš na záběr…", "Waiting for a bite…"]);
-    q("[data-cisla]").innerHTML = `<span>🪱 ${esc(f.bait)}</span>`;
-    const klic = "wait|" + zaber;
-    if (RYBA3.klic !== klic) {
-      RYBA3.klic = klic;
-      dole.innerHTML = `<p class="mh-text${zaber ? " velky lv3-ted" : ""}">${esc(zaber ? L(["Splávek je pod vodou — zasekni!", "The float went under — strike!"]) : L(["Sleduj splávek. Až se ponoří, hned zasekni. Moc brzy ryby vyplaší.", "Watch the float. Strike the moment it dips."]))}</p>
-        <div class="mh-ovl"><button class="btn big lv3-luk ${zaber ? "danger pulz" : "primary"}" data-hook>${esc(zaber ? L(["ZASEKNOUT!", "STRIKE!"]) : L(["Zaseknout", "Strike"]))}</button></div>
-        <p class="mh-leg">${esc(L(["Mezerník nebo klik na vodu = zaseknout.", "Space or click the water = strike."]))}</p>`;
-      dole.querySelector("[data-hook]").onclick = (e) => { e.stopPropagation(); rybaZasekni(); };
-    }
-    miniHlidej(zaber ? 300 : 200);
-    return;
-  }
-  clearTimeout(MINI.poll);
-  const chyba = P && P.stage === "fight" && f.slack > P.slack, dobre = P && P.stage === "fight" && f.round > P.round && !chyba;
-  q("[data-nazev]").textContent = L([`Zdolávání ${f.round + 1}/${f.rounds}`, `Reeling ${f.round + 1}/${f.rounds}`]);
-  q("[data-cisla]").innerHTML = `<span class="ry-napeti" title="${esc(L(["Napětí vlasce", "Line tension"]))}">${Array.from({ length: f.allowed + 1 }, (_, i) => `<i class="${i < f.slack ? "plne" : ""}"></i>`).join("")}</span>`;
-  const klic = ["fight", f.round, f.slack, f.move].join("|");
-  if (RYBA3.klic === klic) return;
-  RYBA3.klic = klic;
-  const ikona = { povolit: "↶", pritahnout: "⇡", drzet: "✊" };
-  dole.innerHTML = `${chyba ? `<p class="zk-zprava cold">⚠️ ${esc(L(["Vlasec se napnul k prasknutí!", "The line nearly snapped!"]))}</p>` : dobre ? `<p class="zk-zprava ok">✅ ${esc(L(["Správně!", "Right!"]))}</p>` : ""}
-    <p class="mh-text velky">${esc(f.text)}</p>
-    ${f.hint ? `<p class="mh-pozn">🧠 ${esc(L(["Rybářský cit: ", "Angler's feel: "]) + f.hint)}</p>` : ""}
-    <div class="ry-cas" title="${esc(L(["Čas na reakci", "Time to react"]))}"><i></i></div>
-    <div class="mh-volby tri">${f.actions.map((a, i) => `<button class="mh-volba" data-cid="${esc(a.cid)}" data-k="${a.k}"><span class="ic">${ikona[a.k]}</span><b>${esc(a.n)}</b><small>${{ povolit: "←", pritahnout: "↑", drzet: "↓" }[a.k] || i + 1}</small></button>`).join("")}</div>
-    <p class="mh-leg">${esc(L(["Utíká nebo skáče → povol. Je unavená nebo u dna → přitáhni. Míří ke kořenům nebo k tobě → drž. Kdo nestihne, drží prut.", "Runs or jumps → let out. Tired or deep → reel in. Roots or towards you → hold."]))}</p>`;
-  dole.querySelectorAll("[data-cid]").forEach((b) => b.onclick = () => { clearTimeout(MINI.ryCas); miniAct(b.dataset.cid, b); });
-  clearTimeout(MINI.ryCas);
-  const tC = Math.max(2600, 4200 - f.round * 300);
-  const pr = dole.querySelector(".ry-cas i"); if (pr) pr.style.animationDuration = tC + "ms";
-  MINI.ryCas = setTimeout(() => { const d = MINI.el && MINI.el.querySelector('.ry3 [data-k="drzet"]'); if (d && MINI.kind === "fish") d.click(); }, tC);
 }
 
 // ---------------------------------------------------------------- lov
@@ -12342,14 +12192,6 @@ function miniVysledek(panel, kod) {
     return;
   }
   if (LOV3.konci === true && byl === "hunt") return;
-  if (byl === "fish" && RYBA3.scena && panel && panel.content && !RYBA3.konci && /Úlovek|Vytáhl|praskl/i.test(panel.content)) {
-    RYBA3.konci = true; clearTimeout(MINI.poll); clearTimeout(MINI.ryCas);   // 1.0-3-57: nejdřív ryba z vody / utržený vlasec, pak výsledek
-    RYBA3.scena.konec(/praskl/i.test(panel.content) ? "prasklo" : "ulovek");
-    setTimeout(() => { if (MINI.el && MINI.kind === "fish") { RYBA3.konci = "hotovo"; miniVysledek(panel, kod); } }, 1300);
-    return;
-  }
-  if (RYBA3.konci === true && byl === "fish") return;
-  if (byl !== "fishpre") { RYBA3.konci = false; rybaZnic(); }
   LOV3.konci = false; lovZnic();
   if (ZAMEK3.otvira === true && byl === "lock") return;     // animace otevírání ještě běží
   ZAMEK3.otvira = false; zamekZnic();
