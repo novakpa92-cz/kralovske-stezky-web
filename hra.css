@@ -290,20 +290,20 @@ main.wide{max-width:1240px}
 .stul-scena .tablepanel{margin:0;max-width:none}
 .stul{position:relative;aspect-ratio:3/2;border-radius:14px;background-size:cover;background-position:center;box-shadow:0 20px 40px #000c,inset 0 0 80px #0009}
 .kostky-plocha,.karty-plocha{position:absolute;inset:0}
-.kostka{position:absolute;width:9.5%;aspect-ratio:1;transform:translate(-50%,-50%) rotate(var(--rot));padding:0;border:0;background:none;cursor:var(--k-klik);
+.kostka{position:absolute;width:7%;aspect-ratio:1;transform:translate(-50%,-50%) rotate(var(--rot));padding:0;border:0;background:none;cursor:var(--k-klik);
   filter:drop-shadow(2px 5px 4px #000b);transition:transform .2s}
 .kostka img{width:100%;height:100%;display:block;pointer-events:none}
 .kostka:hover{transform:translate(-50%,-56%) rotate(var(--rot))}
 .kostka.sel{transform:translate(-50%,-62%) rotate(var(--rot)) scale(1.08);filter:drop-shadow(0 0 6px #ffd36a) drop-shadow(0 0 14px #e0a940) drop-shadow(2px 10px 6px #000a)}
 .kostka.pada{animation:pada .5s calc(.62s + var(--i,0) * .05s) both}
 @keyframes pada{from{opacity:0;transform:translate(-50%,-50%) rotate(calc(var(--rot) + 200deg)) scale(1.25)}to{opacity:1}}
-.letici{position:absolute;width:9%;left:78%;top:30%;transform:translate(-50%,-50%);opacity:0;filter:drop-shadow(2px 6px 4px #000a);
+.letici{position:absolute;width:6.6%;left:78%;top:30%;transform:translate(-50%,-50%);opacity:0;filter:drop-shadow(2px 6px 4px #000a);
   animation:leti .62s calc(.45s + var(--i) * .04s) ease-out both;pointer-events:none}
 @keyframes leti{0%{opacity:1;left:78%;top:30%;transform:translate(-50%,-50%) rotate(0) scale(1.3)}
   85%{opacity:1;transform:translate(-50%,-50%) rotate(540deg) scale(1)}100%{opacity:0;left:var(--x);top:var(--y);transform:translate(-50%,-50%) rotate(620deg) scale(1)}}
-.kalisek{position:absolute;width:auto;height:66%;left:84%;top:52%;transform:translate(-50%,-50%);filter:drop-shadow(6px 14px 10px #000c);pointer-events:none;transition:transform .5s,left .5s,top .5s}
+.kalisek{position:absolute;width:auto;height:50%;left:84%;top:52%;transform:translate(-50%,-50%);filter:drop-shadow(6px 14px 10px #000c);pointer-events:none;transition:transform .5s,left .5s,top .5s}
 .kalisek.stoji{left:50%;top:48%}
-.kalisek.odlozeny{left:88%;top:58%;height:52%}
+.kalisek.odlozeny{left:88%;top:58%;height:40%}
 .kalisek.trese{left:50%;top:48%;animation:trese .14s linear infinite}
 @keyframes trese{0%{transform:translate(-50%,-50%) rotate(-5deg)}50%{transform:translate(-48%,-52%) rotate(5deg)}100%{transform:translate(-50%,-50%) rotate(-5deg)}}
 .kalisek.vysypat{animation:vysypat 1.2s ease-in-out both}
@@ -7233,3 +7233,44 @@ html.hra-plna .stul-scena:not(.hry-duel)>:not(.stage):not(.stul){position:relati
 .korist-chci { font-size: .9em; }
 .korist-seznam span small { opacity: .75; }
 .korist-seznam b { color: #3a2410; }
+
+/* 1.1-47 (Pavel): výsledek akce – dobře zeleně, špatně červeně */
+.panel.notice.dobre{border-color:#6fa64a;background:#13240ee6}
+.panel.notice.spatne{border-color:var(--pecet2);background:#2a120ee6}
+main[data-tab="hero"] .panel.notice.dobre,main[data-tab="bag"] .panel.notice.dobre,main[data-tab="more"] .panel.notice.dobre,main[data-tab="pet"] .panel.notice.dobre{background:#dcefc9;box-shadow:inset 4px 0 0 #4f8a2e,0 8px 24px #000a}
+.panel.notice.neutral{border-color:#6d6a63;background:#22211ee6}
+main[data-tab="hero"] .panel.notice.neutral,main[data-tab="bag"] .panel.notice.neutral,main[data-tab="more"] .panel.notice.neutral,main[data-tab="pet"] .panel.notice.neutral{background:#e4e1da;box-shadow:inset 4px 0 0 #7a766d,0 8px 24px #000a}
+/* 1.1-47 (Pavel): cesty na výpravě – modře k nejbližšímu východu, šedě kde už družina byla */
+.vb-ctl .vb-cesta.navstiveno{background:linear-gradient(160deg,#cfc9bd,#ada597);border-color:#7d766a;color:#3b362f}
+.vb-cesta.navstiveno .vb-znak{background:#5c564c;color:#e6e0d3;box-shadow:0 0 0 2px #8d867a}
+.vb-ctl .vb-cesta.kvychodu{background:linear-gradient(160deg,#cfe0f2,#93b4d8);border-color:#3f6694;color:#14263d}
+.vb-cesta.kvychodu .vb-znak{background:#24456e;color:#dcebfb;box-shadow:0 0 0 2px #6d93c0}
+.vb-ctl .vb-cesta.navstiveno .vb-svet{color:#5c564c}.vb-ctl .vb-cesta.kvychodu .vb-svet{color:#24456e}
+/* 1.1-47: rychlé akce boje v nastavení */
+.boj-kl-nadpis{margin:18px 0 4px}
+.boj-kl{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:6px 14px;margin:8px 0 10px}
+.boj-kl-radek{display:flex;align-items:center;gap:8px}.boj-kl-radek b{min-width:52px;font-family:var(--serif)}.boj-kl-radek select{flex:1}
+/* 1.1-47 (Pavel): ukazatel světla na výpravě */
+.vk.svetlo>i{--c:#6d665a}.vk.svetlo.hori>i{--c:#f0a23a;box-shadow:0 0 10px #f0a23a88}
+.vk.svetlo>i b{font-size:.62rem}
+/* 1.1-47 (Pavel): Oko bere – součet pod kartami */
+.ruka .oko-soucet{position:absolute;left:50%;bottom:-14px;transform:translate(-50%,100%);z-index:2;font:700 .85rem var(--serif);color:#1e140a;
+  background:linear-gradient(#ecd07f,#c69d48);border:1px solid #f1d9a0;padding:2px 14px;border-radius:10px;box-shadow:0 0 12px #e2c06e99,0 3px 8px #000a;white-space:nowrap}
+.ruka .oko-soucet.pres{background:linear-gradient(#c4513c,#8a2a1c);color:#fff3dc;border-color:#e08a74;box-shadow:0 0 12px #c4513c99,0 3px 8px #000a}
+.ruka .oko-soucet.oko{background:linear-gradient(#8fc06a,#4f8a2e);color:#fff;border-color:#b8e09a;box-shadow:0 0 12px #8fc06a99,0 3px 8px #000a}
+/* 1.1-47 (Pavel: „šipky nefungují“): na celé obrazovce padal terč do pravého sloupce pod panel – patří vlevo jako stůl ostatních her */
+html.hra-plna .stul-scena:not(.hry-duel)>.terc-plocha{grid-column:1!important;grid-row:1;justify-self:center;align-self:center;width:100%;height:calc(100dvh - 28px);max-height:none!important;overflow:visible!important;padding:0}
+html.hra-plna .stul-scena:not(.hry-duel)>.terc-plocha .terc{width:min(100%,calc(100dvh - 60px))}
+@media (orientation:portrait){html.hra-plna .stul-scena:not(.hry-duel)>.terc-plocha{grid-column:1!important;grid-row:1;height:auto}
+  html.hra-plna .stul-scena:not(.hry-duel)>.terc-plocha .terc{width:min(100%,70dvh)}}
+/* 1.1-47 (Pavel: „mlýn má rozbité body“): na celé obrazovce měl stůl poměr 3:2, deska je čtvercová – body ležely mimo průsečíky */
+html.hra-plna .stul-scena.hry-morris:not(.hry-duel)>.stul{aspect-ratio:1/1!important;width:min(100%,calc(100dvh - 28px))!important}
+/* 1.1-47 (Pavel: „sázky roztáhni na celou obrazovku“): pěsti, Škopek, kohouti, šneci a sázky přes celou šířku i výšku */
+html.hra-plna #view:is([data-tab="pesti"],[data-tab="skopek"],[data-tab="kohouti"],[data-tab="sazky"],[data-tab="snek"]){display:flex!important;flex-direction:column;gap:12px;padding:14px 18px 74px!important;box-sizing:border-box;min-height:100dvh}
+html.hra-plna #view:is([data-tab="pesti"],[data-tab="skopek"],[data-tab="kohouti"],[data-tab="sazky"],[data-tab="snek"])>*{max-width:none!important;width:100%;margin-left:0!important;margin-right:0!important}
+html.hra-plna #view:is([data-tab="pesti"],[data-tab="skopek"],[data-tab="kohouti"],[data-tab="sazky"],[data-tab="snek"])>.panel:has(.skop-hra){flex:1;display:flex;flex-direction:column;min-height:0}
+html.hra-plna #view:is([data-tab="pesti"],[data-tab="skopek"]) .skop-hra{flex:1;align-items:stretch;grid-template-columns:minmax(0,2fr) minmax(320px,1fr)}
+html.hra-plna #view:is([data-tab="pesti"],[data-tab="skopek"]) .kh-arena{align-self:center;align-items:end}
+html.hra-plna #view:is([data-tab="pesti"],[data-tab="skopek"]) .kh-img{height:min(46dvh,30vw)}
+html.hra-plna #view:is([data-tab="pesti"],[data-tab="skopek"]) .skop-bok{align-self:center}
+html.mobil.hra-plna #view:is([data-tab="pesti"],[data-tab="skopek"]) .kh-img{height:min(30dvh,38vw)}

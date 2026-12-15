@@ -90,7 +90,16 @@
     : /pes\b|psi|psisk/i.test(n) ? "pes" : /lišk/i.test(n) ? "liska" : /koč/i.test(n) ? "kocka" : /fretk/i.test(n) ? "fretka" : /sokol/i.test(n) ? "sokol"
     : /havran/i.test(n) ? "havran" : /sov/i.test(n) ? "sova" : /jelen/i.test(n) ? "jelen" : /srn/i.test(n) ? "srnec" : /muflon/i.test(n) ? "muflon"
     : /zají|zajíc/i.test(n) ? "zajic" : /bažant/i.test(n) ? "bazant" : "vlk";
-  const hlas = (u, co, o = {}) => { const d = DRUHY[(u && u.druh) || "vlk"] || DRUHY.vlk; hraj(d[co], { ...o, rate: (o.rate || 1) * (d.rate || 1) }); };
+  // 1.1-47 (Pavel: „zvuk divočáka je zkreslenej a robotickej“): jeden útok spouštěl hlas zvířete dvakrát naráz (výmach i vrčení) –
+  // dvě kopie téhož vzorku s malinko jinou rychlostí zněly jako robot (fázování). Stejné zvíře teď v jednu chvíli zazní jen jednou.
+  const HLAS_PAUZA = 650, hlasNaposled = {};
+  const hlas = (u, co, o = {}) => {
+    const druh = (u && u.druh) || "vlk", d = DRUHY[druh] || DRUHY.vlk, klic = druh + ":" + (u && (u.id || u.jm) || "");
+    const ted = performance.now() + (o.za || 0);
+    if (co !== "smrt" && ted - (hlasNaposled[klic] || -1e9) < HLAS_PAUZA) return;
+    hlasNaposled[klic] = ted;
+    hraj(d[co], { ...o, rate: (o.rate || 1) * (d.rate || 1) });
+  };
   let AC = null, MG = null, BASE = "zvuk/boj/"; const BUF = {};
   const hlasitost = () => { const V = (window.Zvuk && window.Zvuk.V) || {}; return (V.on === false ? 0 : V.master ?? .8) * (V.off_boj ? 0 : V.boj ?? .8); };
   function zvukInit() {
@@ -961,7 +970,7 @@
     function volba(u, a) {
       if (a.vlastni) { vybrano = null; kresliMenu(); a.vlastni(); return; }
       if (a.primo) return odesli(a.akce);
-      if (a.cil === "ja") { if (vybrano && vybrano.akce === a.akce) return odesli(a.akce); vybrano = a; kresliMenu(); info("Klepni na akci ještě jednou, nebo na Provést."); return; }
+      if (a.cil === "ja") return odesli(a.akce);         // 1.1-47 (Pavel): akce na sebe hned, potvrzuje se jen výběr cíle
       if (vybrano && vybrano.akce === a.akce) { vybrano = null; kresliMenu(); return; }
       vybrano = a; kresliMenu();
       const cile = platneCile(u, a);
@@ -1031,7 +1040,38 @@
       if (!hrac || !vybrano) return; const t = podKurzorem(ev), u = najdi("d:" + ST.me);
       if (t && u && platneCile(u, vybrano).includes(t)) provedNa(u, vybrano, t);
     });
-    const onKey = (e) => { if (e.key === "Escape" && vybrano) { vybrano = null; kresliMenu(); } };
+    // 1.1-47 (Pavel): rychlé akce boje klávesami 1–0 (na české klávesnici + ě š č ř ž ý á í é) – nastavení v Ostatní → Nastavení → Ovládání.
+    // Akce na sebe se provede hned, u akce s cílem se otevře výběr cíle; stejná klávesa znovu (nebo Enter) vybere cíl, když je jen jeden.
+    const shodaKlavesy = (a, kod) => {
+      if (!a || !kod) return false;
+      const ab = /^ab(\d)$/.exec(kod);
+      if (ab) return a.akce && a.akce.startsWith("ab-") && moznosti(najdi("d:" + ST.me)).filter((x) => x.akce && x.akce.startsWith("ab-"))[ab[1] - 1] === a;
+      return a.akce === kod || String(a.akce || "").endsWith(":" + kod);
+    };
+    const onKey = (e) => {
+      if (e.key === "Escape" && vybrano) { vybrano = null; kresliMenu(); return; }
+      if (!zivy || !hrac || !ST || !root.isConnected || e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
+      if (e.target && e.target.closest && e.target.closest("input,textarea,select,[contenteditable]")) return;
+      const u = ja && ja.mazlicek_tah ? najdi("m:" + ST.me) || najdi("d:" + ST.me) : najdi("d:" + ST.me); if (!u) return;
+      if (e.key === "Enter" && vybrano) { const c = platneCile(u, vybrano); if (c.length) { e.preventDefault(); provedNa(u, vybrano, c[0]); } return; }
+      const d = /^(?:Digit|Numpad)(\d)$/.exec(e.code || ""); if (!d) return;
+      const kod = ((window.bojKlavesy && window.bojKlavesy()) || [])[d[1] === "0" ? 9 : +d[1] - 1];
+      if (!kod) return;
+      e.preventDefault();
+      if (vybrano && shodaKlavesy(vybrano, kod)) { const c = platneCile(u, vybrano); if (c.length === 1) provedNa(u, vybrano, c[0]); else info("Vyber cíl – klepni na něj nebo na tlačítko s jeho jménem."); return; }
+      if (kod.startsWith("mv.")) {
+        const p = ja && !ja.mazlicek_tah ? (ja.pohyby || []).find((x) => x.k === kod) : null;
+        if (!p) { info("Tenhle pohyb teď nejde."); return; }
+        if (p.cena > 0 && najdi("d:" + ST.me).vyd < p.cena) { info("Málo výdrže."); return; }
+        vybrano = null; return odesli(p.k);
+      }
+      const a = moznosti(u).find((x) => shodaKlavesy(x, kod));
+      if (!a) { info("Tuhle akci teď nemáš."); return; }
+      const off = !!a.nejde || (a.cil !== "ja" && !a.vlastni && !a.primo && !platneCile(u, a).length);
+      if (off) { info(a.nejde || (a.cil === "druh" ? "Nikdo na dosah." : "Nikdo na dosah – přistup krokem, skoč nebo použij výpad.")); return; }
+      vybrano = null; volba(u, a);
+      if (vybrano === a) popis(a.jm, (a.pop || "") + " Teď vyber cíl (stejná klávesa nebo Enter = jediný cíl).");
+    };
     addEventListener("keydown", onKey);
     const onResize = () => kresliMenu();
     addEventListener("resize", onResize);
