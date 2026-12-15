@@ -608,7 +608,7 @@ setInterval(() => {
 /** 1.0-1-11: server běží na nové verzi → pruh nahoře „obnov okno“ (stránka má ještě starý kód). */
 const VERZE = { moje: null };
 // 1.1-10 (Pavel 10. 12.: hráč měl ve stránce starý kód z mezipaměti a nikdo mu neřekl, ať obnoví): stránka zná svou verzi
-const KLIENT_BUILD = "2026-12-15-v1.1-43";
+const KLIENT_BUILD = "2026-12-15-v1.1-44";
 const verzeKlic = (b) => (String(b).match(/\d+/g) || []).map(Number);
 const verzeNovejsi = (a, b) => { const x = verzeKlic(a), y = verzeKlic(b); for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0; } return false; };
 function novaVerze(b) {
@@ -11499,7 +11499,7 @@ if (S.token) enterGame(); else showLogin();
 // ===================================================================== r27-6: minihry na webu
 // Páčení zámků, rybaření a lov — kreslené a animované. Stav posílá server (op "mini"), akce jdou stejnými tlačítky jako na Discordu,
 // takže pravidla i výsledky jsou všude stejné; web jen nemusí čekat na tlačítka a zprávy.
-const MINI = { st: null, kind: null, ctx: null, el: null, poll: 0, busy: false, sel: 5, inAct: false, prev: null, last: 0 };
+const MINI = { st: null, kind: null, ctx: null, el: null, poll: 0, busy: false, inAct: false, prev: null, last: 0 };
 const MINI_ANIMAL = { "Zajíc": "zajic", "Liška": "liska", "Srnec": "srnec", "Divočák": "divocak", "Jelen": "jelen", "Vlk": "vlk", "Bažant": "bazant", "Muflon": "muflon", "Medvěd": "medved" };
 const FEEL_TXT = { hot: ["horko — hned vedle", "hot — right next to it"], warm: ["teplo — blízko (2–3)", "warm — close (2–3)"], cold: ["zima — daleko (4+)", "cold — far (4+)"] };
 
@@ -11522,7 +11522,6 @@ function miniSync(mini, panel, ctx) {
   }
   MINI.ctx = ctx || MINI.ctx || "raid";
   MINI.prev = MINI.st; MINI.st = mini || {}; MINI.panel = panel;
-  if (MINI.kind !== kind) MINI.sel = 5;
   MINI.kind = kind;
   miniOtevri();
   miniKresli();
@@ -11545,7 +11544,7 @@ function miniZavri() {
   MINI.el = null; MINI.kind = null; MINI.st = null; MINI.prev = null;
   document.removeEventListener("keydown", miniKlavesa);
   document.removeEventListener("keyup", miniKlavesaPust);
-  zamekZnic(); zamek2Znic(); ryba2Znic(); ZAMEK3.otvira = false; lov2Znic();
+  zamek2Znic(); ryba2Znic(); lov2Znic();
   document.body.classList.remove("mh-otevreno");
   if (MINI.ctx === "raid" && S.tab === "vyprava") { RAID.panel = (RAID.panel && (RAID.panel.controls || []).length) ? RAID.panel : null; drawRaid($("#view")); }
 }
@@ -11595,30 +11594,16 @@ function miniHlidej(ms = 220) {
 function miniKlavesa(e) {
   if (!MINI.el || e.target.closest("input,textarea,select")) return;
   const k = e.key;
-  if (MINI.kind === "lock" && MINI.st && MINI.st.lock && MINI.st.lock.uhel) {
-    // 1.1-26: nové páčení si šipky a mezerník řeší samo
-  } else if (MINI.kind === "lock" && ZAMEK3.scena) {
-    if (k === "ArrowUp" || k === "ArrowRight") { ZAMEK3.scena.posunH(1); e.preventDefault(); }
-    else if (k === "ArrowDown" || k === "ArrowLeft") { ZAMEK3.scena.posunH(-1); e.preventDefault(); }
-    else if ((k === " " || k === "Enter") && !e.repeat) { e.preventDefault(); ZAMEK3.scena.napni(); }
-  } else if (MINI.kind === "lock") {
-    const L_ = MINI.st.lock; if (!L_) return;
-    if (k === "ArrowUp" || k === "ArrowRight") { MINI.sel = Math.min(9, MINI.sel + 1); miniKresli(); e.preventDefault(); }
-    else if (k === "ArrowDown" || k === "ArrowLeft") { MINI.sel = Math.max(1, MINI.sel - 1); miniKresli(); e.preventDefault(); }
-    else if (/^[1-9]$/.test(k)) { MINI.sel = +k; miniKresli(); }
-    else if (k === "Enter" || k === " ") { e.preventDefault(); miniZkus(MINI.sel); }
-  }   // rybaření a lov si klávesy řeší samy (minihra-ryba2.js, minihra-lov2.js)
+  // páčení, rybaření a lov si klávesy řeší samy (minihra-zamek2.js, minihra-ryba2.js, minihra-lov2.js)
   if (k === "Escape" && MINI.kind === "vysledek") miniZavri();
 }
 
-function miniKlavesaPust(e) {
-  if (MINI.kind === "lock" && ZAMEK3.scena && (e.key === " " || e.key === "Enter")) ZAMEK3.scena.povol();
-}
+function miniKlavesaPust() { /* 1.1-44: minihry si puštění klávesy řeší samy */ }
 
 function miniKresli() {
   if (!MINI.el) return;
   const k = MINI.kind;
-  if (k === "lock") miniZamek();
+  if (k === "lock") miniZamek2();     // 1.1-44: jediné páčení (natáčení šperháku)
   else if (k === "fish" || k === "fishpre") miniRyba2();     // 1.1-42: jediné rybaření (staré po kolech odstraněno)
   else if (k === "hunt") { clearTimeout(MINI.poll); miniLov2(); }   // 1.1-42: jediný lov (starý s cestami a ztuhnutím odstraněn)
   miniPreskok();
@@ -11638,85 +11623,7 @@ function miniPreskok() {
   b.onclick = () => miniAct(cid, b);
 }
 
-// ---------------------------------------------------------------- páčení zámku
-function miniZkus(n) {
-  const L_ = MINI.st.lock; if (!L_ || MINI.busy) return;
-  if (!L_.cands.includes(n) && (L_.tries.length || L_.hint)) { toast(L(["Tahle poloha už nedává smysl.", "That position makes no sense any more."])); return; }
-  if (L_.tries.some((t) => t.g === n)) return;
-  MINI.sel = n;
-  const pick = MINI.el.querySelector(".zk-valec"); if (pick) { pick.classList.remove("tlak"); void pick.getBoundingClientRect(); pick.classList.add("tlak"); }
-  Zvuk.sfx("klik");
-  setTimeout(() => miniAct(L_.prefix + n), 260);
-}
-
-// 1.0-1: páčení ve stylu KCD — paklíč vedeš myší (nebo šipkami) po obvodu zámku, podržením / mezerníkem otočíš zámkem.
-// Sektor 1–9 = poloha kolíku; zámek ukáže, jak blízko jsi byl (žhne / hřeje / studí). Pravidla počítá server jako dřív.
-const ZK_SEKT = 9, ZK_OD = 200, ZK_ROZ = 140;          // sektory v horním oblouku zámku: od 200° po 340° (ve stupních SVG)
-const zkUhel = (n) => ZK_OD + (n - 0.5) * ZK_ROZ / ZK_SEKT;
-function miniZamekSvg() {
-  const Z = MINI.st.lock, P = MINI.prev && MINI.prev.lock;
-  const idx = Z.done.length;
-  const novyKolik = P && Z.done.length > P.done.length;
-  const chyba = P && Z.tries.length > (P.tries.length || 0) && !novyKolik;
-  const zlomil = Z.broke && P && !P.broke;
-  const tried = Object.fromEntries(Z.tries.map((t) => [t.g, t.f]));
-  const filtr = Z.tries.length || Z.hint;
-  if (!Z.cands.includes(MINI.sel) && Z.cands.length && filtr) MINI.sel = Z.cands[Math.floor(Z.cands.length / 2)];
-  if (tried[MINI.sel]) MINI.sel = Z.cands[0] || MINI.sel;
-  const otoceni = idx / Math.max(1, Z.pins) * 90;
-  const bod = (deg, r) => [150 + r * Math.cos(deg * Math.PI / 180), 150 + r * Math.sin(deg * Math.PI / 180)];
-  const sektor = (n) => { const a0 = ZK_OD + (n - 1) * ZK_ROZ / ZK_SEKT + 1, a1 = ZK_OD + n * ZK_ROZ / ZK_SEKT - 1;
-    const [x0, y0] = bod(a0, 136), [x1, y1] = bod(a1, 136), [x2, y2] = bod(a1, 112), [x3, y3] = bod(a0, 112);
-    const f = tried[n], ne = !f && filtr && !Z.cands.includes(n), hint = Z.hint && n >= Z.hint[0] && n <= Z.hint[1];
-    return `<path class="zk-sek${f ? " " + f : ""}${ne ? " ne" : ""}${hint ? " tip" : ""}" data-n="${n}" d="M${x0},${y0} A136,136 0 0 1 ${x1},${y1} L${x2},${y2} A112,112 0 0 0 ${x3},${y3} Z"/>`; };
-  const posl = Z.last === "hit" ? `<p class="zk-zprava ok">${esc(L([`Cvak! Kolík ${idx} zapadl.`, `Click! Pin ${idx} set.`]))}</p>`
-    : Z.last ? `<p class="zk-zprava ${Z.last}">${esc(L(FEEL_TXT[Z.last]))}</p>` : `<p class="zk-zprava">${esc(L(["Veď paklíč po oblouku a hledej místo, kde zámek povolí.", "Guide the pick along the arc."]))}</p>`;
-  MINI.el.innerHTML = `<div class="mh mh-zamek kcd${novyKolik ? " cvak" : ""}">${miniBg(Z.src === "burgle" ? "vloupani" : "zamek")}
-    <header class="mh-hlava"><h2>${esc(Z.src === "burgle" ? L(["Cizí truhla", "Someone's chest"]) : L(["Zamčená truhla", "Locked chest"]))}</h2>
-      <div class="mh-cisla"><span title="${esc(L(["Pokusy", "Tries"]))}">${esc(L(["pokusy ", "tries "]))}<b>${Z.left}</b></span><span title="${esc(L(["Šperháky", "Lockpicks"]))}">${esc(L(["paklíče ", "picks "]))}<b>${Z.picks}</b></span></div></header>
-    <div class="zk-kcd">
-      <svg class="zk-kruh${chyba ? " trhl" : ""}" viewBox="0 0 300 300" aria-hidden="true">
-        <defs><radialGradient id="zkMosaz" cx="40%" cy="35%"><stop offset="0" stop-color="#e9cf8a"/><stop offset=".55" stop-color="#9c7a3a"/><stop offset="1" stop-color="#4a3416"/></radialGradient>
-          <radialGradient id="zkZelezo" cx="45%" cy="40%"><stop offset="0" stop-color="#6b6f76"/><stop offset="1" stop-color="#1e2024"/></radialGradient></defs>
-        <circle cx="150" cy="150" r="146" fill="url(#zkZelezo)" stroke="#0c0c0e" stroke-width="4"/>
-        ${Array.from({ length: 12 }, (_, i) => { const [x, y] = bod(i * 30 + 15, 128); return `<circle cx="${x}" cy="${y}" r="4" fill="#9aa0a8" stroke="#202226"/>`; }).join("")}
-        ${Array.from({ length: ZK_SEKT }, (_, i) => sektor(i + 1)).join("")}
-        <g class="zk-valec" style="transform:rotate(${otoceni}deg)">
-          <circle cx="150" cy="150" r="98" fill="url(#zkMosaz)" stroke="#3a2a10" stroke-width="3"/>
-          <circle cx="150" cy="150" r="80" fill="none" stroke="#6b5226" stroke-width="2" stroke-dasharray="4 6"/>
-          <path d="M150 104 a18 18 0 0 1 10 33 l7 46 h-34 l7 -46 a18 18 0 0 1 10 -33z" fill="#120c06" stroke="#3a2a10" stroke-width="2"/>
-        </g>
-        <g class="zk-pak${zlomil ? " zlom" : ""}" style="transform:rotate(${zkUhel(MINI.sel) - 270}deg)">
-          <rect x="146" y="20" width="8" height="122" rx="2" fill="url(#zkZelezo)" stroke="#b9bec5" stroke-width="1"/>
-          <path d="M146 20 h8 v-10 h10 v6 h-4 v8 h-14z" fill="#4b4f55" stroke="#b9bec5" stroke-width="1"/>
-        </g>
-      </svg>
-      <div class="zk-koliky">${Array.from({ length: Z.pins }, (_, i) => `<i class="${i < idx ? "ok" : i === idx ? "ted" : ""}"></i>`).join("")}</div>
-      <div class="zk-napeti"><i style="width:${Math.max(0, Math.min(100, 100 * Z.left / Math.max(Z.left, (P && P.left) || Z.left, 6)))}%"></i><small>${esc(L(["vydrž paklíče", "pick strain"]))}</small></div>
-    </div>
-    ${posl}${zlomil ? `<p class="zk-zprava zlom">${esc(L(["Paklíč praskl!", "The lockpick snapped!"]))}</p>` : ""}
-    ${Z.hint ? `<p class="mh-pozn">${esc(L([`Všímavost: kolík je v úseku ${Z.hint[0]}–${Z.hint[1]} (zvýrazněno).`, `Perception: the pin is in ${Z.hint[0]}–${Z.hint[1]}.`]))}</p>` : ""}
-    <div class="mh-ovl"><button class="btn primary big" data-zkus>${esc(L(["Otočit zámkem", "Turn the lock"]))}</button>
-      <button class="btn" data-pryc>${esc(Z.src === "burgle" ? L(["Utéct", "Run"]) : L(["Nechat truhlu být", "Leave the chest"]))}</button></div>
-    <p class="mh-leg">${esc(L(["Myš nebo šipky vedou paklíč po oblouku, klik na zámek nebo mezerník otočí. Žhavé = hned vedle · teplé = blízko · studené = daleko · zašedlé už nedává smysl.",
-      "Mouse or arrows guide the pick, click the lock or press space to turn. Hot = next to it · warm = close · cold = far."]))}${Z.src === "burgle" ? " " + esc(L(["Každá chyba dělá hluk.", "Every miss makes noise."])) : ""}</p></div>`;
-  const svg = MINI.el.querySelector(".zk-kruh"), pak = MINI.el.querySelector(".zk-pak");
-  const nastav = (n) => { if (n < 1 || n > ZK_SEKT || tried[n] || (filtr && !Z.cands.includes(n))) return; MINI.sel = n; pak.style.transform = `rotate(${zkUhel(n) - 270}deg)`;
-    MINI.el.querySelectorAll(".zk-sek").forEach((p) => p.classList.toggle("vyb", +p.dataset.n === n)); };
-  nastav(MINI.sel);
-  svg.addEventListener("pointermove", (e) => { const r = svg.getBoundingClientRect(); let a = Math.atan2(e.clientY - r.top - r.height / 2, e.clientX - r.left - r.width / 2) * 180 / Math.PI; if (a < 0) a += 360;
-    if (a < ZK_OD - 20 && a > 90) a = ZK_OD; if (a <= 90) a = ZK_OD + ZK_ROZ;   // pod zámkem: k bližšímu konci oblouku
-    nastav(Math.max(1, Math.min(ZK_SEKT, Math.floor((a - ZK_OD) / (ZK_ROZ / ZK_SEKT)) + 1))); });
-  svg.addEventListener("click", () => miniZkus(MINI.sel));
-  MINI.el.querySelector("[data-zkus]").onclick = () => miniZkus(MINI.sel);
-  MINI.el.querySelector("[data-pryc]").onclick = (e) => miniAct(Z.give, e.target);
-  if (novyKolik) Zvuk.sfx("kovadlina"); else if (chyba) Zvuk.sfx("odrazeno");
-}
-
-// 1.0-3-57 (Pavel: „ty minihry ať jsou propracované, vizuálně a animačně zpracované“): páčení jako živá scéna v PixiJS —
-// zámek v řezu, kolík se zvedá paklíčem, podržením „Otočit“ se zámek napne. Knihovna se načte až tady (lib/pixi-ks.js, ~190 kB).
-// Bez WebGL nebo při chybě načtení zůstane dřívější kreslený zámek (miniZamekSvg).
-const ZAMEK3 = { scena: null, host: null, nacita: null, nejde: false, otvira: false };
+// ---------------------------------------------------------------- načítání skriptů a živých scén
 function nactiSkript(src) {
   const v = document.documentElement.dataset.build;                    // 1.0-3-61: verze z nasazení — žádný starý skript z mezipaměti
   return new Promise((ok, ne) => { const s = document.createElement("script"); s.src = v ? src + "?v=" + v : src; s.onload = ok; s.onerror = ne; document.head.append(s); });
@@ -11727,21 +11634,8 @@ addEventListener("error", (e) => {
   if (!/pixi-ks\.js/.test(e.filename || "") || PIXI_SELHALO) return;
   PIXI_SELHALO = true;
   console.warn("PixiJS selhalo — kreslené verze scén", e.message);
-  try { ZAMEK3.nejde = Date.now(); zamekZnic(); } catch { /* nic */ }
   try { if (MINI.el && MINI.kind) miniSync(MINI.st, MINI.panel, MINI.ctx); else if (S.tab === "vyprava") drawRaid($("#view")); } catch { /* nic */ }
 });
-// 1.0-3-64: když prohlížeč (hlavně v mobilu) scéně sebere grafiku, scéna by zčernala — přepne se na kreslenou verzi
-function ztrataGrafiky(host, nahrada) {
-  const cv = host && host.querySelector("canvas"); if (!cv) return;
-  // 1.0-3-65 (Pavel: lov u hráčky ve staré kreslené verzi): ztrátu grafiky vyvolá i naše vlastní uklizení scény (znic → loseContext).
-  // Dřív to hru přepnulo na kreslené verze napořád — teď se počítá jen ztráta u scény, která je pořád na obrazovce.
-  cv.addEventListener("webglcontextlost", (e) => { e.preventDefault(); setTimeout(() => {
-    if (!cv.isConnected || !host.isConnected) return;
-    console.warn("Scéna ztratila grafiku — kreslená verze"); nahrada(); }, 0); }, { once: true });
-}
-// 1.0-3-65 (Pavel: „občas nový systém, občas starý“): kreslená náhrada už neplatí napořád — po 2 minutách se živá scéna zkusí znovu
-const NEJDE_NA = 120000;
-function nejdeTed(o) { if (!o.nejde) return false; if (Date.now() - o.nejde > NEJDE_NA) { o.nejde = false; PIXI_SELHALO = false; return false; } return true; }
 let WEBGL_JDE = null;
 function webglJde() {   // 1.0-3-65: zkouší se jednou a zkušební kontext se hned uvolní (dřív každé volání zabralo další kontext)
   if (WEBGL_JDE !== null) return WEBGL_JDE;
@@ -11750,17 +11644,14 @@ function webglJde() {   // 1.0-3-65: zkouší se jednou a zkušební kontext se 
   } catch { WEBGL_JDE = false; }
   return WEBGL_JDE;
 }
-function zamekZnic() {
-  if (ZAMEK3.scena) ZAMEK3.scena.znic();
-  ZAMEK3.scena = null; ZAMEK3.host = null;
-}
+// ---------------------------------------------------------------- páčení zámku
 // 1.1-26 (Pavel 14. 12.: „budeme předělávat všechny minihry“): páčení natáčením šperháku (styl Skyrim), plátno 2D
 const ZAMEK2 = { scena: null, host: null };
 function zamek2Znic() { if (ZAMEK2.scena) ZAMEK2.scena.znic(); ZAMEK2.scena = null; ZAMEK2.host = null; }
 function miniZamek2() {
   const Z = MINI.st.lock;
   if (!ZAMEK2.host || !MINI.el.contains(ZAMEK2.host)) {
-    zamek2Znic(); zamekZnic();
+    zamek2Znic();
     const cizi = Z.src === "burgle";
     MINI.el.innerHTML = `<div class="mh mh-zamek zk2">${miniBg(cizi ? "vloupani" : "zamek")}
       <header class="mh-hlava"><h2>${esc(cizi ? L(["Cizí truhla", "Someone's chest"]) : L(["Zamčená truhla", "Locked chest"]))}</h2>
@@ -11801,69 +11692,6 @@ function miniZamek2() {
   const zpr = Z.last ? L(F[Z.last] || ["", ""]) + (Z.broke ? " " + L(["💥 Šperhák praskl!", "💥 The pick broke!"]) : "") : "";
   if (zpr) q("[data-zpr]").textContent = zpr;
   if (ZAMEK2.scena) ZAMEK2.scena.update(Z);
-}
-function miniZamek() {
-  if (MINI.st.lock && MINI.st.lock.uhel) return miniZamek2();
-  if (nejdeTed(ZAMEK3) || !webglJde()) { ZAMEK3.nejde = ZAMEK3.nejde || Date.now(); miniZamekSvg(); return; }
-  const Z = MINI.st.lock;
-  if (!ZAMEK3.host || !MINI.el.contains(ZAMEK3.host)) {
-    zamekZnic();
-    const cizi = Z.src === "burgle";
-    MINI.el.innerHTML = `<div class="mh mh-zamek zk3">${miniBg(cizi ? "vloupani" : "zamek")}
-      <header class="mh-hlava"><h2>${esc(cizi ? L(["Cizí truhla", "Someone's chest"]) : L(["Zamčená truhla", "Locked chest"]))}</h2>
-        <div class="mh-cisla"><span title="${esc(L(["Pokusy", "Tries"]))}">${esc(L(["pokusy ", "tries "]))}<b data-pok></b></span>
-        <span class="zk3-paklice" title="${esc(L(["Šperháky", "Lockpicks"]))}" data-pak></span></div></header>
-      <div class="zk3-scena"><p class="zk3-nacita">${esc(L(["Přikládáš paklíč k zámku…", "Setting the pick…"]))}</p></div>
-      <div class="zk3-dole">
-        <div class="zk-koliky" data-kol></div>
-        <p class="zk-zprava" data-zpr></p>
-        <div class="mh-ovl"><button class="btn primary big zk3-otoc" data-otoc>${esc(L(["Podrž: otočit zámkem", "Hold: turn the lock"]))}</button>
-          <button class="btn" data-pryc>${esc(cizi ? L(["Utéct", "Run"]) : L(["Nechat truhlu být", "Leave the chest"]))}</button></div>
-        <p class="mh-leg">${esc(L(["Paklíčem zvedáš kolík — myší nahoru a dolů, na mobilu táhni prstem po zámku. Podrž tlačítko (nebo levé tlačítko myši, mezerník) a zámek se napne. Na stupnici: žhne = hned vedle · teplo = blízko · studí = daleko.",
-          "Lift the pin with the pick — move the mouse up and down, or drag on the lock. Hold the button (or mouse, space) to apply tension. Hot = next to it · warm = close · cold = far."]))}${cizi ? " " + esc(L(["Každá chyba dělá hluk.", "Every miss makes noise."])) : ""}</p>
-      </div></div>`;
-    const host = MINI.el.querySelector(".zk3-scena"), tl = MINI.el.querySelector("[data-otoc]");
-    ZAMEK3.host = host;
-    const drz = (e) => { e.preventDefault(); if (ZAMEK3.scena) ZAMEK3.scena.napni(); };
-    const pust = () => { if (ZAMEK3.scena) ZAMEK3.scena.povol(); };
-    tl.addEventListener("pointerdown", drz);
-    ["pointerup", "pointerleave", "pointercancel"].forEach((k) => tl.addEventListener(k, pust));
-    tl.addEventListener("contextmenu", (e) => e.preventDefault());
-    MINI.el.querySelector("[data-pryc]").onclick = (e) => miniAct(MINI.st.lock.give, e.target);
-    (async () => {
-      try {
-        if (!window.PIXI) await nactiSkript("lib/pixi-ks.js");
-        if (!window.KSZamek) await nactiSkript("minihra-zamek.js");
-        if (ZAMEK3.host !== host) return;                        // mezitím zavřeno
-        const sc = await window.KSZamek.vytvor(host, {
-          zkus: (n) => { const Zs = MINI.st && MINI.st.lock; if (Zs && !MINI.busy) miniAct(Zs.prefix + n); },
-          nelze: () => toast(L(["Tahle poloha už nedává smysl.", "That position makes no sense any more."])),
-          sfx: (n) => Zvuk.sfx(n),
-        });
-        if (ZAMEK3.host !== host) { sc.znic(); return; }
-        ZAMEK3.scena = sc;
-        host.querySelector(".zk3-nacita")?.remove();
-        if (MINI.st && MINI.st.lock) sc.update(MINI.st.lock);
-      } catch (err) {
-        console.warn("Páčení: živá scéna nejde, kreslený zámek", err);
-        ZAMEK3.nejde = Date.now(); zamekZnic(); if (MINI.el && MINI.kind === "lock") miniZamekSvg();
-      }
-    })();
-  }
-  zamekHud(Z);
-  if (ZAMEK3.scena) ZAMEK3.scena.update(Z);
-}
-function zamekHud(Z) {
-  const q = (s) => MINI.el.querySelector(s), idx = Z.done.length;
-  q("[data-pok]").textContent = Z.left;
-  q("[data-pak]").innerHTML = Z.picks > 6 ? `<i></i><b>×${Z.picks}</b>` : "<i></i>".repeat(Math.max(0, Z.picks)) || `<b>${esc(L(["žádný", "none"]))}</b>`;
-  q("[data-kol]").innerHTML = Array.from({ length: Z.pins }, (_, i) => `<i class="${i < idx ? "ok" : i === idx ? "ted" : ""}"></i>`).join("");
-  const zpr = q("[data-zpr]");
-  const txt = Z.broke ? L(["Paklíč praskl!", "The lockpick snapped!"]) : Z.last === "hit" ? L([`Cvak! Kolík ${idx} zapadl.`, `Click! Pin ${idx} set.`])
-    : Z.last ? L(FEEL_TXT[Z.last]) : Z.hint ? L([`Všímavost: kolík povolí mezi ${Z.hint[0]} a ${Z.hint[1]} (zlatě na stupnici).`, `Perception: between ${Z.hint[0]} and ${Z.hint[1]}.`])
-    : L(["Nadzvedni kolík a zkus, jestli zámek povolí.", "Lift the pin and see if the lock gives."]);
-  zpr.className = `zk-zprava ${Z.broke ? "zlom" : Z.last === "hit" ? "ok" : Z.last || ""}`;
-  zpr.textContent = txt;
 }
 
 // ---------------------------------------------------------------- rybaření
@@ -12007,14 +11835,6 @@ function miniVysledek(panel, kod) {
   clearTimeout(MINI.poll);
   if (((panel && panel.controls) || []).some((c) => /^ks:burgle:p:/.test(c.id || ""))) { miniObnov(); return; }   // 1.0-3-47: páčení pokračuje — žádné okno z Discordu
   const byl = MINI.kind;
-  if (byl === "lock" && ZAMEK3.scena && !kod && panel && /otevřen|otevřel|povolilo|Kořist/i.test(panel.content || "") && !ZAMEK3.otvira) {
-    ZAMEK3.otvira = true;                                   // 1.0-3-57: nejdřív zámek povolí a zajede závora, pak výsledek
-    ZAMEK3.scena.otevri();
-    setTimeout(() => { if (MINI.el && MINI.kind === "lock") { ZAMEK3.otvira = "hotovo"; miniVysledek(panel, kod); } }, 1250);
-    return;
-  }
-  if (ZAMEK3.otvira === true && byl === "lock") return;     // animace otevírání ještě běží
-  ZAMEK3.otvira = false; zamekZnic();
   MINI.kind = "vysledek";
   let nadpis = "", text = "", dobre = false;
   if (panel && panel.content) {
