@@ -608,7 +608,7 @@ setInterval(() => {
 /** 1.0-1-11: server běží na nové verzi → pruh nahoře „obnov okno“ (stránka má ještě starý kód). */
 const VERZE = { moje: null };
 // 1.1-10 (Pavel 10. 12.: hráč měl ve stránce starý kód z mezipaměti a nikdo mu neřekl, ať obnoví): stránka zná svou verzi
-const KLIENT_BUILD = "2026-12-15-v1.1-42";
+const KLIENT_BUILD = "2026-12-15-v1.1-43";
 const verzeKlic = (b) => (String(b).match(/\d+/g) || []).map(Number);
 const verzeNovejsi = (a, b) => { const x = verzeKlic(a), y = verzeKlic(b); for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0; } return false; };
 function novaVerze(b) {
@@ -11545,7 +11545,7 @@ function miniZavri() {
   MINI.el = null; MINI.kind = null; MINI.st = null; MINI.prev = null;
   document.removeEventListener("keydown", miniKlavesa);
   document.removeEventListener("keyup", miniKlavesaPust);
-  zamekZnic(); zamek2Znic(); ryba2Znic(); ZAMEK3.otvira = false; lovZnic(); lov2Znic(); LOV3.konci = false;
+  zamekZnic(); zamek2Znic(); ryba2Znic(); ZAMEK3.otvira = false; lov2Znic();
   document.body.classList.remove("mh-otevreno");
   if (MINI.ctx === "raid" && S.tab === "vyprava") { RAID.panel = (RAID.panel && (RAID.panel.controls || []).length) ? RAID.panel : null; drawRaid($("#view")); }
 }
@@ -11607,20 +11607,12 @@ function miniKlavesa(e) {
     else if (k === "ArrowDown" || k === "ArrowLeft") { MINI.sel = Math.max(1, MINI.sel - 1); miniKresli(); e.preventDefault(); }
     else if (/^[1-9]$/.test(k)) { MINI.sel = +k; miniKresli(); }
     else if (k === "Enter" || k === " ") { e.preventDefault(); miniZkus(MINI.sel); }
-  } else if (MINI.kind === "fish") {
-    // 1.1-28: rybaření si mezerník řeší samo (minihra-ryba2.js)
-  } else if (MINI.kind === "hunt") {
-    const a = MINI.st.hunt;
-    if (a.stage === "aim" && (k === " " || k === "Enter")) { e.preventDefault(); if (LOV3.scena) { if (!e.repeat) LOV3.scena.napni(); } else miniStrel(); }
-    const list = a.stage === "approach" ? a.paths : a.stage === "freeze" ? a.opts : null;
-    if (list && /^[1-3]$/.test(k) && list[+k - 1]) miniAct(list[+k - 1].cid);
-  }
+  }   // rybaření a lov si klávesy řeší samy (minihra-ryba2.js, minihra-lov2.js)
   if (k === "Escape" && MINI.kind === "vysledek") miniZavri();
 }
 
 function miniKlavesaPust(e) {
   if (MINI.kind === "lock" && ZAMEK3.scena && (e.key === " " || e.key === "Enter")) ZAMEK3.scena.povol();
-  if (MINI.kind === "hunt" && LOV3.scena && (e.key === " " || e.key === "Enter")) LOV3.scena.pust();
 }
 
 function miniKresli() {
@@ -11628,7 +11620,7 @@ function miniKresli() {
   const k = MINI.kind;
   if (k === "lock") miniZamek();
   else if (k === "fish" || k === "fishpre") miniRyba2();     // 1.1-42: jediné rybaření (staré po kolech odstraněno)
-  else if (k === "hunt") miniLov();
+  else if (k === "hunt") { clearTimeout(MINI.poll); miniLov2(); }   // 1.1-42: jediný lov (starý s cestami a ztuhnutím odstraněn)
   miniPreskok();
 }
 // 1.1-31 (Pavel): od dovednosti 5 jde minihru na výpravě přeskočit (výsledek podle dovednosti spočítá server)
@@ -11735,7 +11727,7 @@ addEventListener("error", (e) => {
   if (!/pixi-ks\.js/.test(e.filename || "") || PIXI_SELHALO) return;
   PIXI_SELHALO = true;
   console.warn("PixiJS selhalo — kreslené verze scén", e.message);
-  try { LOV3.nejde = Date.now(); lovZnic(); ZAMEK3.nejde = Date.now(); zamekZnic(); } catch { /* nic */ }
+  try { ZAMEK3.nejde = Date.now(); zamekZnic(); } catch { /* nic */ }
   try { if (MINI.el && MINI.kind) miniSync(MINI.st, MINI.panel, MINI.ctx); else if (S.tab === "vyprava") drawRaid($("#view")); } catch { /* nic */ }
 });
 // 1.0-3-64: když prohlížeč (hlavně v mobilu) scéně sebere grafiku, scéna by zčernala — přepne se na kreslenou verzi
@@ -11931,86 +11923,16 @@ function miniRyba2() {
   b.addEventListener("contextmenu", (e) => e.preventDefault());
 }
 
+
+
 // ---------------------------------------------------------------- lov
-function miniStrel(e) {
-  const sc = MINI.el && MINI.el.querySelector(".lv-scena");
-  const zam = sc && sc.querySelector(".lv-zamer"), zv = sc && sc.querySelector(".lv-zvire");
-  if (zam && zv && zam.dataset.kyv) {            // 1.0-1: zaměřovač se chvěje — střílí se, jen když míří na zvíře
-    const a = zam.getBoundingClientRect(), b = zv.getBoundingClientRect(), cx = a.left + a.width / 2, cy = a.top + a.height / 2;
-    const vnitr = cx > b.left + b.width * 0.22 && cx < b.right - b.width * 0.22 && cy > b.top + b.height * 0.2 && cy < b.bottom - b.height * 0.25;
-    if (!vnitr) { sc.classList.remove("vedle"); void sc.offsetWidth; sc.classList.add("vedle"); lovVedle(L(["Ruka se třese — míříš vedle. Počkej, až zaměřovač sedne na zvíře.", "Your aim is off — wait for the sight to settle on the animal."])); return; }
-    cancelAnimationFrame(MINI.kyv);
-  }
-  if (sc) sc.classList.add("vystrel");
-  Zvuk.sfx("zasah");
-  setTimeout(() => miniAct("ks:hunt:shoot"), 180);
-}
-
-function miniLovSvg() {
-  const a = MINI.st.hunt, P = MINI.prev && MINI.prev.hunt;
-  const img = `${IMG_BASE}bytosti/lov-${MINI_ANIMAL[a.animal] || "srnec"}.webp`;
-  const vitr = { "od severu": 180, "od jihu": 0, "od východu": 270, "od západu": 90 }[a.wind] ?? 0;
-  const stav = a.stage === "aim" ? (a.side ? "bokem" : "zady") : a.stage === "freeze" ? "vetri" : "pase";
-  let dole = "";
-  if (a.stage === "approach") {
-    dole = `<p class="mh-text">${esc(L(["Kudy se připlížíš? Jdi proti větru a potichu.", "Which way do you sneak? Upwind and quietly."]))}</p>
-      <div class="mh-volby tri">${a.paths.map((p, i) => {
-        const zada = /zad/.test(p.text), listi = /list/.test(p.text);
-        return `<button class="mh-volba cesta" data-cid="${esc(p.cid)}"><span class="ic">${listi ? "🍂" : "🌿"}</span><b>${esc(L(["Cesta ", "Path "]) + "ABC"[i])}</b>
-          <small>${esc(p.text)}</small><em class="vitr-sip${zada ? " zada" : ""}">${zada ? "⇢ " + L(["vítr do zad", "wind at back"]) : "⇠ " + L(["vítr do tváře", "wind in face"])}</em></button>`;
-      }).join("")}</div>`;
-  } else if (a.stage === "freeze") {
-    const ic = (n) => /Ztuhnout/.test(n) ? "🧍" : /přikrčit/.test(n) ? "⬇️" : "➡️";
-    dole = `<p class="mh-text velky">${esc(L(["Zvíře zvedlo hlavu a větří!", "The animal raised its head!"]))}</p>
-      <div class="mh-volby tri">${a.opts.map((o, i) => `<button class="mh-volba" data-cid="${esc(o.cid)}"><span class="ic">${ic(o.n)}</span><b>${esc(noEmoji(o.n))}</b><small>${i + 1}</small></button>`).join("")}</div>`;
-  } else {
-    dole = `<p class="mh-text velky">${esc(a.side ? L(["Stojí bokem — STŘÍLEJ!", "Broadside — SHOOT!"]) : L(["Míříš… čekej, až se natočí bokem.", "Aiming… wait for it to turn broadside."]))}</p>
-      <div class="mh-ovl"><button class="btn big ${a.side ? "danger pulz" : ""}" data-strel>${esc(L(["Vystřelit", "Shoot"]))}</button></div>
-      <p class="mh-leg">${esc(L(["Mezerník nebo klik na zvíře = výstřel. Moc brzy zvíře vyplaší.", "Space or click the animal = shoot. Too early scares it."]))}</p>`;
-  }
-  if (a.stage === "aim" && a.side && !(P && P.side)) { if (navigator.vibrate) navigator.vibrate(80); }
-  { const ted = MINI.el.querySelector(".mh-lov");   // r27-22: při míření se nepřekresluje celé okno (blikalo) — jen když se změní stav
-    const klic = [a.stage, a.side ? 1 : 0, a.animal, a.alert || 0, (a.strelivo || {}).k].join("|");
-    if (ted && ted.dataset.klic === klic) { if (a.stage === "aim") miniHlidej(a.side ? 300 : 200); return; } }
-  MINI.el.innerHTML = `<div class="mh mh-lov" data-klic="${esc([a.stage, a.side ? 1 : 0, a.animal, a.alert || 0, (a.strelivo || {}).k].join("|"))}">${miniBg("lov")}
-    <div class="lv-scena ${a.stage}"><img class="lv-zvire ${stav}" src="${img}" alt="">${a.stage === "freeze" ? `<i class="lv-pozor">!</i>` : ""}
-      ${a.stage === "aim" ? `<i class="lv-zamer${a.side ? " cerveny" : ""}"></i>` : ""}<i class="lv-listi"></i></div>
-    <header class="mh-hlava"><h2>${esc(L(["Lov", "Hunt"]) + " · " + a.animal)}</h2>
-      <div class="mh-cisla"><span class="lv-vitr" title="${esc(L(["Vítr ", "Wind "]) + a.wind)}"><i style="--r:${vitr}deg">➤</i> ${esc(a.wind || "")}</span>
-      ${a.alert ? `<span title="${esc(L(["Zvíře je ostražité", "The animal is wary"]))}">👂 ${a.alert}</span>` : ""}${lovSipy(a)}</div></header>
-    ${dole}</div>`;
-  MINI.el.querySelectorAll("[data-cid]").forEach((b) => b.onclick = () => miniAct(b.dataset.cid, b));
-  const s = MINI.el.querySelector("[data-strel]"); if (s) s.onclick = miniStrel;
-  const z = MINI.el.querySelector(".lv-scena.aim"); if (z) z.onclick = miniStrel;
-  if (a.stage === "aim") miniHlidej(a.side ? 300 : 200); else clearTimeout(MINI.poll);
-  const zm = MINI.el.querySelector(".lv-zamer");
-  cancelAnimationFrame(MINI.kyv);
-  if (zm) {                                      // chvění zaměřovače (Lissajous), s dovedností se zklidní
-    zm.dataset.kyv = "1"; const t0 = performance.now(), amp = Math.max(10, 22 - 1.2 * (a.lov || 0));   // 1.0-3-18: lovectví zklidní mušku
-    // 1.0-3-65 (Pavel: „v telefonu se terč nedostane na siluetu“): muška krouží kolem zvířete, ne kolem středu obrazu
-    const sc = zm.closest(".lv-scena"), zv = sc && sc.querySelector(".lv-zvire");
-    let stred = [50, 50], stredT = 0;
-    const krok = (t) => { if (!zm.isConnected) return; const u = (t - t0) / 1400;   // 1.0-3-62: o něco pomalejší
-      if (zv && sc && t - stredT > 300) { stredT = t; const A = sc.getBoundingClientRect(), B = zv.getBoundingClientRect();
-        if (A.width && B.width) stred = [100 * (B.left + B.width / 2 - A.left) / A.width, 100 * (B.top + B.height * 0.48 - A.top) / A.height]; }
-      const ax = Math.min(amp, 14) * (sc && sc.clientWidth < 500 ? 0.75 : 1);
-      zm.style.left = (stred[0] + ax * Math.sin(u * 1.7) * Math.cos(u * 0.6)) + "%"; zm.style.top = (stred[1] + ax * 0.6 * Math.sin(u * 2.3 + 1)) + "%";
-      MINI.kyv = requestAnimationFrame(krok); };
-    MINI.kyv = requestAnimationFrame(krok);
-  }
-}
-
-// 1.0-3-57: lov jako živá scéna (PixiJS) — louka, vítr v trávě a listí, zvíře se pase, větří, natočí se bokem;
-// při míření se luk natahuje podržením (zadržený dech zklidní mušku), puštěním se střílí. Bez WebGL zůstává dřívější kresba.
-const LOV3 = { scena: null, host: null, nejde: false, konci: false, klic: "" };
-function lovZnic() { if (LOV3.scena) LOV3.scena.znic(); LOV3.scena = null; LOV3.host = null; LOV3.klic = ""; }
-// 1.1-25 (Pavel 14. 12.): nový lov – hra ve hře (stopy → plížení → výstřel → krev), plátno 2D, telefon i počítač
+// 1.1-25 (Pavel 14. 12.): lov – hra ve hře (stopy → plížení → výstřel → krev), plátno 2D, telefon i počítač
 const LOV2 = { scena: null, host: null, klic: "" };
 function lov2Znic() { if (LOV2.scena) LOV2.scena.znic(); LOV2.scena = null; LOV2.host = null; LOV2.klic = ""; }
 function miniLov2() {
   const a = MINI.st.hunt;
   if (!LOV2.host || !MINI.el.contains(LOV2.host)) {
-    lov2Znic(); lovZnic();
+    lov2Znic();
     MINI.el.innerHTML = `<div class="mh mh-lov lv2"><header class="mh-hlava"><h2 data-nazev></h2><div class="mh-cisla" data-cisla></div></header>
       <div class="lv2-scena"></div><p class="mh-text lv2-zprava" data-zprava></p><div class="lv3-dole" data-dole></div></div>`;
     const host = MINI.el.querySelector(".lv2-scena");
@@ -12073,103 +11995,11 @@ function lov2Hud(a) {
     b.addEventListener("contextmenu", (e) => e.preventDefault());
   });
 }
-function miniLov() {
-  if (MINI.st.hunt && MINI.st.hunt.web2) { clearTimeout(MINI.poll); return miniLov2(); }
-  lov2Znic();
-  if (nejdeTed(LOV3) || !webglJde()) { LOV3.nejde = LOV3.nejde || Date.now(); miniLovSvg(); return; }
-  const a = MINI.st.hunt;
-  if (!LOV3.host || !MINI.el.contains(LOV3.host)) {
-    lovZnic();
-    MINI.el.innerHTML = `<div class="mh mh-lov lv3"><div class="lv3-scena"><p class="zk3-nacita">${esc(L(["Přikrádáš se ke stopám…", "Following the tracks…"]))}</p></div>
-      <header class="mh-hlava"><h2 data-nazev></h2><div class="mh-cisla" data-cisla></div></header>
-      <div class="lv3-dole" data-dole></div></div>`;
-    const host = MINI.el.querySelector(".lv3-scena");
-    LOV3.host = host;
-    (async () => {
-      try {
-        if (!window.PIXI) await nactiSkript("lib/pixi-ks.js");
-        if (!window.KSLov) await nactiSkript("minihra-lov.js");
-        if (LOV3.host !== host) return;
-        const uzky = innerWidth < 700;
-        const sc = await window.KSLov.vytvor(host, {
-          pozadi: `${IMG_BASE}mini/lov${uzky ? "-m" : ""}.webp`, zvire: (n) => `${IMG_BASE}bytosti/lov-${n}.webp`,
-          strel: () => { clearTimeout(MINI.poll); miniAct("ks:hunt:shoot"); },
-          vedle: (proc) => lovVedle(proc === "brzy" ? L(["Ještě ne — počkej, až se natočí bokem (muška zčervená).", "Not yet — wait until it turns broadside."])
-            : L(["Mimo zvíře — tětivu jsi povolil. Pusť, až muška sedne na tělo.", "Off target — you eased the string."])),
-          sfx: (n) => Zvuk.sfx(n),
-          predem: (n) => Zvuk.predem(n),
-        });
-        if (LOV3.host !== host) { sc.znic(); return; }
-        LOV3.scena = sc;
-        ztrataGrafiky(host, () => { LOV3.nejde = Date.now(); lovZnic(); if (MINI.el && MINI.kind === "hunt") miniLovSvg(); });   // 1.0-3-64
-        host.querySelector(".zk3-nacita")?.remove();
-        if (MINI.st && MINI.st.hunt) await sc.update(MINI.st.hunt);
-      } catch (err) {
-        console.warn("Lov: živá scéna nejde, kreslený lov", err);
-        LOV3.nejde = Date.now(); lovZnic(); if (MINI.el && MINI.kind === "hunt") miniLovSvg();
-      }
-    })();
-  }
-  lovHud(a);
-  if (LOV3.scena) LOV3.scena.update(a);
-  if (a.stage === "aim") miniHlidej(a.side ? 300 : 200); else clearTimeout(MINI.poll);
-}
-// 1.0-3-62 (Pavel: „lov je rozbitý, pořád vyskakují hlášky na potvrzení“): „vedle“ jen jako záblesk nápovědy v okně lovu, žádný lístek
-function lovVedle(text) {
-  const el = MINI.el && MINI.el.querySelector(".lv3-dole .mh-text, .mh-lov .mh-text");
-  if (!el) return;
-  if (!el.dataset.puvodni) el.dataset.puvodni = el.textContent;
-  el.textContent = text; el.classList.remove("lv-vedle"); void el.offsetWidth; el.classList.add("lv-vedle");
-  clearTimeout(lovVedle.t); lovVedle.t = setTimeout(() => { if (el.isConnected) { el.textContent = el.dataset.puvodni; el.classList.remove("lv-vedle"); delete el.dataset.puvodni; } }, 2200);
-}
 // 1.0-3-65 (Pavel): kolik zbývá šípů / šipek — v hlavičce lovu, při posledních kusech zčervená
 function lovSipy(a) {
   const st = a.strelivo; if (!st) return "";
   const ic = /šipk/i.test(st.n) ? "➶" : /kámen/i.test(st.n) ? "🪨" : /kul/i.test(st.n) ? "💥" : "🏹";
   return `<span class="lv-sipy${st.k <= 3 ? " malo" : ""}" title="${esc(st.n)}">${ic} <b>${st.k}</b> <small>${esc(st.n)}</small></span>`;
-}
-function lovHud(a) {
-  const q = (s) => MINI.el.querySelector(s);
-  const vitr = { "od severu": 90, "od jihu": 270, "od východu": 180, "od západu": 0 }[a.wind] ?? 0;   // šipka ukazuje, kam vítr fouká
-  q("[data-nazev]").textContent = L(["Lov", "Hunt"]) + " · " + a.animal;
-  q("[data-cisla]").innerHTML = `<span class="lv-vitr" title="${esc(L(["Vítr ", "Wind "]) + (a.wind || ""))}"><i style="--r:${vitr}deg">➤</i> ${esc(a.wind || "")}</span>`
-    + (a.alert ? `<span title="${esc(L(["Zvíře je ostražité", "The animal is wary"]))}">👂 ${a.alert}</span>` : "") + lovSipy(a);
-  const klic = [a.stage, (a.paths || []).length, (a.opts || []).length].join("|");
-  const dole = q("[data-dole]");
-  if (LOV3.klic === klic) {
-    // 1.0-3-65 (Pavel: „natahování se bije s výstřelem“): když se zvíře natočí bokem, tlačítko se NEPŘEKRESLUJE —
-    // dřív vzniklo nové, staré (které hráč držel) zmizelo a puštění šlo do prázdna; mění se jen barva a text
-    const b = dole.querySelector("[data-luk]"), t = dole.querySelector(".mh-text");
-    if (b) { b.classList.toggle("danger", !!a.side); b.classList.toggle("primary", !a.side); }
-    if (t && !t.dataset.puvodni) { t.classList.toggle("lv3-ted", !!a.side); t.textContent = a.side ? L(["Stojí bokem — teď!", "Broadside — now!"]) : L(["Natáhni luk a čekej, až se natočí bokem.", "Draw and wait for it to turn broadside."]); }
-    return;
-  }
-  LOV3.klic = klic;
-  if (a.stage === "approach") {
-    dole.innerHTML = `<p class="mh-text">${esc(L(["Zvíře tě zatím necítí. Kudy se připlížíš? Jdi proti větru a potichu.", "Which way do you sneak? Upwind and quietly."]))}</p>
-      <div class="mh-volby tri">${a.paths.map((p, i) => {
-        const zada = /zad/.test(p.text), listi = /list/.test(p.text);
-        return `<button class="mh-volba cesta" data-cid="${esc(p.cid)}"><span class="ic">${listi ? "🍂" : "🌿"}</span><b>${esc(L(["Cesta ", "Path "]) + "ABC"[i])}</b>
-          <small>${esc(p.text)}</small><em class="vitr-sip${zada ? " zada" : ""}">${zada ? "⇢ " + L(["vítr do zad", "wind at back"]) : "⇠ " + L(["vítr do tváře", "wind in face"])}</em></button>`;
-      }).join("")}</div>`;
-  } else if (a.stage === "freeze") {
-    const ic = (n) => /Ztuhnout/.test(n) ? "🧍" : /přikrčit/.test(n) ? "⬇️" : "➡️";
-    dole.innerHTML = `<p class="mh-text velky lv3-pozor">${esc(L(["Zvíře zvedlo hlavu a větří!", "The animal raised its head!"]))}</p>
-      <div class="mh-volby tri">${a.opts.map((o, i) => `<button class="mh-volba" data-cid="${esc(o.cid)}"><span class="ic">${ic(o.n)}</span><b>${esc(noEmoji(o.n))}</b><small>${i + 1}</small></button>`).join("")}</div>`;
-  } else {
-    dole.innerHTML = `<p class="mh-text velky${a.side ? " lv3-ted" : ""}">${esc(a.side ? L(["Stojí bokem — teď!", "Broadside — now!"]) : L(["Natáhni luk a čekej, až se natočí bokem.", "Draw and wait for it to turn broadside."]))}</p>
-      <div class="mh-ovl"><button class="btn big lv3-luk ${a.side ? "danger" : "primary"}" data-luk>${esc(L(["Podrž: natáhnout luk · pusť: výstřel", "Hold: draw · release: shoot"]))}</button></div>
-      <p class="mh-leg">${esc(L(["Podržením natáhneš luk a zadržíš dech — muška se zklidní, ale jen na pár vteřin. Pusť, když muška sedí na těle. Moc brzy zvíře vyplaší.",
-        "Hold to draw and hold your breath; release when the sight is on the body."]))}</p>`;
-    const b = dole.querySelector("[data-luk]");
-    // 1.0-3-65: tlačítko si prst/myš „podrží“ (pointer capture) — sklouznutí z tlačítka už nevystřelí; zrušení dotyku tětivu jen povolí
-    b.addEventListener("pointerdown", (e) => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch { /* starší prohlížeč */ } if (LOV3.scena) LOV3.scena.napni(); });
-    b.addEventListener("pointerup", () => { if (LOV3.scena) LOV3.scena.pust(); });
-    b.addEventListener("pointercancel", () => { if (LOV3.scena) LOV3.scena.povol && LOV3.scena.povol(); });
-    b.addEventListener("click", (e) => e.preventDefault());
-    b.addEventListener("contextmenu", (e) => e.preventDefault());
-  }
-  dole.querySelectorAll("[data-cid]").forEach((b) => b.onclick = () => miniAct(b.dataset.cid, b));
 }
 
 // ---------------------------------------------------------------- výsledek
@@ -12183,16 +12013,6 @@ function miniVysledek(panel, kod) {
     setTimeout(() => { if (MINI.el && MINI.kind === "lock") { ZAMEK3.otvira = "hotovo"; miniVysledek(panel, kod); } }, 1250);
     return;
   }
-  if (byl === "hunt" && LOV3.scena && panel && panel.content && !LOV3.konci) {
-    const t = panel.content;                                 // 1.0-3-57: nejdřív konec lovu v obraze, pak výsledek
-    const druh = /zásah|leží/i.test(t) ? "pad" : /vyrazil|na tebe/i.test(t) ? "utok" : "utek";
-    LOV3.konci = true; clearTimeout(MINI.poll);
-    LOV3.scena.konec(druh);
-    setTimeout(() => { if (MINI.el && MINI.kind === "hunt") { LOV3.konci = "hotovo"; miniVysledek(panel, kod); } }, druh === "utek" ? 1300 : 1500);
-    return;
-  }
-  if (LOV3.konci === true && byl === "hunt") return;
-  LOV3.konci = false; lovZnic();
   if (ZAMEK3.otvira === true && byl === "lock") return;     // animace otevírání ještě běží
   ZAMEK3.otvira = false; zamekZnic();
   MINI.kind = "vysledek";
