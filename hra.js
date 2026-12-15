@@ -624,7 +624,7 @@ setInterval(() => {
 /** 1.0-1-11: server běží na nové verzi → pruh nahoře „obnov okno“ (stránka má ještě starý kód). */
 const VERZE = { moje: null };
 // 1.1-10 (Pavel 10. 12.: hráč měl ve stránce starý kód z mezipaměti a nikdo mu neřekl, ať obnoví): stránka zná svou verzi
-const KLIENT_BUILD = "2026-12-15-v1.1-47";
+const KLIENT_BUILD = "2026-12-15-v1.1-48";
 const verzeKlic = (b) => (String(b).match(/\d+/g) || []).map(Number);
 const verzeNovejsi = (a, b) => { const x = verzeKlic(a), y = verzeKlic(b); for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0; } return false; };
 function novaVerze(b) {
@@ -7491,7 +7491,8 @@ async function hraciLoad(quiet = false) {
     box.querySelectorAll("[data-go]").forEach((b) => b.onclick = () => { clearInterval(HRACI.timer); go(b.dataset.go); });
     clearInterval(HRACI.timer); return;
   }
-  const sig = JSON.stringify([r.game, r.game.table ? null : r.panel]) + (r.game.kind === "duel" ? (r.panel.image || "").length : "");
+  // 1.1-48 (Pavel: „mlýn neustále problikává“): odpočet do vypršení tahu se mění každou sekundu – do podpisu nepatří, jinak se stůl kreslí pořád znovu
+  const sig = JSON.stringify([{ ...r.game, table: r.game.table ? { ...r.game.table, timeout_in: 0 } : r.game.table }, r.game.table ? null : r.panel]) + (r.game.kind === "duel" ? (r.panel.image || "").length : "");
   if (sig === HRACI.last) return;                 // nic nového — neblikat a nerušit výběr
   const wasMine = HRACI.myTurn;
   HRACI.last = sig; HRACI.gid = r.game.id; HRACI.myTurn = r.game.my_turn;
@@ -7671,19 +7672,29 @@ function hMorris(T_, mine) {
 // --- šipky proti hráči: terč, poslední tři šipky a zbytky obou hráčů
 function hDarts(T_, mine) {
   const r = rnd(T_.throws_key || "x");
-  const spots = (T_.throws || []).map((p) => ({ ...dartSpot(p, r), pts: p }));
+  // 1.1-48: hody s nápřahem mají přesné místo dopadu (rolls[i].x, y v poloměrech terče)
+  const spots = (T_.throws || []).map((p, i) => { const ro = (T_.rolls || [])[i];
+    return ro && ro.x != null ? { ...sipkaXY(ro.x, ro.y), miss: !p, pts: p } : { ...dartSpot(p, r), pts: p }; });
+  const hraju = mine && T_.turn === "me" && !T_.done;
   const fresh = T_.throws_key && HRACI.dartsKey !== T_.throws_key && HRACI.dartsKey !== undefined;
   HRACI.dartsKey = T_.throws_key;
   return {
-    table: `<div class="terc-plocha"><div class="terc"><img src="${DOM("hra-terc")}" alt="">${tercZony(mine && T_.turn === "me" && !T_.done)}
+    table: `<div class="terc-plocha${hraju ? " s-ukazatelem" : ""}"><div class="terc"><img src="${DOM("hra-terc")}" alt="" draggable="false">${tercZony()}
       ${spots.map((s, i) => `<span class="zabodnuta${dartCls()}${s.miss ? " mimo" : ""}${fresh ? " letí" : ""}" data-i="${i}" style="left:${s.x}%;top:${s.y}%">${dartHtml()}</span>`).join("")}</div></div>`,
     info: `<div class="scores"><div class="score">${esc(T_.me)}<b>${T_.left}</b></div><div class="score">${esc(T_.foe)}<b>${T_.foe_left}</b></div></div>
       <p class="muted small">${esc(L(["Oba od 101 dolů přesně na nulu, tři šipky za tah. Přehodíš-li zbytek, tah propadá.", "Both start at 101 and go down to exactly zero, three darts a turn. Overshoot voids the turn."]))}</p>
-      ${(T_.rolls || []).length ? `<div class="hod">${T_.rolls.map((r_) => `<p>${hodTxt(r_)}</p>`).join("")}</div>` : mine && T_.turn === "me" ? dartsHint() : ""}`,
-    ctl: dartsLegenda(),
+      ${(T_.rolls || []).length ? `<div class="hod">${T_.rolls.map((r_) => `<p>${r_.x != null ? sipkaHodTxt(r_) : hodTxt(r_)}</p>`).join("")}</div>` : ""}
+      ${hraju ? `<div class="sipky-info"></div>` : ""}`,
+    ctl: "",
     wire: (box) => {
       if (fresh) box.querySelectorAll(".zabodnuta.letí").forEach((el, i) => setTimeout(() => { Zvuk.sfx("sipka"); setTimeout(() => { el.classList.remove("letí"); Zvuk.sfx(el.classList.contains("mimo") ? "mimo" : "zasah"); }, 330); }, i * 650));
-      box.querySelectorAll(".terc-zony.klik [data-z]").forEach((z) => z.addEventListener("click", () => hraciAct([[z.dataset.z]], null)));
+      if (!hraju) return;
+      const terc = box.querySelector(".terc");
+      setTimeout(() => sipkyMirit(null).then((m) => {
+        if (!terc.isConnected) return;
+        const inf = box.querySelector(".sipky-info"); if (inf) inf.innerHTML = sipkyInfo(m.p);
+        const odpoj = sipkyMinihra(terc, m, (vstup) => { odpoj(); hraciAct([["hod", [JSON.stringify(vstup)]]], null); });
+      }).catch(() => {}), fresh ? (T_.throws || []).length * 650 + 400 : 0);
     },
   };
 }
@@ -9842,7 +9853,7 @@ function tercZony(klik = false) {
   const cisla = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((k) => { const r = (tercRVen(k) - TERC_W / 2) * TERC.r;
     return `<text x="${TERC.cx}" y="${(TERC.cy - r + 1.2).toFixed(1)}" class="tz-t tz-c">${k}</text><text x="${TERC.cx}" y="${(TERC.cy + r + 1.2).toFixed(1)}" class="tz-t tz-c">${k}</text>`; }).join("");
   return `<svg class="terc-zony terc-10${klik ? " klik" : ""}" viewBox="0 0 100 100" preserveAspectRatio="none">
-    ${ZONY.map(([z, f, n, body, dc]) => { const k = Number(body), ti = `<title>${esc(L(n) + " · " + body + L([" b. · šance ", " pts · chance "]) + dartsSance(dc) + " %")}</title>`;
+    ${ZONY.map(([z, f, n, body, dc]) => { const k = Number(body), ti = "";
       if (k >= 10) return `<circle ${C} r="${R(f)}" class="tz-z tz-bull" data-z="${z}">${ti}</circle>`;
       // 1.0-3-75 (Pavel: „míří se jen na kruh s bodem“): mezikruží — zvýrazní se jen pásmo daného počtu bodů
       const ro = TERC.r * f, ri = TERC.r * tercRVen(k + 1), cx = TERC.cx, cy = TERC.cy;
@@ -9850,17 +9861,11 @@ function tercZony(klik = false) {
       return `<path d="${kruh(ro)} ${kruh(ri)}" fill-rule="evenodd" class="tz-z tz-pas" data-z="${z}">${ti}</path>`; }).join("")}
     ${cisla}</svg>`;
 }
-const dartsHint = () => `<p class="muted small sipky-navod">${esc(L(["Klikni do kruhu, kam chceš mířit: kruhy dávají 1–9 bodů od kraje ke středu, střed 10. Hodí se k20 + bonus Obratnosti proti obtížnosti kruhu — těsně vedle spadne šipka o kruh dál od středu, víc vedle o tři kruhy, hodně vedle mimo terč. Tři šipky za tah, ze 101 přesně na nulu.", "Click the ring you aim at (1–9 from the edge, bull 10): d20 + Agility bonus vs the ring's difficulty."]))}</p>`;
 function hodTxt(r) {
   const kam = (z) => z ? L((ZONY.find((x) => x[0] === z) || [0, 0, ["?", "?"]])[2]) : L(["mimo terč", "off the board"]);
   return `${L(["Mířil jsi: ", "Aimed: "])}<b>${esc(r.aim_name)}</b> · k20 <b>${r.roll}</b> + ${r.bonus} = <b>${r.roll + r.bonus}</b> / ${r.dc}
     → ${r.hit ? `<span class="hod-ok">${esc(L(["zásah! ", "hit! "]))}${r.pts} b.</span>` : `<span class="hod-ne">${esc(L(["vedle — ", "missed — "]) + kam(r.landed))}${r.pts ? " · " + r.pts + " b." : ""}</span>`}`;
 }
-// r27-5: šance na zásah zóny v % (k20 + polovina Obratnosti proti obtížnosti; 20 vždy zasáhne, 1 vždy mine)
-const dartsSance = (dc) => { const st = (S.me?.stats || []).find((x) => x.id === "Obratnost"), b = Math.floor((st ? st.value : 10) / 2);
-  let n = 0; for (let r = 1; r <= 20; r++) if (r === 20 || (r !== 1 && r + b >= dc)) n++; return n * 5; };
-const dartsLegenda = () => `<div class="sipky-legenda">${ZONY.slice().reverse().filter((x, i) => i % 2 === 0 || x[0] === "z1").map(([z, f, n, body, dc]) =>
-  `<div><b>${esc(L(n))}</b><span>${body} ${esc(L(["b.", "pts"]))}</span><em class="sance">${dartsSance(dc)} %</em><small>${esc(L(["šance na zásah · potřeba ", "hit chance · need "]) + dc)}</small></div>`).join("")}</div>`;
 const DART = `<svg viewBox="0 0 40 160" class="sipka-svg" aria-hidden="true"><path d="M20 0l3 22h-6z" fill="#cfd3d6" stroke="#555" stroke-width="1"/>
   <rect x="17" y="21" width="6" height="88" rx="2" fill="#8a5a2b"/><rect x="16" y="40" width="8" height="4" fill="#3a2410"/>
   <path d="M20 104L6 150l14-12 14 12z" fill="#e8dcc0" stroke="#6b5631"/><path d="M20 104v46" stroke="#6b5631"/></svg>`;
@@ -9869,47 +9874,116 @@ const dartArt = () => artReady("domov/hra-sipka-zabodnuta");
 const dartHtml = () => dartArt() ? `<img class="sipka-obr" src="${ART_SRC("domov/hra-sipka-zabodnuta")}" alt="" draggable="false">` : DART;
 const dartCls = () => dartArt() ? " obr" : "";
 
-function darts(view) {   // r27-4: trénink — po jedné šipce do zvolené zóny, tah = 3 šipky
-  const D = S.darts || (S.darts = { left: 101, turns: 0, log: [], stuck: [], n: 0, start: 101, last: null });
+// 1.1-48 (Pavel 15. 12.): šipky jako minihra – míříš, kroužek se třese v osmičce, podržíš a pustíš ve správné síle.
+// Server pošle parametry (sipky_hod.parametry), prohlížeč pošle jen kam mířil a kdy zmáčkl a pustil – dopad spočítá server.
+const sipkaTres = (p, t) => [p.amp * Math.sin(p.w * t + p.px), .55 * p.amp * Math.sin(2 * p.w * t + p.py)];
+const sipkaXY = (x, y) => ({ x: TERC.cx + x * TERC.r, y: TERC.cy + y * TERC.r });      // poloměry terče → % obrázku
+function sipkyInfo(p) {
+  if (!p) return "";
+  const tres = p.amp <= .06 ? L(["skoro žádný", "barely any"]) : p.amp <= .12 ? L(["malý", "small"]) : p.amp <= .2 ? L(["znatelný", "noticeable"]) : L(["velký", "large"]);
+  return `<div class="sipky-stav"><span>${esc(L(["Obratnost", "Agility"]))} <b>${p.dex}</b></span><span>${esc(L(["Opilost", "Drunkenness"]))} <b>${p.opilost} %</b></span>
+    <span>${esc(L(["Třes ruky", "Hand tremor"]))} <b>${esc(tres)}</b></span></div>
+    <p class="muted small sipky-navod">${esc(L(["Miř myší nebo prstem. Podrž a pusť, když je ukazatel síly v zeleném – šipka letí přesně do kroužku. Brzy = níž, pozdě = výš. Obratnost třes zmenšuje, pivo ho zvětšuje.",
+      "Aim with the mouse or finger. Hold and release in the green – the dart flies true. Early = low, late = high. Agility steadies the hand, beer does not."]))}</p>`;
+}
+function sipkaHodTxt(d) {
+  const jak = d.zona ? L(["nápřah v zeleném", "clean release"]) : d.brzy ? L(["pustil jsi brzy – šipka klesla", "released early – dart dropped"]) : L(["pustil jsi pozdě – šipka letěla výš", "released late – dart flew high"]);
+  return `${esc(jak)} → ${d.pts ? `<span class="hod-ok">${d.pts} ${esc(L(["b.", "pts"]))}</span>` : `<span class="hod-ne">${esc(L(["mimo terč", "off the board"]))}</span>`}`;
+}
+// Připojí minihru k terči. mirit = {p, t0}; hod(vstup) vrací Promise. Vrací funkci, která minihru odpojí.
+function sipkyMinihra(terc, mirit, hod) {
+  const p = mirit.p, t0 = mirit.t0, now = () => (performance.now() - t0) / 1000;
+  const kr = document.createElement("span"); kr.className = "sip-kruh"; terc.appendChild(kr);
+  const plocha = terc.closest(".terc-plocha") || terc.parentElement;
+  plocha.querySelector(".sila-ukaz")?.remove();
+  const uk = document.createElement("div"); uk.className = "sila-ukaz";
+  const z0 = (p.stred - p.zona) / p.max * 100, z1 = (p.stred + p.zona) / p.max * 100;
+  uk.innerHTML = `<i class="sila-zona" style="left:${z0}%;width:${z1 - z0}%"></i><i class="sila-plnka"></i><span>${esc(L(["Síla nápřahu", "Throw power"]))}</span>`;
+  plocha.appendChild(uk);
+  const plnka = uk.querySelector(".sila-plnka");
+  let aim = { x: 0, y: 0 }, drzi = null, hraje = true, dotyk = false, raf = 0;
+  const poloha = (e) => { const b = terc.getBoundingClientRect(); const px = (e.clientX - b.left) / b.width * 100, py = (e.clientY - b.top) / b.height * 100;
+    aim = { x: Math.max(-1.6, Math.min(1.6, (px - TERC.cx) / TERC.r)), y: Math.max(-1.6, Math.min(1.6, (py - TERC.cy) / TERC.r - (dotyk ? .35 : 0))) }; };
+  const krok = () => {
+    if (!hraje) return;
+    const t = now(), [ox, oy] = sipkaTres(p, t), q = sipkaXY(aim.x + ox, aim.y + oy);
+    kr.style.left = q.x + "%"; kr.style.top = q.y + "%";
+    const sila = drzi == null ? 0 : Math.min(p.max, (t - drzi) / p.plneni);
+    plnka.style.width = (sila / p.max * 100) + "%";
+    plnka.classList.toggle("v-zone", Math.abs(sila - p.stred) <= p.zona);
+    raf = requestAnimationFrame(krok);
+  };
+  const dolu = (e) => { if (!hraje || drzi != null) return; e.preventDefault(); dotyk = e.pointerType === "touch"; poloha(e); drzi = now();
+    try { terc.setPointerCapture(e.pointerId); } catch { /* starší prohlížeč */ } uk.classList.add("on"); };
+  const pohyb = (e) => { if (hraje) { if (e.pointerType !== "touch" || drzi != null) { dotyk = e.pointerType === "touch"; poloha(e); } } };
+  const nahoru = (e) => {
+    if (!hraje || drzi == null) return; e.preventDefault();
+    const tu = now(), td = drzi; drzi = null; hraje = false; uk.classList.remove("on");
+    hod({ x: +aim.x.toFixed(4), y: +aim.y.toFixed(4), td: +td.toFixed(3), tu: +tu.toFixed(3) });
+  };
+  terc.classList.add("mireni");
+  terc.addEventListener("pointerdown", dolu); terc.addEventListener("pointermove", pohyb);
+  terc.addEventListener("pointerup", nahoru); terc.addEventListener("pointercancel", () => { drzi = null; uk.classList.remove("on"); });
+  raf = requestAnimationFrame(krok);
+  return () => { hraje = false; cancelAnimationFrame(raf); kr.remove(); terc.classList.remove("mireni");
+    terc.removeEventListener("pointerdown", dolu); terc.removeEventListener("pointermove", pohyb); terc.removeEventListener("pointerup", nahoru); };
+}
+async function sipkyMirit(ulozeno) {
+  if (ulozeno && performance.now() - ulozeno.t0 < 240000) return ulozeno;
+  const r = await call("darts_mirit", {}, true);
+  return { p: r.mirit, t0: performance.now() };
+}
+// zabodnutá šipka do terče s letem a cedulkou bodů; x, y v % obrázku
+async function sipkaZabodni(board, x, y, pts, miss) {
+  Zvuk.sfx("sipka");
+  const el = document.createElement("span");
+  el.className = "zabodnuta letí" + dartCls() + (miss ? " mimo" : "");
+  el.style.left = x + "%"; el.style.top = y + "%"; el.innerHTML = dartHtml();
+  board.appendChild(el);
+  await new Promise((ok) => setTimeout(ok, 330));
+  Zvuk.sfx(miss ? "mimo" : "zasah"); el.classList.remove("letí");
+  const tag = document.createElement("b"); tag.className = "body-tag" + (pts ? "" : " vedle"); tag.textContent = pts ? "+" + pts : t("miss");
+  tag.style.left = x + "%"; tag.style.top = y + "%"; board.appendChild(tag);
+}
+
+function darts(view) {   // 1.1-48: trénink s nápřahem — tah = 3 šipky
+  const D = S.darts || (S.darts = { left: 101, turns: 0, log: [], stuck: [], n: 0, start: 101, last: null, mirit: null });
   view.replaceChildren(h(`<div class="stul-scena live" data-img="mesto-hostinec" data-key="hostinec">
-    <div class="terc-plocha"><div class="terc"><img src="${DOM("hra-terc")}" alt="">${tercZony(D.left > 0)}${D.stuck.map((s_) => `<span class="zabodnuta${dartCls()}" style="left:${s_.x}%;top:${s_.y}%">${dartHtml()}</span>`).join("")}</div></div>
+    <div class="terc-plocha s-ukazatelem"><div class="terc"><img src="${DOM("hra-terc")}" alt="" draggable="false">${tercZony()}${D.stuck.map((s_) => `<span class="zabodnuta${dartCls()}" style="left:${s_.x}%;top:${s_.y}%">${dartHtml()}</span>`).join("")}</div></div>
     <div class="tablepanel panel"><h2>${artReady("domov/hra-sipky-sada") ? `<img class="h2-ikona" src="${ART_SRC("domov/hra-sipky-sada")}" alt="">` : "🎯"} ${esc(t("darts"))}</h2>
       <p class="muted small">${esc(L(["Trénink bez sázky. Začínáš na 101 a odečítáš body až přesně na nulu. Přehodíš-li zbytek, tah propadá.", "Practice. Start at 101, count down to exactly zero; going below zero voids the turn."]))}</p>
       <div class="scores"><div class="score">${esc(t("left_lbl"))}<b>${D.left}</b></div><div class="score">${esc(t("turn_lbl"))}<b>${D.turns}</b></div>
         <div class="score">${esc(L(["Šipka", "Dart"]))}<b>${D.left ? Math.min(3, D.n + 1) : "–"}/3</b></div></div>
-      ${D.last ? `<p class="hod">${hodTxt(D.last)}</p>` : dartsHint()}
+      ${D.last ? `<p class="hod">${sipkaHodTxt(D.last)}</p>` : ""}
+      <div class="sipky-info">${sipkyInfo(D.mirit && D.mirit.p)}</div>
       <p class="log">${D.log.slice(-3).map(esc).join("<br>")}</p>
-      ${dartsLegenda()}
       <div class="row" style="margin-top:12px"><button class="btn small" id="dnew">${esc(t("new_game"))}</button>
       <button class="btn" data-go="misto/hostinec">← ${esc(t("back"))}</button></div></div></div>`));
   mountLive(view, { still: true });
   view.querySelector("[data-go]").onclick = () => go("misto/hostinec");
   $("#dnew").onclick = () => { S.darts = null; render(); };
+  if (D.left <= 0) return;
   const board = view.querySelector(".terc");
-  let busy = false;
-  view.querySelectorAll(".terc-zony.klik [data-z]").forEach((z) => z.addEventListener("click", async (ev) => {
-    ev.stopPropagation(); if (busy) return; busy = true;
-    let r; try { r = await call("darts_throw", { aim: z.dataset.z, left: D.left }); } catch { busy = false; return; }
-    const d = r.dart, spot = dartSpot(d.pts);
-    if (D.n === 0) { board.querySelectorAll(".zabodnuta").forEach((x) => x.remove()); D.stuck = []; D.start = D.left; }
-    Zvuk.sfx("sipka");
-    const el = document.createElement("span");
-    el.className = "zabodnuta letí" + dartCls() + (spot.miss ? " mimo" : "");
-    el.style.left = spot.x + "%"; el.style.top = spot.y + "%"; el.innerHTML = dartHtml();
-    board.appendChild(el);
-    await new Promise((ok) => setTimeout(ok, 330));
-    Zvuk.sfx(spot.miss ? "mimo" : "zasah"); el.classList.remove("letí");
-    const tag = document.createElement("b"); tag.className = "body-tag" + (d.hit ? "" : " vedle"); tag.textContent = d.pts ? "+" + d.pts : t("miss");
-    tag.style.left = spot.x + "%"; tag.style.top = spot.y + "%"; board.appendChild(tag);
-    if (!spot.miss) D.stuck.push(spot);
-    D.last = d; D.n++;
-    const left = D.left - d.pts;
-    if (left < 0) { D.turns++; D.log.push(`${t("turns_n", D.turns)}: ${t("bust")}`); D.left = D.start; D.n = 0; }
-    else if (left === 0) { D.turns++; D.left = 0; D.log.push(t("closed", D.turns)); Zvuk.sfx("vyhra"); }
-    else { D.left = left; if (D.n >= 3) { D.turns++; D.log.push(`${t("turns_n", D.turns)} → ${t("left_pts", left)}`); D.n = 0; } }
-    await new Promise((ok) => setTimeout(ok, 700));
-    busy = false; render();
-  }));
+  sipkyMirit(D.mirit).then((m) => {
+    if (!board.isConnected) return;
+    D.mirit = m; const inf = view.querySelector(".sipky-info"); if (inf) inf.innerHTML = sipkyInfo(m.p);
+    const odpoj = sipkyMinihra(board, m, async (vstup) => {
+      let r; try { r = await call("darts_throw", { hod: vstup, left: D.left }); } catch { D.mirit = null; odpoj(); render(); return; }
+      odpoj(); D.mirit = { p: r.mirit, t0: performance.now() };
+      const d = r.dart, q = sipkaXY(d.x, d.y), miss = !d.pts;
+      if (D.n === 0) { board.querySelectorAll(".zabodnuta").forEach((x) => x.remove()); D.stuck = []; D.start = D.left; }
+      await sipkaZabodni(board, q.x, q.y, d.pts, miss);
+      if (!miss) D.stuck.push(q);
+      D.last = d; D.n++;
+      const left = D.left - d.pts;
+      if (left < 0) { D.turns++; D.log.push(`${t("turns_n", D.turns)}: ${t("bust")}`); D.left = D.start; D.n = 0; }
+      else if (left === 0) { D.turns++; D.left = 0; D.log.push(t("closed", D.turns)); Zvuk.sfx("vyhra"); }
+      else { D.left = left; if (D.n >= 3) { D.turns++; D.log.push(`${t("turns_n", D.turns)} → ${t("left_pts", left)}`); D.n = 0; } }
+      await new Promise((ok) => setTimeout(ok, D.n === 0 ? 1300 : 700));
+      if (D.n === 0) D.stuck = [];                    // konec tahu – šipky se vytáhnou
+      if (S.darts === D) render();
+    });
+  }).catch(() => {});
 }
 
 // --- výprava a boj (r26-2): stejná výprava jako na Discordu — text, volby i tah jdou přes server stejnou cestou

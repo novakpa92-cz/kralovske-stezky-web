@@ -7274,3 +7274,22 @@ html.hra-plna #view:is([data-tab="pesti"],[data-tab="skopek"]) .kh-arena{align-s
 html.hra-plna #view:is([data-tab="pesti"],[data-tab="skopek"]) .kh-img{height:min(46dvh,30vw)}
 html.hra-plna #view:is([data-tab="pesti"],[data-tab="skopek"]) .skop-bok{align-self:center}
 html.mobil.hra-plna #view:is([data-tab="pesti"],[data-tab="skopek"]) .kh-img{height:min(30dvh,38vw)}
+/* 1.1-48: šipky jako minihra – záměrný kroužek a ukazatel síly nápřahu */
+.terc.mireni{cursor:none;touch-action:none;user-select:none;-webkit-user-select:none}
+.terc.mireni>img{pointer-events:none}
+.sip-kruh{position:absolute;z-index:8;width:7%;aspect-ratio:1;transform:translate(-50%,-50%);border:2px solid #ffe2a0;border-radius:50%;
+  box-shadow:0 0 0 1px #000a,0 0 8px #ffd27a88,inset 0 0 0 1px #000a;pointer-events:none}
+.sip-kruh::before,.sip-kruh::after{content:"";position:absolute;background:#ffe2a0;box-shadow:0 0 0 1px #0008}
+.sip-kruh::before{left:50%;top:-30%;bottom:-30%;width:2px;transform:translateX(-50%)}
+.sip-kruh::after{top:50%;left:-30%;right:-30%;height:2px;transform:translateY(-50%)}
+.terc-plocha.s-ukazatelem{flex-direction:column;gap:10px}
+.sila-ukaz{position:relative;width:min(100%,560px);height:22px;border:2px solid #6e5230;border-radius:6px;background:#140f0acc;overflow:hidden;box-shadow:0 4px 10px #0009}
+.sila-ukaz .sila-zona{position:absolute;top:0;bottom:0;background:#3f7a2e;box-shadow:inset 0 0 6px #0008}
+.sila-ukaz .sila-plnka{position:absolute;left:0;top:0;bottom:0;width:0;background:linear-gradient(90deg,#8c2d19,#d8a64a);opacity:.85}
+.sila-ukaz .sila-plnka.v-zone{background:linear-gradient(90deg,#8c2d19,#9ad070)}
+.sila-ukaz span{position:absolute;inset:0;display:grid;place-items:center;font-size:.75rem;color:#e6d5b8;text-shadow:0 1px 2px #000;pointer-events:none}
+.sipky-stav{display:flex;flex-wrap:wrap;gap:6px 14px;margin:8px 0 4px;font-size:.85rem}
+.sipky-stav b{color:#ffd27a}
+html.hra-plna .stul-scena:not(.hry-duel)>.terc-plocha.s-ukazatelem .terc,html.hra-plna .stul-scena .stul .terc-plocha.s-ukazatelem .terc{width:min(100%,calc(100dvh - 100px))}
+html.hra-plna .terc-plocha.s-ukazatelem .sila-ukaz{width:min(100%,calc(100dvh - 100px))}
+@media (orientation:portrait){html.hra-plna .terc-plocha.s-ukazatelem .terc,html.hra-plna .terc-plocha.s-ukazatelem .sila-ukaz{width:min(100%,64dvh)}}
