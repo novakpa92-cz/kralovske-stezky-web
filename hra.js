@@ -624,7 +624,7 @@ setInterval(() => {
 /** 1.0-1-11: server běží na nové verzi → pruh nahoře „obnov okno“ (stránka má ještě starý kód). */
 const VERZE = { moje: null };
 // 1.1-10 (Pavel 10. 12.: hráč měl ve stránce starý kód z mezipaměti a nikdo mu neřekl, ať obnoví): stránka zná svou verzi
-const KLIENT_BUILD = "2026-12-15-v1.1-49";
+const KLIENT_BUILD = "2026-12-15-v1.1-50";
 const verzeKlic = (b) => (String(b).match(/\d+/g) || []).map(Number);
 const verzeNovejsi = (a, b) => { const x = verzeKlic(a), y = verzeKlic(b); for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0; } return false; };
 function novaVerze(b) {
@@ -12791,7 +12791,7 @@ VIEWS.kraj = async (view) => {
         ${b.tady ? `<p class="kr-stav">${esc(L(["📍 Tady právě jsi.", "📍 You are here."]))}</p>`
           : `<p class="kr-od">${esc(L(["Z místa", "From"]))} <b>${esc(tady.n || "")}</b> · <b>${b.mile == null ? "—" : String(b.mile).replace(".", ",") + " " + esc(L(["míle", "mi"]))}</b></p>
           ${KRAJ.st.glejt && !KRAJ.st.glejt.ma && (b.id === "kutna_hora" || tady.id === "kutna_hora") ? `<div class="kr-glejt"><img alt="" src="${IMG_BASE}predmety/ikony/glejt-mesta-hory.webp" data-skryt-pri-chybe>
-            <p>${esc(L(b.id === "kutna_hora" ? [`Bez glejtu tě stráž u brány Hory nepustí. Glejt stojí ${KRAJ.st.glejt.cena} gr. – koupíš ho tady u rychtáře, nebo u brány. Strážného jde taky podplatit nebo ukecat.`, "Without a writ the guards won't let you in."]
+            <p>${esc(L(b.id === "kutna_hora" ? [`Bez glejtu tě stráž u brány Hory nepustí. Glejt stojí ${KRAJ.st.glejt.cena} gr. – koupíš ho tady u rychtáře, nebo u brány.${KRAJ.st.glejt.doporuceni ? " Rychtář tě doporučí, proto je levnější." : ` Když splníš ${KRAJ.st.glejt.ukolu_treba} vyhlášky (máš ${KRAJ.st.glejt.ukolu}), rychtář tě doporučí a glejt bude levnější.`} Strážného jde taky podplatit nebo ukecat.`, "Without a writ the guards won't let you in."]
               : ["Nemáš glejt. Když z Hory odejdeš, stráž tě zpátky bez glejtu nepustí.", "You have no writ – the guards won't let you back in."]))}</p>
             ${b.id === "kutna_hora" && jeVSidle() ? `<button class="btn primary small" id="kr-glejt">${esc(L(["Koupit glejt", "Buy a writ"]))} · ${KRAJ.st.glejt.cena} gr.</button>` : ""}</div>` : ""}
           ${b.hotovo ? `<div class="kr-zpusoby">${vol}</div>
