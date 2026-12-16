@@ -1,5 +1,5 @@
 /* Královské stezky — webová hra (r26). Čistý JavaScript bez knihoven.
-   Mluví se stejným API jako mobilní aplikace: POST {op, token, lang, ...} → {ok, ...}. */
+   Mluví s API serveru: POST {op, token, lang, ...} → {ok, ...}. */
 "use strict";
 
 const API = document.documentElement.dataset.api || "/api/v1";
@@ -540,7 +540,7 @@ function zpetKlavesou() {
   roh(); addEventListener("resize", roh); setTimeout(roh, 800);
 }
 { const b = $("#tb-full");
-  if (b) { b.hidden = !CelaObr.umi() || /iPhone|iPad/.test(navigator.userAgent); b.onclick = CelaObr.prepni; }   // 1.0-3-102 (Pavel): i v aplikaci na Androidu – schová stavový řádek   // z ikony na ploše už hra běží bez lišty
+  if (b) { b.hidden = !CelaObr.umi() || /iPhone|iPad/.test(navigator.userAgent); b.onclick = CelaObr.prepni; }   // 1.0-3-102 (Pavel): z ikony na ploše už hra běží bez lišty
   const zmena = () => { document.body.classList.toggle("cela", CelaObr.je()); if (b) b.title = (CelaObr.je() ? L(["Ukončit celou obrazovku", "Exit fullscreen"]) : L(["Celá obrazovka", "Fullscreen"])) + (zkratkyMapa().cela ? ` (${klNazev(zkratkyMapa().cela)})` : ""); };
   document.addEventListener("fullscreenchange", zmena); document.addEventListener("webkitfullscreenchange", zmena);
   ZKR.cela = () => CelaObr.prepni();
@@ -624,7 +624,7 @@ setInterval(() => {
 /** 1.0-1-11: server běží na nové verzi → pruh nahoře „obnov okno“ (stránka má ještě starý kód). */
 const VERZE = { moje: null };
 // 1.1-10 (Pavel 10. 12.: hráč měl ve stránce starý kód z mezipaměti a nikdo mu neřekl, ať obnoví): stránka zná svou verzi
-const KLIENT_BUILD = "2026-12-16-v1.1-52";
+const KLIENT_BUILD = "2026-12-16-v1.1-53";
 const verzeKlic = (b) => (String(b).match(/\d+/g) || []).map(Number);
 const verzeNovejsi = (a, b) => { const x = verzeKlic(a), y = verzeKlic(b); for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0; } return false; };
 function novaVerze(b) {
