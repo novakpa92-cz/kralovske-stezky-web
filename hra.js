@@ -624,7 +624,7 @@ setInterval(() => {
 /** 1.0-1-11: server běží na nové verzi → pruh nahoře „obnov okno“ (stránka má ještě starý kód). */
 const VERZE = { moje: null };
 // 1.1-10 (Pavel 10. 12.: hráč měl ve stránce starý kód z mezipaměti a nikdo mu neřekl, ať obnoví): stránka zná svou verzi
-const KLIENT_BUILD = "2026-12-16-v1.1-53";
+const KLIENT_BUILD = "2026-12-16-v1.1-54";
 const verzeKlic = (b) => (String(b).match(/\d+/g) || []).map(Number);
 const verzeNovejsi = (a, b) => { const x = verzeKlic(a), y = verzeKlic(b); for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0; } return false; };
 function novaVerze(b) {
@@ -1033,7 +1033,7 @@ async function zalozitPostavu(view) {
     <aside class="ze-kroky"><h2>${esc(L(["Nový dobrodruh", "A new adventurer"]))}</h2>
       <ol>${KROKY.map((k, i) => `<li><button class="${i === ZAL.krok ? "on" : ""}${hotovo[i] && i !== ZAL.krok ? " hotovo" : ""}" data-krok="${i}"><i>${hotovo[i] && i !== ZAL.krok ? "✓" : i + 1}</i><span><b>${esc(k.n)}</b><small>${esc(k.v)}</small></span></button></li>`).join("")}</ol>
       <button class="btn ze-kostka" id="ze-nahoda"><svg class="ze-kost" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8" cy="8" r="1.6"/><circle cx="16" cy="16" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="16" cy="8" r="1.6"/><circle cx="8" cy="16" r="1.6"/></svg>${esc(L(["Náhodná postava", "Random character"]))}</button>
-      <p class="muted small">${esc(L(["Postava bude stejná na webu i na Discordu.", "Same character on the web and on Discord."]))}</p></aside>
+      <p class="muted small">${esc(L(["Postava patří k tvému účtu – hraješ s ní na počítači i v mobilu.", "The character belongs to your account – play it on a computer or a phone."]))}</p></aside>
     <section class="ze-jev${zoom ? " zoom" : ""}" style="--pozadi:url('${P ? obrPuv(P.key) : IMG_BASE + "mesto-brana.webp"}')">
       <div class="ze-fig">${Postava.html({ looks: d, equipped: [{ slot: "oděv", id: zena ? "Lněná košilka" : "Lněná košile" }], gear: {} }, IMG_BASE)}</div>
       <div class="ze-stitek"><b>${esc(d["jméno"].trim() || L(["Nový dobrodruh", "New adventurer"]))}</b><span>${esc(P ? P.name : L(["původ nevybrán", "no origin yet"]))}</span></div></section>
@@ -10718,7 +10718,7 @@ function drawRaidSetup(view, st) {
     return `<span class="vp-pasmo-obl ${cl}"><b>${esc(L(["průměr úr. ", "avg lvl "]) + di.prumer)}</b>${esc(L(["doporučeno ", "recommended "]) + lo + "–" + hi)}</span>`
       + (lv + 5 < lo ? `<small class="vp-smrt">⚠️ ${esc(L(["Pro tebe (úr. " + lv + ") je to smrtelně nebezpečné.", "Deadly for you (lvl " + lv + ")."]))}</small>` : ""); };
   // 1.0-1-14 (Pavel): doporučené úrovně i u oblasti — od lehké po těžkou, zvýrazněné podle tvé úrovně
-  const pasmoOblasti = (l) => { const P = l.pasma && Object.values(l.pasma); if (!P || !P.length) return "";
+  const pasmoOblasti = (l) => { const P = l.pasma && Object.entries(l.pasma).filter(([d]) => d !== "mistr").map(([, p]) => p); if (!P || !P.length) return "";   // mistrovská (od 12) by roztáhla každou oblast na „1–30“
     const lo = Math.min(...P.map((p) => p[0])), hi = Math.max(...P.map((p) => p[1])), lv = (S.me && S.me.level) || st.level || 1;
     const cl = lv > hi ? "pod" : lv < lo ? "nad" : "pro";
     return `<span class="vp-pasmo-obl ${cl}"><b>${esc(L(["úr. ", "lvl "]) + lo + "–" + hi)}</b>${esc(cl === "pod" ? L(["pod tebe", "below you"]) : cl === "nad" ? L(["nad tebe", "above you"]) : L(["pro tebe", "for you"]))}</span>`; };
@@ -12720,6 +12720,7 @@ VIEWS.kraj = async (view) => {
       ${cesta ? `<img class="kr-popredi" src="${src("popredi")}" alt="" style="left:${KRAJ_POPREDI.x}%;top:${KRAJ_POPREDI.y}%;width:${KRAJ_POPREDI.w}%;height:${KRAJ_POPREDI.h}%">` : ""}
       <div class="msc-cap"><h2>${esc(L(["Kutnohorský kraj", "The Kutná Hora region"]))}</h2></div></div></div>
     <div class="msc-pravy"><div class="msc-panel" id="msc-panel"></div><div id="kraj-pravy" class="mp-panel kraj-pravy">${krajPravyHtml(st.udalosti, "mapa")}</div>${zpet}</div>`));
+  { const poz = view.querySelector(".kr-mapa .msc-poz"), jm = () => krJmenovky(view); requestAnimationFrame(jm); if (poz && !poz.complete) poz.addEventListener("load", jm, { once: true }); }   // jmenovky NPC bez překryvů
   view.querySelectorAll("[data-go]").forEach((b) => b.onclick = () => go(b.dataset.go));
   { const t = view.querySelector("[data-kr-uzemi]"); if (t) t.onclick = (e) => { e.stopPropagation(); store.set("krUzemi", store.get("krUzemi") === "ne" ? "ano" : "ne"); render(); }; }
   { const t = view.querySelector("[data-kr-leg]"); if (t) t.onclick = (e) => { e.stopPropagation(); KRAJ.legOtevrena = !KRAJ.legOtevrena; render(); }; }
@@ -12840,6 +12841,7 @@ VIEWS.kraj = async (view) => {
     KRAJ.st.korist = r.korist; krKorist(r.korist);   // 1.1-40
     const hr = view.querySelector(".kr-hraci"); if (hr) hr.innerHTML = krHraciHtml(r.hraci);
     { const np = view.querySelector(".kr-npcs"); if (np) krNpcPosun(np, r.npc); }   // 1.1-38: NPC se posunou plynule
+    krJmenovky(view);
     const po = JSON.stringify([(r.hraci || []).filter((x) => x.blizko).map((x) => x.uid), r.pozvanka && r.pozvanka.od, r.v_druzine]);
     if ((pred !== po || (KRAJ.poklad === "doupe" && dPred !== dPo)) && !view.querySelector("[data-volba]")) panel();   // 1.1-38: kdo se přidal k útoku na doupě
   }, 6000);
@@ -12950,6 +12952,27 @@ function krBitkaWire(box) {
     try { const r = await call("kraj_bitka", { id: b.dataset.bitka, strana: b.dataset.strana }); r._prij = Date.now() / 1000; KRAJ.st = r; KRAJ.vysl = r.vysledek || ""; if (r.me) setMe(r.me); render(); bitkaOkno(b.dataset.bitka); }
     catch { b.disabled = false; }
   });
+}
+// Pavel 16. 12.: „jmenovky by se překrývat neměly“ – skupiny blízko sebe: jmenovka, která by vlezla do jiné
+// (nebo do jména sídla), se posune o řádek výš (ikony skupin taky nepřekryje). Počítá se s cílovou polohou (NPC se posouvají plynule).
+function krJmenovky(view) {
+  const ram = view && view.querySelector(".kr-mapa .msc-ram"); if (!ram) return;
+  const R = ram.getBoundingClientRect(); if (!R.width) return;
+  const kryje = (a, b) => a.l < b.l + b.w && b.l < a.l + a.w && a.t < b.t + b.h && b.t < a.t + a.h;
+  const obd = (el, x, y, c) => ({ l: x - el.offsetWidth / 2 + c.offsetLeft, t: y - el.offsetHeight + c.offsetTop, w: c.offsetWidth, h: c.offsetHeight });
+  const pevne = [], jm = [];
+  ram.querySelectorAll(".kr-npc, .kr-bitka").forEach((el) => {
+    const x = parseFloat(el.style.left) / 100 * R.width, y = parseFloat(el.style.top) / 100 * R.height;
+    const ik = el.querySelector(".kr-npc-ik, svg"), lab = el.querySelector(".kr-npc-jm");
+    if (ik && ik.getBoundingClientRect().width) pevne.push(obd(el, x, y, ik));       // ikony skupin jmenovky nepřekryjí
+    if (lab && lab.offsetWidth) jm.push({ lab, ...obd(el, x, y, lab) });
+  });
+  jm.sort((a, b) => b.t - a.t);   // od spodu nahoru – výš posunutá jmenovka nepřekryje tu pod sebou
+  const hotove = [...pevne];
+  jm.forEach((j) => { let dy = 0;
+    while (dy < 6 * (j.h + 2) && hotove.some((o) => kryje({ ...j, t: j.t - dy }, o))) dy += j.h + 2;
+    j.lab.style.transform = dy ? `translateY(${-dy}px)` : "";
+    hotove.push({ ...j, t: j.t - dy }); });
 }
 // 1.1-38 (Pavel 15. 12.: „ať ta mapa ožije“): NPC skupiny a doupě loupeživého rytíře na mapě kraje
 function krNpcHtml(npc) {
